@@ -1,0 +1,20 @@
+# Builds the website and the API server into one small image. See docs/SELF-HOSTING.md.
+FROM node:22-slim AS build
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY . .
+RUN npm run build && npm run build:server
+
+FROM node:22-slim
+ENV NODE_ENV=production PORT=3000 HOST=0.0.0.0
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev && npm cache clean --force
+COPY --from=build /app/dist ./dist
+COPY --from=build /app/build-server ./build-server
+COPY db ./db
+COPY scripts/apply-schema.mjs ./scripts/apply-schema.mjs
+USER node
+EXPOSE 3000
+CMD ["node", "build-server/server/index.js"]

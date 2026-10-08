@@ -23,5 +23,7 @@
 - Prices the app suggests are in src/lib/data.ts with their sources. Fix them there, not in the UI.
 - Verify with `npm run verify` (typecheck, tests, API route load check) and `npm run build` before pushing. Use `.js` extensions on relative imports in /api.
 
+- Hosting: Vercel (demo) now; the owner is considering their own DigitalOcean server. `docs/SELF-HOSTING.md` covers it. Plain Postgres works (driver chosen in api/_lib/db.ts), so Neon is optional.
+
 ## Audit habit
 - When you add a rule, add a test in tests/redteam.test.ts that tries to break it (bad numbers, wrong user, wrong time, races, injection, spam). The owner asked for audits that try to hack the system.

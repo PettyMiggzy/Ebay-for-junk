@@ -1,0 +1,89 @@
+import assert from 'node:assert/strict'
+import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import type { AddressInfo } from 'node:net'
+import { after, before, test } from 'node:test'
+import { driverFor, setDb } from '../api/_lib/db.js'
+import { createApp, safeFile } from '../server/index.js'
+import { freshDb } from './helpers.js'
+
+let base = ''
+let stop: () => void
+const root = mkdtempSync(join(tmpdir(), 'jj-site-'))
+const secretOutside = join(tmpdir(), 'jj-secret.txt')
+
+before(async () => {
+  process.env.JJ_TEST = '1'
+  mkdirSync(join(root, 'assets'))
+  writeFileSync(join(root, 'index.html'), '<html>app</html>')
+  writeFileSync(join(root, 'assets', 'a.js'), 'console.log(1)')
+  mkdirSync(join(root, 'junk-removal'))
+  writeFileSync(join(root, 'junk-removal', 'index.html'), '<html>city</html>')
+  writeFileSync(secretOutside, 'top secret')
+  const { db } = await freshDb()
+  setDb(db)
+  const app = await createApp({ apiDir: resolve('api'), staticDir: root, jobs: false })
+  await new Promise<void>((r) => app.listen(0, '127.0.0.1', r))
+  base = `http://127.0.0.1:${(app.address() as AddressInfo).port}`
+  stop = () => app.close()
+})
+after(() => { stop(); setDb(null); delete process.env.JJ_TEST })
+
+test('the website is served, with the app as the fallback for app routes', async () => {
+  assert.equal(await (await fetch(base + '/')).text(), '<html>app</html>')
+  assert.equal(await (await fetch(base + '/jobs')).text(), '<html>app</html>')
+  assert.equal(await (await fetch(base + '/junk-removal')).text(), '<html>city</html>')
+  const a = await fetch(base + '/assets/a.js')
+  assert.equal(a.status, 200); assert.match(a.headers.get('cache-control')!, /immutable/); assert.match(a.headers.get('content-type')!, /javascript/)
+  assert.equal((await fetch(base + '/missing.png')).status, 404)          // a missing file is a real 404, not the app
+  assert.equal((await fetch(base + '/healthz')).status, 200)
+  assert.equal((await fetch(base + '/')).headers.get('x-frame-options'), 'DENY')
+})
+
+test('API routes run: dynamic ids, methods, bad routes, bad methods', async () => {
+  const list = await fetch(base + '/api/listings')
+  assert.equal(list.status, 200); assert.ok(Array.isArray((await list.json()).listings))
+  assert.equal((await fetch(base + '/api/nope')).status, 404)
+  const bad = await fetch(base + '/api/listings/not-a-uuid')
+  assert.equal(bad.status, 400)                                            // the id check in the handler ran
+  const m = await fetch(base + '/api/listings', { method: 'DELETE' })
+  assert.equal(m.status, 405); assert.match(m.headers.get('allow')!, /GET/)
+  assert.equal((await fetch(base + '/api/listings/00000000-0000-0000-0000-000000000000')).status, 404)
+  assert.equal((await fetch(base + '/api/me')).status, 401)               // sign-in is still required
+})
+
+test('red team: path tricks cannot read files outside the site', async () => {
+  for (const p of ['/../jj-secret.txt', '/%2e%2e/jj-secret.txt', '/..%2fjj-secret.txt', '/%2e%2e%2fjj-secret.txt', '/assets/../../jj-secret.txt', '/%00', '/..\\jj-secret.txt', '/%5c..%5cjj-secret.txt']) {
+    const r = await fetch(base + p)
+    assert.ok(!(await r.text()).includes('top secret'), `leaked via ${p}`)
+  }
+  assert.equal(safeFile(root, '/../etc/passwd'), null)
+  assert.equal(safeFile(root, '/%2e%2e/x'), null)
+  assert.equal(safeFile(root, '/a\0b'), null)
+  assert.ok(safeFile(root, '/assets/a.js')!.startsWith(root))
+})
+
+test('red team: oversized bodies, malformed JSON and wrong content do not crash the server', async () => {
+  // the server answers 413 and hangs up; a client still mid-upload may see the hang-up instead of the answer
+  const huge = await fetch(base + '/api/listings', { method: 'POST', headers: { 'content-type': 'application/json', 'x-test-account': '00000000-0000-0000-0000-000000000000' }, body: JSON.stringify({ x: 'a'.repeat(2_000_000) }) }).then((r) => r.status, () => 'closed')
+  assert.ok(huge === 413 || huge === 'closed', `oversized body got ${huge}`)
+  // a sender that hides the size (chunked) is cut off once it passes the limit, and the server stays up
+  const chunked = await fetch(base + '/api/listings', { method: 'POST', headers: { 'content-type': 'application/json' }, body: new ReadableStream({ start(c) { for (let i = 0; i < 30; i++) c.enqueue(new Uint8Array(100_000)); c.close() } }), duplex: 'half' } as RequestInit).then((r) => r.status, () => 'closed')
+  assert.ok(chunked === 413 || chunked === 'closed', `chunked flood got ${chunked}`)
+  await new Promise((r) => setTimeout(r, 50))   // let the client drop the connection the server hung up on
+  const junk = await fetch(base + '/api/listings', { method: 'POST', headers: { 'content-type': 'application/json', connection: 'close' }, body: '{not json' })
+  assert.ok([400, 401].includes(junk.status))
+  const post = await fetch(base + '/', { method: 'POST', body: 'x', headers: { connection: 'close' } })
+  assert.equal(post.status, 405)
+  assert.equal((await fetch(base + '/healthz', { headers: { connection: 'close' } })).status, 200)   // still alive
+})
+
+test('database driver: Neon for neon.tech addresses, plain Postgres for everything else, and it can be forced', () => {
+  assert.equal(driverFor('postgres://u:p@ep-cool-123.us-east-2.aws.neon.tech/db', undefined), 'neon')
+  assert.equal(driverFor('postgres://u:p@10.0.0.5:5432/db', undefined), 'pg')
+  assert.equal(driverFor('postgres://u:p@db-do-user-123.b.db.ondigitalocean.com:25060/db', undefined), 'pg')
+  assert.equal(driverFor('postgres://u:p@localhost/db', 'neon'), 'neon')
+  assert.equal(driverFor('postgres://u:p@x.neon.tech/db', 'pg'), 'pg')
+  assert.equal(driverFor('postgres://u:p@x.neon.tech/db', 'bogus'), 'neon')
+})

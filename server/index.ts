@@ -1,0 +1,159 @@
+/**
+ * Self-hosted server: runs the same /api handlers that Vercel runs, serves the built website, and closes finished
+ * auctions every minute. Use it on your own machine (for example a DigitalOcean droplet) instead of Vercel + Neon.
+ *
+ *   npm run build && npm run build:server && node build-server/server/index.js
+ *
+ * Put it behind a reverse proxy that does HTTPS (see Caddyfile) and bind it to localhost, because the chat rate limit
+ * trusts the x-forwarded-for header the proxy sets.
+ */
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
+import { existsSync, readdirSync, statSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
+import { dirname, extname, join, resolve, sep } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { getDb, type Db } from '../api/_lib/db.js'
+import { closeExpired } from '../api/_lib/service.js'
+
+type Handler = (req: Request) => Response | Promise<Response>
+interface Route { pattern: RegExp; weight: number; mod: Record<string, Handler>; file: string }
+
+const METHODS = ['GET', 'POST', 'PUT', 'DELETE']
+const MAX_BODY = 1_500_000 // photos are uploaded as links, so a job post is tiny; this blocks floods
+const here = dirname(fileURLToPath(import.meta.url))
+
+/** Turn api/listings/[id]/bids.ts into /api/listings/:id/bids, the way Vercel does. Static segments win over dynamic ones. */
+export async function loadRoutes(apiDir: string): Promise<Route[]> {
+  const out: Route[] = []
+  const walk = async (dir: string, parts: string[]) => {
+    for (const name of readdirSync(dir)) {
+      if (name === '_lib') continue
+      const full = join(dir, name)
+      if (statSync(full).isDirectory()) { await walk(full, [...parts, name]); continue }
+      if (!/\.(js|ts)$/.test(name) || name.endsWith('.d.ts')) continue
+      const base = name.replace(/\.(js|ts)$/, '')
+      const segs = base === 'index' ? parts : [...parts, base]
+      const mod = (await import(pathToFileURL(full).href)) as Record<string, Handler>
+      const pattern = new RegExp('^/api/' + segs.map((s) => (/^\[.+\]$/.test(s) ? '[^/]+' : s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))).join('/') + '/?$')
+      out.push({ pattern, weight: segs.filter((s) => /^\[.+\]$/.test(s)).length, mod, file: full })
+    }
+  }
+  await walk(apiDir, [])
+  return out.sort((a, b) => a.weight - b.weight)
+}
+
+const MIME: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.ico': 'image/x-icon', '.mp4': 'video/mp4',
+  '.webm': 'video/webm', '.woff2': 'font/woff2', '.woff': 'font/woff', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml', '.webmanifest': 'application/manifest+json',
+}
+
+const SECURITY: Record<string, string> = {
+  'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'strict-origin-when-cross-origin',
+  'permissions-policy': 'camera=(), microphone=(), geolocation=()',
+}
+
+/** Resolve a URL path to a file inside root, or null. Blocks "..", encoded slashes and NUL bytes. */
+export function safeFile(root: string, pathname: string): string | null {
+  let p: string
+  try { p = decodeURIComponent(pathname) } catch { return null }
+  if (p.includes('\0') || p.includes('\\')) return null
+  const full = resolve(root, '.' + (p.startsWith('/') ? p : '/' + p))
+  if (full !== root && !full.startsWith(root + sep)) return null
+  return full
+}
+
+async function readBody(req: IncomingMessage): Promise<Buffer | 'too_big'> {
+  const chunks: Buffer[] = []
+  let size = 0
+  for await (const c of req) {
+    size += (c as Buffer).length
+    if (size <= MAX_BODY) chunks.push(c as Buffer)
+    else if (size > MAX_BODY * 20) { req.destroy(); return 'too_big' } // keep reading a little so the sender sees our answer, then hang up on a real flood
+  }
+  return size > MAX_BODY ? 'too_big' : Buffer.concat(chunks)
+}
+
+export interface AppOptions { apiDir?: string; staticDir?: string; jobs?: boolean; db?: Db }
+
+export async function createApp(opts: AppOptions = {}): Promise<Server & { stopJobs: () => void }> {
+  const apiDir = resolve(opts.apiDir ?? join(here, '..', 'api'))
+  const staticDir = resolve(opts.staticDir ?? process.env.STATIC_DIR ?? join(here, '..', '..', 'dist'))
+  const routes = await loadRoutes(apiDir)
+  const send = (res: ServerResponse, status: number, body: string | Buffer, type: string, extra: Record<string, string> = {}) => {
+    res.writeHead(status, { 'content-type': type, ...SECURITY, ...extra })
+    res.end(body)
+  }
+  const sendJson = (res: ServerResponse, status: number, data: unknown, extra: Record<string, string> = {}) =>
+    send(res, status, JSON.stringify(data), 'application/json', { 'cache-control': 'no-store', ...extra })
+
+  const server = createServer(async (nreq, res) => {
+    try {
+      const host = nreq.headers.host ?? 'localhost'
+      const url = new URL(nreq.url ?? '/', `http://${host}`)
+      const method = (nreq.method ?? 'GET').toUpperCase()
+      if (url.pathname === '/healthz') return sendJson(res, 200, { ok: true })
+
+      if (url.pathname === '/api' || url.pathname.startsWith('/api/')) {
+        const route = routes.find((r) => r.pattern.test(url.pathname))
+        if (!route) return sendJson(res, 404, { error: 'not_found', message: 'Not found.' })
+        const handler = route.mod[method]
+        if (!handler) {
+          const allow = METHODS.filter((m) => route.mod[m]).join(', ')
+          return sendJson(res, 405, { error: 'method_not_allowed', message: 'Method not allowed.' }, { allow })
+        }
+        let body: Buffer | undefined
+        if (method !== 'GET' && method !== 'HEAD') {
+          if (Number(nreq.headers['content-length'] ?? 0) > MAX_BODY) return sendJson(res, 413, { error: 'too_big', message: 'That request is too large.' }, { connection: 'close' })
+          const b = await readBody(nreq)
+          if (b === 'too_big') return sendJson(res, 413, { error: 'too_big', message: 'That request is too large.' })
+          body = b
+        }
+        const headers = new Headers()
+        for (const [k, v] of Object.entries(nreq.headers)) if (v !== undefined) headers.set(k, Array.isArray(v) ? v.join(', ') : v)
+        const response = await handler(new Request(url, { method, headers, body: body && body.length ? new Uint8Array(body) : undefined }))
+        const out: Record<string, string> = { ...SECURITY }
+        response.headers.forEach((v, k) => { out[k] = v })
+        res.writeHead(response.status, out)
+        res.end(Buffer.from(await response.arrayBuffer()))
+        return
+      }
+
+      if (method !== 'GET' && method !== 'HEAD') return sendJson(res, 405, { error: 'method_not_allowed', message: 'Method not allowed.' }, { allow: 'GET, HEAD' })
+      const file = safeFile(staticDir, url.pathname)
+      if (!file) return send(res, 400, 'Bad request', 'text/plain')
+      const tryFiles = [file, join(file, 'index.html')]
+      for (const f of tryFiles) {
+        if (existsSync(f) && statSync(f).isFile()) {
+          const type = MIME[extname(f).toLowerCase()] ?? 'application/octet-stream'
+          const immutable = url.pathname.startsWith('/assets/')
+          return send(res, 200, method === 'HEAD' ? '' : await readFile(f), type, { 'cache-control': immutable ? 'public, max-age=31536000, immutable' : f.endsWith('.html') ? 'no-cache' : 'public, max-age=86400' })
+        }
+      }
+      // anything with a file extension that does not exist is a real 404; app routes fall back to the single page app
+      if (extname(url.pathname)) return send(res, 404, 'Not found', 'text/plain')
+      const index = join(staticDir, 'index.html')
+      if (!existsSync(index)) return send(res, 404, 'Website not built. Run npm run build first.', 'text/plain')
+      return send(res, 200, method === 'HEAD' ? '' : await readFile(index), MIME['.html'], { 'cache-control': 'no-cache' })
+    } catch (e) {
+      console.error('request failed', e instanceof Error ? e.message : e) // never send internals to the browser
+      if (!res.headersSent) sendJson(res, 500, { error: 'server_error', message: 'Something went wrong on our side.' })
+      else res.end()
+    }
+  })
+
+  // finished auctions are closed (and quiet-job nudges and digests queued) once a minute
+  let timer: NodeJS.Timeout | undefined
+  if (opts.jobs ?? true) {
+    timer = setInterval(() => closeExpired(opts.db ?? getDb()).catch((e) => console.error('close job failed', e instanceof Error ? e.message : e)), 60_000)
+    timer.unref()
+  }
+  return Object.assign(server, { stopJobs: () => timer && clearInterval(timer) })
+}
+
+// start when run directly (not when imported by tests)
+if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
+  const port = Number(process.env.PORT ?? 3000)
+  const host = process.env.HOST ?? '127.0.0.1'
+  createApp().then((s) => s.listen(port, host, () => console.log(`Junk Junkies listening on http://${host}:${port}`)))
+}

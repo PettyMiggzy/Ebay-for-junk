@@ -1,0 +1,1 @@
+{"extends":"./tsconfig.api.json","compilerOptions":{"noEmit":false,"outDir":"build-server","rootDir":".","declaration":false,"sourceMap":false},"include":["api","server"]}

@@ -6,3 +6,6 @@ node_modules/
 dist/
 .tmp-api-check/
 .tmp-build/
+
+!.env.example
+build-server/

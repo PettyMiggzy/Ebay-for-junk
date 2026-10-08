@@ -7,6 +7,8 @@ Built and tested: schema, auction functions, notification outbox, consent log, A
 Not wired yet: the React app still runs on local demo data. Auth, payments and messaging are not connected.
 
 ## Turn it on
+Two ways to host: Vercel + Neon (below), or your own server with plain Postgres: see `docs/SELF-HOSTING.md`.
+
 1. **Create a new Neon project for this app.** Do not reuse an existing project. (The Neon project connected to the build session belongs to a different live app and has its own `users` and `listings` tables.)
 2. Apply the schema: `psql "$DATABASE_URL" -f db/schema.sql` (safe to re-run).
 3. In Vercel set `DATABASE_URL` (Neon pooled connection string) and `CRON_SECRET` (any long random string).
