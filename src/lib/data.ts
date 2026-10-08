@@ -1,4 +1,4 @@
-import type { Bid, DumpsterPage, Lead, Listing, Metro, Tier } from './types'
+import type { Bid, DumpsterPage, Offer, Lead, Listing, Metro, Tier } from './types'
 import { uid } from './util'
 
 export const METROS: Metro[] = [
@@ -24,6 +24,21 @@ export const ANYWHERE = 3000
 /** Every bid must beat the current low by at least 2% (minimum $5). Mirrors jj.place_bid in db/schema.sql. */
 export const bidStep = (low: number) => Math.max(5, Math.ceil(low * 0.02))
 export const maxNextBid = (low: number, floor: number) => Math.max(low - bidStep(low), floor)
+
+/** Offers: a hauler can ask for more than the customer's price, while there are no bids. Mirrors jj.make_offer / jj.raise_price. */
+export const OFFER_MIN_OVER = 5
+export const OFFER_MAX_MULT = 3
+export const RAISE_MAX_MULT = 5
+
+const SIZE_BASE: Record<string, number> = { 'A few items': 75, '1/4 truck': 125, '1/2 truck': 220, 'Full truck': 380, 'Multiple loads': 650 }
+const CAT_MULT: Record<string, number> = { Construction: 1.3, 'Commercial cleanout': 1.3, 'Garage cleanout': 1.1, Appliances: 1.1, Mattress: 0.9, 'Yard waste': 0.9, Electronics: 0.9 }
+/** What a job like this usually costs to haul. A rough guide to warn customers whose price is too low for anyone to bid. */
+export function suggestedPrice(size: string, category: string, access: string) {
+  const stairs = access === 'Inside, stairs' ? 1.25 : access === 'Inside, no stairs' ? 1.1 : 1
+  return Math.round(((SIZE_BASE[size] ?? 150) * (CAT_MULT[category] ?? 1) * stairs) / 5) * 5
+}
+export type PriceVerdict = 'good' | 'low' | 'tooLow'
+export const priceVerdict = (price: number, suggested: number): PriceVerdict => (price >= suggested * 0.85 ? 'good' : price >= suggested * 0.6 ? 'low' : 'tooLow')
 
 export const TIER_ORDER: Tier[] = ['free', 'hauler', 'pro', 'crew']
 export const tierRank = (t: Tier) => TIER_ORDER.indexOf(t)
@@ -213,6 +228,14 @@ export function makeDemo(base: Listing[], now: number): { listings: Listing[]; l
     mk({ ...b, getItNow: 150, floor: floorFor(150) }, [135, 120]),
     { ...mk({ ...c, getItNow: 900, floor: floorFor(900) }, [820, 740]), commercial: { company: 'Your business', recurring: 'Monthly' } },
   ] as Listing[]
+  const quiet = makeListing(r, now, dal, { tpl: 2 })
+  const offerFrom = (h: HaulerSeed, amount: number, note: string, ago: number): Offer => ({ id: uid(), haulerId: h.id, haulerName: h.name, rating: h.rating, tier: h.tier, amount, note, at: now - ago * 60000, status: 'pending' })
+  mine.push({
+    ...quiet, ownerId: me.id, ownerName: me.name, createdAt: now - 9 * 3600000, endsAt: now + 15 * 3600000,
+    getItNow: 150, floor: floorFor(150), bids: [], area: quiet.area,
+    desc: 'Two-car garage full of boxes, bins and old furniture. About a full truck. Priced low, flexible if someone can take it this week.',
+    offers: [offerFrom(bidders[0], 320, 'Full truck plus dump fees. I can be there tomorrow morning.', 95), offerFrom(bidders[2], 380, 'Two-person crew, stairs are fine. Can do it today.', 40)],
+  })
   const leads: Lead[] = [
     { id: uid(), dumpsterId: 'me', name: 'Marcus T.', phone: '(214) 555-0147', email: '', metroId: 'dal', size: 20, start: '', message: 'Kitchen remodel, need it dropped Friday.', at: now - 40 * 60000 },
     { id: uid(), dumpsterId: 'me', name: 'Dana R.', phone: '(214) 555-0182', email: 'dana@example.com', metroId: 'dal', size: 30, start: '', message: 'Roof tear-off, about a week.', at: now - 5 * 3600000 },

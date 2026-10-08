@@ -108,7 +108,7 @@ create table if not exists jj.notification_queue (
   id bigserial primary key,
   account_id uuid not null references jj.accounts(id) on delete cascade,
   channel text not null check (channel in ('email','sms')),
-  kind text not null,                     -- outbid | new_bid | won | awarded | new_job
+  kind text not null,                     -- outbid | new_bid | won | awarded | new_job | new_offer | offer_declined | quiet
   payload jsonb not null default '{}',
   status text not null default 'pending' check (status in ('pending','sent','failed')),
   created_at timestamptz not null default now(),
@@ -135,7 +135,8 @@ create table if not exists jj.listings (
   ends_at timestamptz not null,
   status text not null default 'open' check (status in ('open','awarded','closed','expired')),
   commercial_company text,
-  recurrence text
+  recurrence text,
+  nudged_at timestamptz                  -- when the owner was told 'no bids yet'
 );
 create index if not exists listings_open_idx on jj.listings (status, ends_at);
 create index if not exists listings_metro_idx on jj.listings (metro_id, status);
@@ -156,11 +157,24 @@ create table if not exists jj.bids (
 );
 create index if not exists bids_listing_idx on jj.bids (listing_id, amount_cents, created_at);
 
+-- A hauler who thinks the Get It Now price is too low can offer a higher price. Only while there are no bids.
+create table if not exists jj.offers (
+  id uuid primary key default gen_random_uuid(),
+  listing_id uuid not null references jj.listings(id) on delete cascade,
+  hauler_id uuid not null references jj.accounts(id),
+  amount_cents int not null check (amount_cents > 0),
+  note text not null default '' check (char_length(note) <= 280),
+  status text not null default 'pending' check (status in ('pending','accepted','declined','lapsed')),
+  created_at timestamptz not null default now(),
+  unique (listing_id, hauler_id)
+);
+create index if not exists offers_listing_idx on jj.offers (listing_id, status);
+
 create table if not exists jj.awards (
   listing_id uuid primary key references jj.listings(id) on delete cascade,
   hauler_id uuid not null references jj.accounts(id),
   amount_cents int not null,
-  via text not null check (via in ('bid','buy','accepted')),
+  via text not null check (via in ('bid','buy','accepted','offer')),
   at timestamptz not null default now()
 );
 
@@ -183,6 +197,11 @@ $$;
 -- email alerts need Pro or above; text alerts need Crew
 create or replace function jj.channel_allowed(t text, ch text) returns boolean language sql immutable as $$
   select case ch when 'email' then jj.tier_rank(t) >= 2 when 'sms' then jj.tier_rank(t) >= 3 else false end
+$$;
+
+-- Hauler plans gate alert channels. Customers and businesses posting jobs always get notices about their own listings.
+create or replace function jj.channel_ok(p_role text, p_tier text, ch text) returns boolean language sql immutable as $$
+  select p_role in ('customer','commercial') or jj.channel_allowed(p_tier, ch)
 $$;
 
 -- ---------- views ----------
@@ -258,6 +277,7 @@ begin
   if p_amount > greatest(low - greatest(500, (ceil(low * 0.02 / 100.0) * 100)::int), l.floor_cents) then raise exception 'bid_too_close'; end if;
   if p_amount < l.floor_cents then raise exception 'below_floor'; end if;
   insert into jj.bids (listing_id, hauler_id, amount_cents) values (l.id, h.id, p_amount) returning * into b;
+  update jj.offers set status = 'lapsed' where listing_id = l.id and status = 'pending';   -- bidding has started
   return b;
 end $$;
 
@@ -275,6 +295,7 @@ begin
   insert into jj.awards (listing_id, hauler_id, amount_cents, via) values (l.id, h.id, l.get_it_now_cents, 'buy')
     returning * into a;
   update jj.listings set status = 'awarded' where id = l.id;
+  update jj.offers set status = 'lapsed' where listing_id = l.id and status = 'pending';
   return a;
 end $$;
 
@@ -307,6 +328,92 @@ begin
     end if;
     n := n + 1;
   end loop;
+  perform jj.nudge_quiet();
+  return n;
+end $$;
+
+
+-- ---------- offers: when the customer's price is too low for anyone to bid ----------
+create or replace function jj.make_offer(p_listing uuid, p_hauler uuid, p_amount int, p_note text) returns jj.offers
+language plpgsql as $$
+declare l jj.listings; h jj.accounts; prev jj.offers; o jj.offers;
+begin
+  select * into l from jj.listings where id = p_listing for update;
+  if not found then raise exception 'listing_not_found'; end if;
+  select * into h from jj.accounts where id = p_hauler;
+  if not found then raise exception 'account_not_found'; end if;
+  perform jj._bid_gate(l, h);
+  if exists (select 1 from jj.bids where listing_id = l.id) then raise exception 'offer_unavailable'; end if;
+  if p_amount < l.get_it_now_cents + 500 then raise exception 'offer_not_higher'; end if;   -- at or under the price: just bid or Get It Now
+  if p_amount > l.get_it_now_cents * 3 then raise exception 'offer_too_high'; end if;
+  select * into prev from jj.offers where listing_id = l.id and hauler_id = h.id;
+  if found and prev.status = 'declined' and p_amount <= prev.amount_cents then raise exception 'offer_declined'; end if;
+  insert into jj.offers (listing_id, hauler_id, amount_cents, note) values (l.id, h.id, p_amount, left(coalesce(p_note, ''), 280))
+    on conflict (listing_id, hauler_id) do update set amount_cents = excluded.amount_cents, note = excluded.note, status = 'pending', created_at = now()
+    returning * into o;
+  perform jj._enqueue(l.owner_id, 'new_offer', jsonb_build_object('listing_id', l.id, 'title', l.title, 'amount_cents', o.amount_cents));
+  return o;
+end $$;
+
+create or replace function jj.accept_offer(p_listing uuid, p_owner uuid, p_offer uuid) returns jj.awards language plpgsql as $$
+declare l jj.listings; o jj.offers; a jj.awards;
+begin
+  select * into l from jj.listings where id = p_listing for update;
+  if not found then raise exception 'listing_not_found'; end if;
+  if l.owner_id <> p_owner then raise exception 'not_owner'; end if;
+  if l.status <> 'open' then raise exception 'auction_closed'; end if;
+  if exists (select 1 from jj.bids where listing_id = l.id) then raise exception 'offer_unavailable'; end if;
+  select * into o from jj.offers where id = p_offer and listing_id = l.id and status = 'pending';
+  if not found then raise exception 'offer_not_found'; end if;
+  insert into jj.awards (listing_id, hauler_id, amount_cents, via) values (l.id, o.hauler_id, o.amount_cents, 'offer') returning * into a;
+  update jj.listings set status = 'awarded' where id = l.id;
+  update jj.offers set status = case when id = o.id then 'accepted' else 'lapsed' end where listing_id = l.id and status = 'pending';
+  return a;
+end $$;
+
+create or replace function jj.decline_offer(p_listing uuid, p_owner uuid, p_offer uuid) returns jj.offers language plpgsql as $$
+declare l jj.listings; o jj.offers;
+begin
+  select * into l from jj.listings where id = p_listing for update;
+  if not found then raise exception 'listing_not_found'; end if;
+  if l.owner_id <> p_owner then raise exception 'not_owner'; end if;
+  update jj.offers set status = 'declined' where id = p_offer and listing_id = l.id and status = 'pending' returning * into o;
+  if not found then raise exception 'offer_not_found'; end if;
+  perform jj._enqueue(o.hauler_id, 'offer_declined', jsonb_build_object('listing_id', l.id, 'title', l.title));
+  return o;
+end $$;
+
+-- The customer raises their own price while nobody has bid. Gives haulers at least another 24 hours.
+create or replace function jj.raise_price(p_listing uuid, p_owner uuid, p_price int) returns jj.listings language plpgsql as $$
+declare l jj.listings;
+begin
+  select * into l from jj.listings where id = p_listing for update;
+  if not found then raise exception 'listing_not_found'; end if;
+  if l.owner_id <> p_owner then raise exception 'not_owner'; end if;
+  if l.status <> 'open' or now() >= l.ends_at then raise exception 'auction_closed'; end if;
+  if exists (select 1 from jj.bids where listing_id = l.id) then raise exception 'price_locked'; end if;
+  if p_price < l.get_it_now_cents + 500 then raise exception 'price_not_higher'; end if;
+  if p_price > l.get_it_now_cents * 5 then raise exception 'price_too_high'; end if;
+  update jj.listings set get_it_now_cents = p_price, floor_cents = greatest(2500, round(p_price * 0.35 / 500.0)::int * 500),
+         ends_at = greatest(ends_at, now() + interval '24 hours'), nudged_at = null
+   where id = l.id returning * into l;
+  update jj.offers set status = 'lapsed' where listing_id = l.id and status = 'pending' and amount_cents <= p_price;
+  return l;
+end $$;
+
+-- Tell owners who have had no bids for a quarter of the auction. Called from close_expired().
+create or replace function jj.nudge_quiet() returns int language plpgsql as $$
+declare r jj.listings; n int := 0;
+begin
+  for r in select * from jj.listings l
+            where l.status = 'open' and l.nudged_at is null
+              and not exists (select 1 from jj.bids b where b.listing_id = l.id)
+              and now() >= l.created_at + (l.ends_at - l.created_at) * 0.25
+            for update skip locked loop
+    perform jj._enqueue(r.owner_id, 'quiet', jsonb_build_object('listing_id', r.id, 'title', r.title, 'price_cents', r.get_it_now_cents));
+    update jj.listings set nudged_at = now() where id = r.id;
+    n := n + 1;
+  end loop;
   return n;
 end $$;
 
@@ -318,7 +425,7 @@ declare a jj.accounts; c jj.channels;
 begin
   select * into a from jj.accounts where id = p_account;
   if not found then raise exception 'account_not_found'; end if;
-  if p_enabled and not jj.channel_allowed(a.tier, p_channel) then raise exception 'channel_not_in_plan'; end if;
+  if p_enabled and not jj.channel_ok(a.role, a.tier, p_channel) then raise exception 'channel_not_in_plan'; end if;
   if p_enabled and p_channel = 'email' and p_address !~ '^[^\s@]+@[^\s@]+\.[^\s@]+$' then raise exception 'bad_email'; end if;
   if p_enabled and p_channel = 'sms' and length(regexp_replace(p_address, '\D', '', 'g')) < 10 then raise exception 'bad_phone'; end if;
   if p_enabled and coalesce(p_text, '') = '' then raise exception 'consent_text_required'; end if;
@@ -332,11 +439,11 @@ end $$;
 
 -- ---------- notification triggers (they only enqueue; a worker sends) ----------
 create or replace function jj._enqueue(p_account uuid, p_kind text, p_payload jsonb) returns void language plpgsql as $$
-declare t text; ch record;
+declare t text; r text; ch record;
 begin
-  select tier into t from jj.accounts where id = p_account;
+  select tier, role into t, r from jj.accounts where id = p_account;
   for ch in select channel from jj.channels where account_id = p_account and enabled loop
-    if jj.channel_allowed(t, ch.channel) then
+    if jj.channel_ok(r, t, ch.channel) then
       insert into jj.notification_queue (account_id, channel, kind, payload) values (p_account, ch.channel, p_kind, p_payload);
     end if;
   end loop;
@@ -471,7 +578,7 @@ begin
   if p_tier not in ('free','hauler','pro','crew') then raise exception 'bad_tier'; end if;
   update jj.accounts set tier = p_tier, radius_mi = least(radius_mi, jj.tier_radius(p_tier)) where id = p_id returning * into a;
   if not found then raise exception 'account_not_found'; end if;
-  for ch in select channel from jj.channels where account_id = p_id and enabled and not jj.channel_allowed(p_tier, channel) loop
+  for ch in select channel from jj.channels where account_id = p_id and enabled and not jj.channel_ok(a.role, p_tier, channel) loop
     update jj.channels set enabled = false, updated_at = now() where account_id = p_id and channel = ch.channel;
     insert into jj.consents (account_id, kind, granted, version, source) values (p_id, ch.channel, false, 'plan-change', 'plan-change');
   end loop;

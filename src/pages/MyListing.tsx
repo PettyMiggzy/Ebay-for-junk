@@ -1,18 +1,34 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useApp } from '../lib/store'
+import { OFFER_MIN_OVER, RAISE_MAX_MULT, priceVerdict, suggestedPrice } from '../lib/data'
 import { ago, money } from '../lib/util'
 import { Countdown, Modal, Stars, Stripe, TierBadge } from '../components/ui'
 import { DISCLAIMER } from '../lib/legal'
 
 export default function MyListing() {
   const { id } = useParams()
-  const { state, now, acceptBid } = useApp()
+  const { state, now, acceptBid, answerOffer, raisePrice } = useApp()
   const l = state.listings.find((x) => x.id === id)
   const [pick, setPick] = useState<string | null>(null)
+  const [pickOffer, setPickOffer] = useState<string | null>(null)
+  const [raise, setRaise] = useState(false)
+  const [newPrice, setNewPrice] = useState('')
+  const [raiseErr, setRaiseErr] = useState('')
   if (!l) return <div className="card empty"><h3 className="stencil">Listing not found</h3><Link className="btn" to="/dashboard">My jobs</Link></div>
   const bids = [...l.bids].sort((a, b) => a.amount - b.amount)
   const chosen = bids.find((b) => b.id === pick)
+  const offers = (l.offers ?? []).filter((o) => o.status === 'pending' || o.status === 'accepted').sort((a, b) => a.amount - b.amount)
+  const chosenOffer = offers.find((o) => o.id === pickOffer)
+  const open = l.status === 'open'
+  const want = suggestedPrice(l.size, l.category, l.access)
+  const quiet = open && !bids.length
+  const tooLow = quiet && priceVerdict(l.getItNow, want) !== 'good'
+  const doRaise = () => {
+    const r = raisePrice(l.id, Number(newPrice))
+    setRaiseErr(r.error ?? '')
+    if (r.ok) { setRaise(false); setNewPrice('') }
+  }
   return (
     <div>
       <Link className="link" to="/dashboard">← My jobs</Link>
@@ -25,6 +41,37 @@ export default function MyListing() {
         </div>
       </div>
       <Stripe />
+      {quiet && (
+        <div className={`card quietcard ${tooLow ? 'warn' : ''}`}>
+          <b>{tooLow ? 'No bids yet, and your price may be too low.' : 'No bids yet.'}</b>
+          <span className="dim"> {tooLow ? `Jobs like this usually run about ${money(want)}. Haulers pay for fuel, labor and dump fees, so most skip jobs priced under that.` : 'Haulers in your state are being alerted.'} You can raise your price while nobody has bid, and haulers get at least 24 more hours.</span>
+          <div className="row gap wrap"><button className="btn" onClick={() => { setNewPrice(String(Math.max(want, l.getItNow + OFFER_MIN_OVER))); setRaise(true) }}>Raise my price</button></div>
+        </div>
+      )}
+      {offers.length > 0 && (
+        <>
+          <h3 className="stencil">Offers above your price ({offers.length})</h3>
+          <p className="dim sm">These haulers asked for more than {money(l.getItNow)}. Accept one to hire them at their price, or ignore them and wait for bids. Offers close as soon as anyone bids.</p>
+          <div className="stack">
+            {offers.map((o) => (
+              <div key={o.id} className="card bidcard">
+                <div className="grow">
+                  <div className="row gap wrap"><b>{o.haulerName}</b><TierBadge tier={o.tier} /><span className="badge b-pro">OFFER</span></div>
+                  <div className="dim sm"><Stars v={o.rating} /> · {ago(now - o.at)}</div>
+                  {o.note && <div className="offer-quote">“{o.note}”</div>}
+                </div>
+                <div className="big num">{money(o.amount)}</div>
+                {open && o.status === 'pending' && (
+                  <div className="col gap">
+                    <button className="btn" onClick={() => setPickOffer(o.id)}>Accept</button>
+                    <button className="btn ghost" onClick={() => answerOffer(l.id, o.id, false)}>Decline</button>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </>
+      )}
       <h3 className="stencil">Incoming bids ({bids.length})</h3>
       {l.winner && <div className="status ok">Awarded to {l.winner.haulerName} for {money(l.winner.amount)}</div>}
       {bids.length === 0 ? <div className="card empty"><p className="dim">No bids yet. Haulers in your area are being alerted. Check back in a few minutes.</p></div> : (
@@ -42,6 +89,16 @@ export default function MyListing() {
         </div>
       )}
       <p className="dim xs">{DISCLAIMER}</p>
+      <Modal open={!!chosenOffer} onClose={() => setPickOffer(null)} title="Accept this offer?">
+        {chosenOffer && <p>Hire <b>{chosenOffer.haulerName}</b> for <b>{money(chosenOffer.amount)}</b>, which is {money(chosenOffer.amount - l.getItNow)} over your price? The auction ends immediately.</p>}
+        <div className="row gap"><button className="btn" onClick={() => { answerOffer(l.id, pickOffer!, true); setPickOffer(null) }}>Accept offer</button><button className="btn ghost" onClick={() => setPickOffer(null)}>Cancel</button></div>
+      </Modal>
+      <Modal open={raise} onClose={() => setRaise(false)} title="Raise your price">
+        <p className="dim sm">Your price is {money(l.getItNow)}. Similar jobs usually run about {money(want)}. Haulers still bid down from your new price, and the lowest bid wins. You can raise it up to {RAISE_MAX_MULT} times.</p>
+        <div className="money"><span>$</span><input inputMode="numeric" value={newPrice} onChange={(e) => { setNewPrice(e.target.value.replace(/\D/g, '')); setRaiseErr('') }} aria-label="New price" /></div>
+        {raiseErr && <div className="err" role="alert">{raiseErr}</div>}
+        <div className="row gap"><button className="btn" onClick={doRaise}>Raise price</button><button className="btn ghost" onClick={() => setRaise(false)}>Cancel</button></div>
+      </Modal>
       <Modal open={!!chosen} onClose={() => setPick(null)} title="Accept this bid?">
         {chosen && <p>Hire <b>{chosen.haulerName}</b> for <b>{money(chosen.amount)}</b>? The auction ends immediately.</p>}
         <div className="row gap"><button className="btn" onClick={() => { acceptBid(l.id, pick!); setPick(null) }}>Accept bid</button><button className="btn ghost" onClick={() => setPick(null)}>Cancel</button></div>

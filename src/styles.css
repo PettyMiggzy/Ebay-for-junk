@@ -239,3 +239,15 @@ a.tk-link:hover{background:#101010}
 @keyframes tkscroll{to{transform:translateX(-50%)}}
 @keyframes tkpulse{50%{opacity:.35}}
 @media (prefers-reduced-motion:reduce){.tk-track{animation:none}.tk-view{overflow-x:auto}.tk-live i{animation:none}}
+
+/* offers + price check */
+.pricecheck{display:flex;flex-direction:column;gap:6px;align-items:flex-start;padding:12px 14px;border-radius:12px;border:1px solid #2b2b2b;background:#0b0b0b;font-size:14px}
+.pricecheck b{font:700 15px/1.1 'Barlow Condensed',sans-serif;letter-spacing:.06em;text-transform:uppercase}
+.pricecheck.good{border-color:var(--neon,#39ff14)}.pricecheck.good b{color:var(--neon,#39ff14)}
+.pricecheck.low{border-color:#ffb020}.pricecheck.low b{color:#ffb020}
+.pricecheck.tooLow{border-color:#ff5a4d}.pricecheck.tooLow b{color:#ff5a4d}
+.quietcard{display:flex;flex-direction:column;gap:8px;margin:12px 0}.quietcard.warn{border-color:#ffb020}
+.offerbox{margin-top:10px;padding-top:10px;border-top:1px dashed #2b2b2b;display:flex;flex-direction:column;gap:8px}
+.offer-note{width:100%;min-height:64px;background:#0b0b0b;color:#fff;border:1px solid #2b2b2b;border-radius:10px;padding:10px;font:inherit}
+.offer-quote{margin-top:6px;color:#c8c8c8;font-size:14px}
+.col{display:flex;flex-direction:column}

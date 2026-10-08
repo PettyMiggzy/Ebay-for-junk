@@ -14,6 +14,7 @@ Not wired yet: the React app still runs on local demo data. Auth, payments and m
 5. Call `GET /api/cron/close` every minute with `Authorization: Bearer $CRON_SECRET` (Vercel Pro cron, or any pinger). Listings also close lazily on every read, so this only matters for notifications and awards on idle auctions.
 
 ## Auction rules (enforced in SQL)
+Low-priced jobs: offers (`jj.make_offer`, `accept_offer`, `decline_offer`), owner price raises (`jj.raise_price`) and a one-time "no bids yet" nudge (`jj.nudge_quiet`, run from `close_expired`). Customers and businesses always receive notices about their own listings; hauler plans only gate hauler alerts.
 - Reverse auction: a bid must be lower than the current low bid (or the Get It Now price if none) and not below the floor (35% of Get It Now, min $25).
 - **Get It Now** is available only until the first bid, then it disappears (eBay style). Decide whether you want this or "anytime".
 - Lowest bid wins at the end; ties go to the earliest bid. No bids = expired. The customer can accept any bid early.
@@ -36,6 +37,10 @@ All money is integer cents. Errors are `{error, message}` with proper status cod
 | `POST /api/listings/:id/accept` `{bid_id}` | yes (owner) | accept a bid |
 | `PUT /api/me/channels` `{channel,enabled,address,consent_text}` | yes | opt in/out of email or text |
 | `GET /api/haulers?state=&service=&min_rating=&insured=1` | no | directory, Crew featured first |
+| `GET /api/listings/:id/offers` | yes | owner sees every offer, a hauler sees only their own |
+| `POST /api/listings/:id/offers` `{amount_cents, note}` | yes | hauler offers above the Get It Now price (only while no bids; at least $5 over, at most 3x) |
+| `PUT /api/listings/:id/offers/:offerId` `{action: accept\|decline}` | yes (owner) | answer an offer; accept awards at the offered price |
+| `PUT /api/listings/:id/price` `{price_cents}` | yes (owner) | raise the Get It Now price while no bids; extends the auction to at least 24h |
 | `GET /api/cron/close` | `CRON_SECRET` | close finished auctions |
 
 Plan changes are billing-only (`jj.set_tier`, called by the Stripe webhook later); a downgrade automatically pulls back radius and alert channels, with consent withdrawals logged.

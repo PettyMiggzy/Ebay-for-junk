@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ACCESS, CATEGORIES, METROS, PROJECT_TYPES, REPEATS, SIZES } from '../lib/data'
+import { ACCESS, CATEGORIES, METROS, PROJECT_TYPES, REPEATS, SIZES, priceVerdict, suggestedPrice } from '../lib/data'
+import { money } from '../lib/util'
 import { useApp } from '../lib/store'
 import Icon from '../components/Icon'
 import { DISCLAIMER } from '../lib/legal'
@@ -100,6 +101,17 @@ export default function Post() {
           <label>Auction length<select value={hours} onChange={(e) => setHours(e.target.value)}><option value="24">24 hours</option><option value="48">48 hours</option><option value="72">72 hours</option></select></label>
           <label>Get It Now price<div className="money"><span>$</span><input inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value.replace(/\D/g, ''))} placeholder="140" /></div>{err.price && <span className="err">{err.price}</span>}</label>
         </div>
+        {Number(price) >= 20 && (() => {
+          const want = suggestedPrice(size, category, access)
+          const v = priceVerdict(Number(price), want)
+          return (
+            <div className={`pricecheck ${v}`} role="status">
+              <b>{v === 'good' ? 'Competitive price' : v === 'low' ? 'On the low side' : 'Probably too low'}</b>
+              <span>{v === 'good' ? ` Jobs like this usually run ${money(Math.round(want * 0.85))} to ${money(Math.round(want * 1.25))}, so you should get bids.` : ` Jobs like this usually run ${money(Math.round(want * 0.85))} to ${money(Math.round(want * 1.25))}. ${v === 'low' ? 'Haulers may pass.' : 'Most haulers will skip it, because there is no profit after dump fees and fuel.'} If nobody bids, haulers can send you an offer, and you can raise your price any time.`}</span>
+              {v !== 'good' && <button type="button" className="btn ghost sm-btn" onClick={() => setPrice(String(want))}>Use {money(want)}</button>}
+            </div>
+          )
+        })()}
         <p className="dim sm">Get It Now is the most you'll pay. Any hauler can claim it instantly at that price until the first bid comes in. After that, bids go lower and the lowest bid wins.</p>
         <button className="btn lg" type="submit">Post it</button>
         <p className="dim xs">{DISCLAIMER}</p>

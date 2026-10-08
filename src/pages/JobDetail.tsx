@@ -11,12 +11,16 @@ export default function JobDetail() {
   const { id } = useParams()
   const nav = useNavigate()
   const [sp, setSp] = useSearchParams()
-  const { state, profile, now, distance, gate, placeBid, buyNow, setRole } = useApp()
+  const { state, profile, now, distance, gate, placeBid, buyNow, makeOffer, setRole } = useApp()
   const l = state.listings.find((x) => x.id === id)
   const [amt, setAmt] = useState('')
   const [err, setErr] = useState('')
   const [buy, setBuy] = useState(false)
   const [pic, setPic] = useState(0)
+  const [offerAmt, setOfferAmt] = useState('')
+  const [offerNote, setOfferNote] = useState('')
+  const [offerErr, setOfferErr] = useState('')
+  const [offerOpen, setOfferOpen] = useState(false)
 
   useEffect(() => {
     if (sp.get('buy') === '1') {
@@ -43,6 +47,12 @@ export default function JobDetail() {
     const r = placeBid(l.id, Number(amt))
     setErr(r.error ?? '')
     if (r.ok) setAmt('')
+  }
+  const myOffer = profile ? l.offers?.find((o) => o.haulerId === profile.id) : undefined
+  const sendOffer = () => {
+    const r = makeOffer(l.id, Number(offerAmt), offerNote)
+    setOfferErr(r.error ?? '')
+    if (r.ok) { setOfferOpen(false); setOfferAmt(''); setOfferNote('') }
   }
   const confirmBuy = () => {
     const r = buyNow(l.id)
@@ -110,6 +120,24 @@ export default function JobDetail() {
                   {err && <div className="err" role="alert">{err}</div>}
                   <button className="btn lg" onClick={submit}>Place bid</button>
                   {l.bids.length === 0 ? <button className="btn ghost lg" onClick={() => setBuy(true)}>Get It Now {money(l.getItNow)}</button> : <div className="dim sm center">Get It Now ended when bidding started.</div>}
+                  {l.bids.length === 0 && (
+                    <div className="offerbox">
+                      {myOffer && myOffer.status !== 'lapsed' ? (
+                        <div className={`status ${myOffer.status === 'declined' ? 'bad' : 'ok'}`}>Your offer: {money(myOffer.amount)} · {myOffer.status === 'pending' ? 'waiting for the customer' : myOffer.status}</div>
+                      ) : null}
+                      {!offerOpen ? (
+                        <button type="button" className="link" onClick={() => setOfferOpen(true)}>Price too low to haul? Make an offer</button>
+                      ) : (
+                        <div className="stack">
+                          <p className="dim sm">Ask for more than {money(l.getItNow)}. Only the customer sees it, and they can accept or decline. Offers close as soon as anyone bids.</p>
+                          <div className="money"><span>$</span><input inputMode="numeric" value={offerAmt} onChange={(e) => { setOfferAmt(e.target.value.replace(/\D/g, '')); setOfferErr('') }} placeholder={String(l.getItNow + 25)} aria-label="Offer amount" /></div>
+                          <textarea className="offer-note" maxLength={280} value={offerNote} onChange={(e) => setOfferNote(e.target.value)} placeholder="Why this price (dump fees, stairs, heavy items)" aria-label="Note to the customer" />
+                          {offerErr && <div className="err" role="alert">{offerErr}</div>}
+                          <div className="row gap"><button type="button" className="btn" onClick={sendOffer}>Send offer</button><button type="button" className="btn ghost" onClick={() => setOfferOpen(false)}>Cancel</button></div>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </>
               ) : (
                 <div className="gate">

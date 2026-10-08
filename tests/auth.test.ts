@@ -101,7 +101,7 @@ test('GET and PUT /api/me: users can edit themselves but never their plan', asyn
 
 test('a plan downgrade pulls back radius and alert channels, and logs the withdrawn consent', async () => {
   const id = (await pg.query<any>("select id from jj.accounts where auth_id='u_me'")).rows[0].id as string
-  await svc.updateMe(db, id, { metro_id: 'dal' })
+  await svc.updateMe(db, id, { metro_id: 'dal', role: 'hauler' })
   await pg.query<any>("select jj.set_tier($1,'crew')", [id])
   await svc.updateMe(db, id, { radius_mi: 140 })
   await svc.setChannel(db, id, { channel: 'sms', enabled: true, address: '2145550123', consent_text: 'I agree to receive texts.' })

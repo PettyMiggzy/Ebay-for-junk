@@ -12,12 +12,25 @@ export interface Bid {
   at: number
 }
 
+/** A hauler asking for more than the customer's Get It Now price. Only possible while a job has no bids. */
+export interface Offer {
+  id: string
+  haulerId: string
+  haulerName: string
+  rating: number
+  tier: Tier
+  amount: number
+  note: string
+  at: number
+  status: 'pending' | 'declined' | 'lapsed' | 'accepted'
+}
+
 export interface Winner {
   haulerId: string
   haulerName: string
   amount: number
   at: number
-  via: 'bid' | 'buy' | 'accepted'
+  via: 'bid' | 'buy' | 'accepted' | 'offer'
 }
 
 export interface Listing {
@@ -39,6 +52,7 @@ export interface Listing {
   getItNow: number
   floor: number
   bids: Bid[]
+  offers?: Offer[]
   status: 'open' | 'awarded' | 'closed' | 'expired'
   winner?: Winner
   ownerId: string

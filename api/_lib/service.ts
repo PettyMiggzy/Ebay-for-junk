@@ -99,6 +99,28 @@ export async function acceptBid(db: Db, ownerId: string, listingId: string, bidI
   return (await db.query('select * from jj.accept_bid($1,$2,$3)', [listingId, ownerId, bidId]))[0]
 }
 
+export async function makeOffer(db: Db, haulerId: string, listingId: string, b: Record<string, unknown>) {
+  const note = typeof b.note === 'string' ? b.note.trim().slice(0, 280) : ''
+  return (await db.query('select * from jj.make_offer($1,$2,$3,$4)', [listingId, haulerId, int(b.amount_cents, 'Offer', 1, 1500000), note]))[0]
+}
+/** The owner sees every offer on their listing; anyone else sees only their own. */
+export async function listOffers(db: Db, accountId: string, listingId: string) {
+  return db.query(
+    `select o.id, o.amount_cents, o.note, o.status, o.created_at, a.id as hauler_id, a.name as hauler_name, a.tier
+       from jj.offers o join jj.listings l on l.id = o.listing_id join jj.accounts a on a.id = o.hauler_id
+      where o.listing_id = $1 and (l.owner_id = $2 or o.hauler_id = $2) order by o.amount_cents asc`,
+    [listingId, accountId],
+  )
+}
+export async function decideOffer(db: Db, ownerId: string, listingId: string, offerId: string, action: unknown) {
+  if (action === 'accept') return { award: (await db.query('select * from jj.accept_offer($1,$2,$3)', [listingId, ownerId, offerId]))[0] }
+  if (action === 'decline') return { offer: (await db.query('select * from jj.decline_offer($1,$2,$3)', [listingId, ownerId, offerId]))[0] }
+  throw new ApiError(400, 'bad_input', 'Action must be accept or decline.')
+}
+export async function raisePrice(db: Db, ownerId: string, listingId: string, priceCents: unknown) {
+  return (await db.query('select * from jj.raise_price($1,$2,$3)', [listingId, ownerId, int(priceCents, 'Price', 2000, 5000000)]))[0]
+}
+
 export const CONSENT_VERSION = 'v1-2026-10'
 export async function setChannel(db: Db, accountId: string, b: Record<string, unknown>) {
   const channel = pick(b.channel, 'channel', ['email', 'sms'])
