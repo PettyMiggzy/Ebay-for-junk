@@ -1,0 +1,312 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react'
+import type { Bid, CrewMember, Listing, Notice, Prefs, Profile, Role, Tier, Toast } from './types'
+import { EARLY_MS, FAKE_HAULERS, METROS, TIERS, floorFor, makeListing, makeSeed, metroById, tierRank } from './data'
+import { miles, uid } from './util'
+
+const KEY = 'jj_state_v2'
+
+interface State {
+  profile: Profile | null
+  listings: Listing[]
+  notices: Notice[]
+}
+
+type Action =
+  | { t: 'login'; profile: Profile }
+  | { t: 'logout' }
+  | { t: 'profile'; patch: Partial<Profile> }
+  | { t: 'bid'; id: string; bid: Bid }
+  | { t: 'buy'; id: string; at: number }
+  | { t: 'accept'; id: string; bidId: string; at: number }
+  | { t: 'post'; listing: Listing }
+  | { t: 'spawn'; listing: Listing; notice?: Notice }
+  | { t: 'tick'; now: number }
+  | { t: 'note'; id: string; note: string }
+  | { t: 'reset'; now: number }
+
+const me = (s: State) => s.profile!
+
+function reducer(s: State, a: Action): State {
+  switch (a.t) {
+    case 'login':
+      return { ...s, profile: a.profile }
+    case 'logout':
+      return { ...s, profile: null }
+    case 'profile':
+      return s.profile ? { ...s, profile: { ...s.profile, ...a.patch } } : s
+    case 'bid':
+      return { ...s, listings: s.listings.map((l) => (l.id === a.id && l.status === 'open' ? { ...l, bids: [...l.bids, a.bid] } : l)) }
+    case 'buy': {
+      const p = me(s)
+      return {
+        ...s,
+        listings: s.listings.map((l) =>
+          l.id === a.id && l.status === 'open'
+            ? {
+                ...l,
+                status: 'awarded',
+                bids: [...l.bids, { id: uid(), haulerId: p.id, haulerName: p.name, rating: 4.7, tier: p.tier, amount: l.getItNow, at: a.at }],
+                winner: { haulerId: p.id, haulerName: p.name, amount: l.getItNow, at: a.at, via: 'buy' },
+              }
+            : l,
+        ),
+      }
+    }
+    case 'accept':
+      return {
+        ...s,
+        listings: s.listings.map((l) => {
+          if (l.id !== a.id || l.status !== 'open') return l
+          const b = l.bids.find((x) => x.id === a.bidId)
+          return b ? { ...l, status: 'awarded', winner: { haulerId: b.haulerId, haulerName: b.haulerName, amount: b.amount, at: a.at, via: 'accepted' } } : l
+        }),
+      }
+    case 'post':
+      return { ...s, listings: [a.listing, ...s.listings] }
+    case 'spawn':
+      return { ...s, listings: [a.listing, ...s.listings].slice(0, 160), notices: a.notice ? [a.notice, ...s.notices].slice(0, 30) : s.notices }
+    case 'tick': {
+      let changed = false
+      const listings = s.listings.map((l) => {
+        if (l.status === 'open' && a.now >= l.endsAt) {
+          changed = true
+          if (!l.bids.length) return { ...l, status: 'expired' as const }
+          const low = l.bids.reduce((x, y) => (y.amount < x.amount ? y : x))
+          return { ...l, status: 'closed' as const, winner: { haulerId: low.haulerId, haulerName: low.haulerName, amount: low.amount, at: l.endsAt, via: 'bid' as const } }
+        }
+        return l
+      })
+      return changed ? { ...s, listings } : s
+    }
+    case 'note':
+      return { ...s, listings: s.listings.map((l) => (l.id === a.id ? { ...l, note: a.note } : l)) }
+    case 'reset':
+      return { profile: s.profile, listings: makeSeed(a.now), notices: [] }
+  }
+}
+
+function load(): State {
+  try {
+    const raw = localStorage.getItem(KEY)
+    if (raw) {
+      const s = JSON.parse(raw) as State
+      if (s && Array.isArray(s.listings) && s.listings.length) return { profile: s.profile ?? null, listings: s.listings, notices: s.notices ?? [] }
+    }
+  } catch {
+    /* ignore */
+  }
+  return { profile: null, listings: makeSeed(Date.now()), notices: [] }
+}
+
+export const lowBid = (l: Listing) => (l.bids.length ? Math.min(...l.bids.map((b) => b.amount)) : null)
+export const currentPrice = (l: Listing) => lowBid(l) ?? l.getItNow
+export const isEarly = (l: Listing, now: number) => now - l.createdAt < EARLY_MS
+export const earlyLeft = (l: Listing, now: number) => Math.max(0, l.createdAt + EARLY_MS - now)
+
+export interface Gate {
+  ok: boolean
+  reason?: string
+  cta?: 'pricing' | 'haulermode' | 'none'
+}
+
+interface Ctx {
+  state: State
+  profile: Profile | null
+  now: number
+  toasts: Toast[]
+  distance: (l: Listing) => number
+  maxRadius: number
+  gate: (l: Listing, now: number) => Gate
+  login: (name: string, role: Role, metroId: string) => void
+  logout: () => void
+  setRole: (r: Role) => void
+  setTier: (t: Tier) => void
+  setMetro: (id: string) => void
+  setRadius: (mi: number) => void
+  updatePrefs: (p: Partial<Prefs>, phone?: string) => void
+  placeBid: (id: string, amount: number) => { ok: boolean; error?: string }
+  buyNow: (id: string) => { ok: boolean; error?: string }
+  acceptBid: (id: string, bidId: string) => void
+  postListing: (l: Omit<Listing, 'id' | 'createdAt' | 'bids' | 'status' | 'ownerId' | 'ownerName' | 'floor' | 'lat' | 'lng' | 'city' | 'region' | 'country' | 'area'> & { metroId: string }) => string
+  addCrew: (name: string, role: string) => void
+  removeCrew: (id: string) => void
+  setNote: (id: string, note: string) => void
+  resetDemo: () => void
+  toast: (text: string, tone?: Toast['tone']) => void
+}
+
+const C = createContext<Ctx>(null as unknown as Ctx)
+export const useApp = () => useContext(C)
+
+export function AppProvider({ children }: { children: ReactNode }) {
+  const [state, dispatch] = useReducer(reducer, undefined, load)
+  const [toasts, setToasts] = useState<Toast[]>([])
+  const [now, setNow] = useState(Date.now())
+  const sref = useRef(state)
+  sref.current = state
+
+  const toast = useCallback((text: string, tone: Toast['tone'] = 'info') => {
+    const id = uid()
+    setToasts((t) => [...t.slice(-3), { id, text, tone }])
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 5200)
+  }, [])
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(state))
+    } catch {
+      /* quota or private mode */
+    }
+  }, [state])
+
+  const profile = state.profile
+  const metro = profile ? metroById(profile.metroId) : METROS[0]
+  const maxRadius = profile ? TIERS[profile.tier].radius : 10
+  const distance = useCallback((l: Listing) => miles(metro.lat, metro.lng, l.lat, l.lng), [metro])
+
+  // auction clock + simulated competing haulers
+  useEffect(() => {
+    const clock = setInterval(() => {
+      const n = Date.now()
+      setNow(n)
+      dispatch({ t: 'tick', now: n })
+    }, 1000)
+    let alive = true
+    const rand = (a: number, b: number) => a + Math.random() * (b - a)
+    const simBid = () => {
+      if (!alive) return
+      const s = sref.current
+      const p = s.profile
+      const m = p ? metroById(p.metroId) : METROS[0]
+      const open = s.listings.filter((l) => l.status === 'open' && l.ownerId !== p?.id && l.endsAt - Date.now() > 20000)
+      const near = open.filter((l) => miles(m.lat, m.lng, l.lat, l.lng) < 60)
+      const pool = near.length && Math.random() < 0.8 ? near : open
+      const l = pool[Math.floor(Math.random() * pool.length)]
+      if (l) {
+        const low = lowBid(l) ?? l.getItNow
+        const next = Math.round((low - rand(5, 15)) / 5) * 5
+        const h = FAKE_HAULERS[Math.floor(Math.random() * FAKE_HAULERS.length)]
+        if (next >= l.floor && next < low) {
+          dispatch({ t: 'bid', id: l.id, bid: { id: uid(), haulerId: h.id, haulerName: h.name, rating: h.rating, tier: h.tier, amount: next, at: Date.now() } })
+          const mine = p && l.bids.some((b) => b.haulerId === p.id)
+          const myLow = p ? Math.min(...l.bids.filter((b) => b.haulerId === p.id).map((b) => b.amount)) : Infinity
+          if (p && mine && next < myLow && p.role === 'hauler') toast(`Outbid on "${l.title}" – now ${'$' + next}`, 'warn')
+        }
+      }
+      setTimeout(simBid, rand(7000, 14000))
+    }
+    const spawn = () => {
+      if (!alive) return
+      const s = sref.current
+      const p = s.profile
+      const m = p && Math.random() < 0.7 ? metroById(p.metroId) : METROS[Math.floor(Math.random() * METROS.length)]
+      const l = makeListing(Math.random, Date.now(), m, { earlyMinutes: 0 })
+      const inRange = p ? miles(metroById(p.metroId).lat, metroById(p.metroId).lng, l.lat, l.lng) <= p.radius : false
+      dispatch({ t: 'spawn', listing: l, notice: inRange ? { id: uid(), at: Date.now(), listingId: l.id, text: `New: ${l.title} · ${l.area} ${l.city}, ${l.region}` } : undefined })
+      setTimeout(spawn, rand(40000, 70000))
+    }
+    const t1 = setTimeout(simBid, 6000)
+    const t2 = setTimeout(spawn, 25000)
+    return () => {
+      alive = false
+      clearInterval(clock)
+      clearTimeout(t1)
+      clearTimeout(t2)
+    }
+  }, [toast])
+
+  const gate = useCallback(
+    (l: Listing, n: number): Gate => {
+      if (!profile) return { ok: false, reason: 'Sign in to bid', cta: 'none' }
+      if (l.status !== 'open' || n >= l.endsAt) return { ok: false, reason: 'This auction has ended', cta: 'none' }
+      if (l.ownerId === profile.id) return { ok: false, reason: 'This is your listing', cta: 'none' }
+      if (profile.role === 'customer') return { ok: false, reason: 'You are in Customer mode', cta: 'haulermode' }
+      if (profile.tier === 'free') return { ok: false, reason: 'Subscribe to start bidding', cta: 'pricing' }
+      if (isEarly(l, n) && tierRank(profile.tier) < tierRank('pro')) return { ok: false, reason: 'Early access: Pro and Crew bid first', cta: 'pricing' }
+      if (distance(l) > Math.min(profile.radius, maxRadius)) return { ok: false, reason: 'Outside your service radius', cta: 'pricing' }
+      return { ok: true }
+    },
+    [profile, distance, maxRadius],
+  )
+
+  const value = useMemo<Ctx>(() => {
+    const byId = (id: string) => sref.current.listings.find((l) => l.id === id)
+    return {
+      state, profile, now, toasts, distance, maxRadius, gate, toast,
+      login: (name, role, metroId) =>
+        dispatch({
+          t: 'login',
+          profile: { id: 'me', name: name.trim() || 'Hauler', role, tier: 'free', metroId, radius: 10, phone: '', prefs: { newListings: true, outbid: true, early: true, wins: true }, crew: [], featuredShown: 0 },
+        }),
+      logout: () => dispatch({ t: 'logout' }),
+      setRole: (role) => dispatch({ t: 'profile', patch: { role } }),
+      setTier: (tier) => dispatch({ t: 'profile', patch: { tier, radius: TIERS[tier].radius } }),
+      setMetro: (metroId) => dispatch({ t: 'profile', patch: { metroId } }),
+      setRadius: (radius) => dispatch({ t: 'profile', patch: { radius } }),
+      updatePrefs: (p, phone) => dispatch({ t: 'profile', patch: { prefs: { ...sref.current.profile!.prefs, ...p }, ...(phone !== undefined ? { phone } : {}) } }),
+      placeBid: (id, amount) => {
+        const l = byId(id)
+        const p = sref.current.profile
+        if (!l || !p) return { ok: false, error: 'Listing not found' }
+        const g = gate(l, Date.now())
+        if (!g.ok) return { ok: false, error: g.reason }
+        if (!Number.isFinite(amount) || amount !== Math.floor(amount)) return { ok: false, error: 'Enter a whole-dollar amount' }
+        const low = currentPrice(l)
+        if (amount >= low) return { ok: false, error: `Bid must be under ${'$' + low}` }
+        if (amount < l.floor) return { ok: false, error: `Lowest allowed bid is ${'$' + l.floor}` }
+        dispatch({ t: 'bid', id, bid: { id: uid(), haulerId: p.id, haulerName: p.name, rating: 4.7, tier: p.tier, amount, at: Date.now() } })
+        if (p.tier === 'crew') dispatch({ t: 'profile', patch: { featuredShown: p.featuredShown + 1 } })
+        toast(`Bid placed: ${'$' + amount}`, 'ok')
+        return { ok: true }
+      },
+      buyNow: (id) => {
+        const l = byId(id)
+        if (!l) return { ok: false, error: 'Listing not found' }
+        const g = gate(l, Date.now())
+        if (!g.ok) return { ok: false, error: g.reason }
+        dispatch({ t: 'buy', id, at: Date.now() })
+        toast(`Job claimed for ${'$' + l.getItNow}`, 'ok')
+        return { ok: true }
+      },
+      acceptBid: (id, bidId) => {
+        dispatch({ t: 'accept', id, bidId, at: Date.now() })
+        toast('Bid accepted. Hauler notified.', 'ok')
+      },
+      postListing: (d) => {
+        const m = metroById(d.metroId)
+        const p = sref.current.profile!
+        const r = Math.random
+        const listing: Listing = {
+          id: uid(), title: d.title, desc: d.desc, category: d.category, size: d.size, access: d.access, photos: d.photos,
+          area: 'Your area', city: m.city, region: m.region, country: m.country,
+          lat: m.lat + (r() - 0.5) * 0.08, lng: m.lng + (r() - 0.5) * 0.08,
+          createdAt: Date.now(), endsAt: d.endsAt, getItNow: d.getItNow, floor: floorFor(d.getItNow), bids: [], status: 'open',
+          ownerId: p.id, ownerName: p.name,
+        }
+        dispatch({ t: 'post', listing })
+        // a couple of simulated haulers react quickly so the demo feels alive
+        const bidFor = (delay: number, frac: number) =>
+          setTimeout(() => {
+            const h = FAKE_HAULERS[Math.floor(Math.random() * FAKE_HAULERS.length)]
+            const amt = Math.max(listing.floor, Math.round((listing.getItNow * frac) / 5) * 5)
+            dispatch({ t: 'bid', id: listing.id, bid: { id: uid(), haulerId: h.id, haulerName: h.name, rating: h.rating, tier: h.tier, amount: amt, at: Date.now() } })
+            toast(`New bid on "${listing.title}": ${'$' + amt}`, 'info')
+          }, delay)
+        bidFor(9000, 0.88)
+        bidFor(22000, 0.76)
+        return listing.id
+      },
+      addCrew: (name, role) => {
+        const crew = sref.current.profile!.crew
+        if (crew.length >= 5 || !name.trim()) return
+        const c: CrewMember = { id: uid(), name: name.trim(), role: role.trim() || 'Hauler', bids: Math.floor(Math.random() * 10), won: Math.floor(Math.random() * 6) }
+        dispatch({ t: 'profile', patch: { crew: [...crew, c] } })
+      },
+      removeCrew: (id) => dispatch({ t: 'profile', patch: { crew: sref.current.profile!.crew.filter((c) => c.id !== id) } }),
+      setNote: (id, note) => dispatch({ t: 'note', id, note }),
+      resetDemo: () => dispatch({ t: 'reset', now: Date.now() }),
+    }
+  }, [state, profile, now, toasts, distance, maxRadius, gate, toast])
+
+  return <C.Provider value={value}>{children}</C.Provider>
+}

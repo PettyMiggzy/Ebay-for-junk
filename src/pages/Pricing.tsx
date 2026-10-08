@@ -1,0 +1,56 @@
+import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { FEATURES, TIERS, TIER_ORDER, tierRank } from '../lib/data'
+import type { Tier } from '../lib/types'
+import { useApp } from '../lib/store'
+import { Modal, Stripe } from '../components/ui'
+import Icon from '../components/Icon'
+
+export default function Pricing() {
+  const { profile, setTier, toast } = useApp()
+  const nav = useNavigate()
+  const [pick, setPick] = useState<Tier | null>(null)
+  const cur = profile?.tier ?? 'free'
+  const go = (t: Tier) => {
+    if (!profile) return nav('/')
+    if (t === cur) return
+    if (t === 'free') { setTier('free'); toast('Switched to Lookie-Loo', 'info'); return }
+    setPick(t)
+  }
+  return (
+    <div>
+      <h1 className="stencil title center">Pick your plan</h1>
+      <p className="center dim">Flat monthly price. We never take a cut of your jobs.</p>
+      <Stripe />
+      <div className="tiers">
+        {TIER_ORDER.map((t) => {
+          const T = TIERS[t]
+          return (
+            <article key={t} className={`card tier ${t === 'pro' ? 'pop' : ''} ${t === cur ? 'cur' : ''}`}>
+              {t === 'pro' && <span className="ribbon pop-r">MOST POPULAR</span>}
+              <h3 className="stencil">{T.name}</h3>
+              <div className="price num">{T.price === 0 ? 'FREE' : `$${T.price}`}{T.price > 0 && <span className="dim sm">/mo</span>}</div>
+              <div className="dim sm">{T.blurb}</div>
+              <ul className="feat">
+                {FEATURES.map((f) => {
+                  const ok = tierRank(t) >= tierRank(f.min)
+                  return <li key={f.label} className={ok ? '' : 'no'}><Icon n={ok ? 'check' : 'x'} s={16} c={ok ? 'var(--g)' : '#666'} /> {f.label}{f.detail?.[t] ? `: ${f.detail[t]}` : ''}</li>
+                })}
+              </ul>
+              <button className={`btn lg ${t === cur ? 'ghost' : ''}`} onClick={() => go(t)} disabled={t === cur}>{t === cur ? 'Current plan' : t === 'free' ? 'Stay free' : `Subscribe · $${T.price}/mo`}</button>
+            </article>
+          )
+        })}
+      </div>
+      <Modal open={!!pick} onClose={() => setPick(null)} title={pick ? `${TIERS[pick].name} plan` : ''}>
+        {pick && (
+          <>
+            <p className="big num">${TIERS[pick].price}<span className="dim sm">/mo</span></p>
+            <p className="dim">Secure card checkout goes here once payments are connected. For this demo, confirming switches your plan on this device so you can try every feature.</p>
+            <div className="row gap"><button className="btn" onClick={() => { setTier(pick); setPick(null); toast(`You're on ${TIERS[pick].name}`, 'ok'); nav('/dashboard') }}>Activate {TIERS[pick].name} (demo)</button><button className="btn ghost" onClick={() => setPick(null)}>Not now</button></div>
+          </>
+        )}
+      </Modal>
+    </div>
+  )
+}

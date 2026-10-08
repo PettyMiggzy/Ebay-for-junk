@@ -1,0 +1,1 @@
+{ "framework": "vite", "rewrites": [ { "source": "/((?!brand-board\\.html|brand/|assets/|photos/|img/|video/).*)", "destination": "/index.html" } ] }

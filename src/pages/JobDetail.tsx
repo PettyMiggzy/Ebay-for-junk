@@ -1,0 +1,130 @@
+import { useEffect, useState } from 'react'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { currentPrice, earlyLeft, isEarly, lowBid, useApp } from '../lib/store'
+import { ago, dur, money } from '../lib/util'
+import { Countdown, Modal, Stars, Stripe, TierBadge } from '../components/ui'
+import Icon from '../components/Icon'
+
+export default function JobDetail() {
+  const { id } = useParams()
+  const nav = useNavigate()
+  const [sp, setSp] = useSearchParams()
+  const { state, profile, now, distance, gate, placeBid, buyNow, setRole } = useApp()
+  const l = state.listings.find((x) => x.id === id)
+  const [amt, setAmt] = useState('')
+  const [err, setErr] = useState('')
+  const [buy, setBuy] = useState(false)
+  const [pic, setPic] = useState(0)
+
+  useEffect(() => {
+    if (sp.get('buy') === '1') {
+      setBuy(true)
+      sp.delete('buy')
+      setSp(sp, { replace: true })
+    }
+  }, [sp, setSp])
+
+  if (!l) return <div className="card empty"><h3 className="stencil">Job not found</h3><Link to="/" className="btn">Back to browse</Link></div>
+  const g = gate(l, now)
+  const price = currentPrice(l)
+  const low = lowBid(l)
+  const early = isEarly(l, now)
+  const mine = profile ? l.bids.filter((b) => b.haulerId === profile.id) : []
+  const myLow = mine.length ? Math.min(...mine.map((b) => b.amount)) : null
+  const youLow = myLow !== null && myLow === low
+  const bids = [...l.bids].sort((a, b) => (profile?.tier === 'crew' && b.haulerId === profile.id ? 1 : 0) - (profile?.tier === 'crew' && a.haulerId === profile.id ? 1 : 0) || b.at - a.at)
+  const isOwner = profile?.id === l.ownerId
+  const suggest = [5, 10, 25].map((d) => price - d).filter((v) => v >= l.floor)
+
+  const submit = () => {
+    const r = placeBid(l.id, Number(amt))
+    setErr(r.error ?? '')
+    if (r.ok) setAmt('')
+  }
+  const confirmBuy = () => {
+    const r = buyNow(l.id)
+    setBuy(false)
+    setErr(r.error ?? '')
+  }
+
+  return (
+    <div className="detail">
+      <button className="link" onClick={() => nav(-1)}><Icon n="back" s={16} /> Back</button>
+      <div className="d-grid">
+        <section>
+          <div className="gallery">
+            <img src={l.photos[pic]} alt={l.title} />
+            {early && <span className="ribbon"><Icon n="bolt" s={14} /> EARLY ACCESS · public in {dur(earlyLeft(l, now))}</span>}
+          </div>
+          {l.photos.length > 1 && (
+            <div className="thumbs">{l.photos.map((p, i) => <button key={i} className={i === pic ? 'on' : ''} onClick={() => setPic(i)} aria-label={`Photo ${i + 1}`}><img src={p} alt="" /></button>)}</div>
+          )}
+          <h1 className="stencil title">{l.title}</h1>
+          <div className="row wrap gap sm dim">
+            <span className="pill"><Icon n="pin" s={14} /> {l.area} {l.city}, {l.region} · {Math.round(distance(l))} mi</span>
+            <span className="pill">{l.category}</span><span className="pill">{l.size}</span><span className="pill">{l.access}</span>
+          </div>
+          <p className="desc">{l.desc}</p>
+          <Stripe />
+          <h3 className="stencil">Bid history</h3>
+          {bids.length === 0 ? <p className="dim">No bids yet. Be the first and set the pace.</p> : (
+            <ul className="hist">
+              {bids.map((b) => (
+                <li key={b.id} className={b.haulerId === profile?.id ? 'me' : ''}>
+                  <span className="dim sm">{ago(now - b.at)}</span>
+                  <span>{b.haulerId === profile?.id ? 'You' : b.haulerName} <TierBadge tier={b.tier} />{profile?.tier === 'crew' && b.haulerId === profile.id && <span className="badge b-crew">FEATURED</span>}</span>
+                  <b className="num">{money(b.amount)}</b>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <aside className="panel card">
+          {l.status !== 'open' ? (
+            <div>
+              <h3 className="stencil">{l.status === 'expired' ? 'Expired with no bids' : 'Job awarded'}</h3>
+              {l.winner && <p>Won by <b>{l.winner.haulerId === profile?.id ? 'you' : l.winner.haulerName}</b> at <b>{money(l.winner.amount)}</b></p>}
+            </div>
+          ) : (
+            <>
+              <div className="row between">
+                <div><div className="dim xs stencil">{low === null ? 'STARTING AT' : 'LOW BID'}</div><div className="huge num">{money(price)}</div></div>
+                <Countdown to={l.endsAt} label="ends" />
+              </div>
+              <div className="dim sm">{l.bids.length} bid{l.bids.length === 1 ? '' : 's'} · lowest bid wins when the timer hits zero</div>
+              {myLow !== null && <div className={`status ${youLow ? 'ok' : 'bad'}`}>{youLow ? "You're low" : `Outbid. Your best is ${money(myLow)}`}</div>}
+              <Stripe />
+              {g.ok ? (
+                <>
+                  <label className="stencil xs">YOUR BID (UNDER {money(price)})</label>
+                  <div className="row gap">
+                    <button className="icon-btn sq" onClick={() => setAmt(String((Number(amt) || price) - 5))} aria-label="Down $5">−</button>
+                    <input className="bid-in" inputMode="numeric" value={amt} onChange={(e) => { setAmt(e.target.value.replace(/\D/g, '')); setErr('') }} placeholder={String(price - 5)} aria-label="Bid amount" />
+                    <button className="icon-btn sq" onClick={() => setAmt(String(Math.min(price - 1, (Number(amt) || price - 10) + 5)))} aria-label="Up $5">+</button>
+                  </div>
+                  <div className="row gap wrap">{suggest.map((v) => <button key={v} className="chip" onClick={() => setAmt(String(v))}>{money(v)}</button>)}</div>
+                  {err && <div className="err" role="alert">{err}</div>}
+                  <button className="btn lg" onClick={submit}>Place bid</button>
+                  <button className="btn ghost lg" onClick={() => setBuy(true)}>Get It Now {money(l.getItNow)}</button>
+                </>
+              ) : (
+                <div className="gate">
+                  <Icon n="lock" s={26} />
+                  <b>{g.reason}</b>
+                  {g.cta === 'pricing' && <Link className="btn lg" to="/pricing">See plans</Link>}
+                  {g.cta === 'haulermode' && <button className="btn lg" onClick={() => setRole('hauler')}>Switch to Hauling</button>}
+                  {isOwner && <Link className="btn" to={`/my/${l.id}`}>Manage your listing</Link>}
+                </div>
+              )}
+            </>
+          )}
+        </aside>
+      </div>
+      <Modal open={buy} onClose={() => setBuy(false)} title="Claim this job?">
+        <p>You're locking in <b>{l.title}</b> for <b>{money(l.getItNow)}</b> right now. The auction ends and the customer is notified.</p>
+        <div className="row gap"><button className="btn" onClick={confirmBuy}>Claim for {money(l.getItNow)}</button><button className="btn ghost" onClick={() => setBuy(false)}>Cancel</button></div>
+      </Modal>
+    </div>
+  )
+}
