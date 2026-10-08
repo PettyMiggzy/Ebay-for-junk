@@ -26,7 +26,7 @@ export const TIERS: Record<Tier, { name: string; price: number; radius: number; 
   free: { name: 'Lookie-Loo', price: 0, radius: 10, blurb: 'Window shop the jobs' },
   hauler: { name: 'Hauler', price: 9.99, radius: 25, blurb: 'Bid and win jobs' },
   pro: { name: 'Pro', price: 19.99, radius: 100, blurb: 'Email alerts, early access, bigger range' },
-  crew: { name: 'Crew', price: 39.99, radius: 150, blurb: 'Run a team like dispatch' },
+  crew: { name: 'Crew', price: 39.99, radius: 150, blurb: 'Run a team and get featured to businesses' },
 }
 
 export const FEATURES: { label: string; min: Tier; detail?: Partial<Record<Tier, string>> }[] = [
@@ -34,31 +34,48 @@ export const FEATURES: { label: string; min: Tier; detail?: Partial<Record<Tier,
   { label: 'Live low bids and countdowns', min: 'free' },
   { label: 'Place bids and Get It Now', min: 'hauler' },
   { label: 'Win-rate dashboard and ratings', min: 'hauler' },
+  { label: 'Public business profile', min: 'hauler' },
   { label: 'Service radius', min: 'free', detail: { free: '10 mi', hauler: '25 mi', pro: '100 mi', crew: '150 mi' } },
   { label: 'Email job alerts (opt in)', min: 'pro' },
   { label: '15-minute early access', min: 'pro' },
   { label: 'Weekly report card and Pro badge', min: 'pro' },
   { label: 'Text alerts: pick email, text or both', min: 'crew' },
+  { label: 'Featured on the Recommended Haulers page', min: 'crew' },
   { label: 'Add crew members (up to 5)', min: 'crew' },
   { label: 'Your bids shown first', min: 'crew' },
   { label: 'Dispatch calendar and leaderboard', min: 'crew' },
 ]
 
-export const CATEGORIES = ['Furniture', 'Appliances', 'Mattress', 'Yard waste', 'Construction', 'Garage cleanout', 'Electronics', 'Other']
+export const CATEGORIES = ['Furniture', 'Appliances', 'Mattress', 'Yard waste', 'Construction', 'Garage cleanout', 'Commercial cleanout', 'Electronics', 'Other']
+export const SERVICES = ['Post-construction cleanup', 'Debris removal', 'Move-out cleanouts', 'Estate and garage cleanouts', 'Appliance haul-off', 'Yard waste', 'Office and retail cleanouts', 'Demolition haul-off']
+export const INDUSTRIES = ['General contractor', 'Remodeler or builder', 'Property manager', 'Real estate or estate sales', 'Restaurant or retail', 'Facilities or office', 'Other business']
+export const PROJECT_TYPES = ['Post-construction cleanup', 'Debris removal', 'Move-out cleanout', 'Demolition haul-off', 'Office or retail cleanout', 'Other commercial job']
+export const REPEATS = ['One-time', 'Weekly', 'Every 2 weeks', 'Monthly']
+export const REGIONS: Record<string, string> = { TX: 'Texas', GA: 'Georgia', IL: 'Illinois', CO: 'Colorado', AZ: 'Arizona', IN: 'Indiana', CA: 'California', NY: 'New York', ON: 'Ontario', AB: 'Alberta', BC: 'British Columbia', QC: 'Quebec' }
 export const SIZES = ['A few items', '1/4 truck', '1/2 truck', 'Full truck', 'Multiple loads']
 export const ACCESS = ['Curbside', 'Driveway or garage', 'Inside, no stairs', 'Inside, stairs']
 
 export const EARLY_MS = 15 * 60 * 1000
 
-export const FAKE_HAULERS: { id: string; name: string; rating: number; tier: Tier; wins: number }[] = [
-  { id: 'h1', name: 'Big Tex Hauling', rating: 4.8, tier: 'pro', wins: 14 },
-  { id: 'h2', name: 'CleanSweep Crew', rating: 4.9, tier: 'crew', wins: 11 },
-  { id: 'h3', name: 'Curb Kings', rating: 4.6, tier: 'hauler', wins: 9 },
-  { id: 'h4', name: "Rusty's Junk Runs", rating: 4.4, tier: 'hauler', wins: 7 },
-  { id: 'h5', name: 'NorthStar Haul', rating: 4.7, tier: 'pro', wins: 5 },
-  { id: 'h6', name: 'Dump Dawgs', rating: 4.5, tier: 'hauler', wins: 4 },
-  { id: 'h7', name: 'Lone Star Loaders', rating: 4.9, tier: 'pro', wins: 3 },
-  { id: 'h8', name: 'Maple Leaf Haulers', rating: 4.8, tier: 'crew', wins: 2 },
+interface HaulerSeed { id: string; name: string; rating: number; tier: Tier; wins: number; reviews: number; years: number; states: string[]; services: string[]; bio: string; fleet: string; insured: boolean; licensed: boolean }
+const S = SERVICES
+export const FAKE_HAULERS: HaulerSeed[] = [
+  { id: 'h1', name: 'Big Tex Hauling', rating: 4.8, tier: 'pro', wins: 14, reviews: 212, years: 7, states: ['TX'], services: [S[1], S[2], S[4]], bio: 'Family-run hauling across DFW. Same-day pickups, fair prices, no surprise fees.', fleet: '2 lifted trucks, 16 ft trailer', insured: true, licensed: true },
+  { id: 'h2', name: 'CleanSweep Crew', rating: 4.9, tier: 'crew', wins: 11, reviews: 341, years: 9, states: ['TX', 'AZ'], services: [S[0], S[1], S[3], S[6], S[7]], bio: 'Commercial-grade crews for builders and property managers. We handle post-construction cleanup, debris, and full cleanouts on schedule.', fleet: '5 trucks, 2 dump trailers, 6-person crew', insured: true, licensed: true },
+  { id: 'h3', name: 'Curb Kings', rating: 4.6, tier: 'hauler', wins: 9, reviews: 88, years: 3, states: ['GA'], services: [S[2], S[4], S[5]], bio: 'Quick curbside and driveway pickups around Atlanta.', fleet: '1 truck, 14 ft trailer', insured: true, licensed: false },
+  { id: 'h4', name: "Rusty's Junk Runs", rating: 4.4, tier: 'hauler', wins: 7, reviews: 51, years: 2, states: ['IL'], services: [S[2], S[5]], bio: 'Honest, cheap, and on time in the Chicago suburbs.', fleet: '1 pickup, utility trailer', insured: false, licensed: false },
+  { id: 'h5', name: 'NorthStar Haul', rating: 4.7, tier: 'pro', wins: 5, reviews: 134, years: 5, states: ['CO'], services: [S[1], S[3], S[7]], bio: 'Front Range hauling and demolition cleanup.', fleet: '2 trucks, dump trailer', insured: true, licensed: true },
+  { id: 'h6', name: 'Dump Dawgs', rating: 4.5, tier: 'hauler', wins: 4, reviews: 67, years: 4, states: ['IN'], services: [S[4], S[5], S[2]], bio: 'Indianapolis metro junk removal with a smile.', fleet: '1 box truck', insured: true, licensed: false },
+  { id: 'h7', name: 'Lone Star Loaders', rating: 4.9, tier: 'pro', wins: 3, reviews: 176, years: 6, states: ['TX'], services: [S[3], S[2], S[1]], bio: 'Estate and garage cleanouts handled with care.', fleet: '3 trucks', insured: true, licensed: true },
+  { id: 'h8', name: 'Maple Leaf Haulers', rating: 4.8, tier: 'crew', wins: 2, reviews: 203, years: 8, states: ['ON', 'QC'], services: [S[0], S[1], S[6], S[7]], bio: 'Serving builders and landlords across Ontario and Quebec. Bilingual crews, scheduled cleanups.', fleet: '4 trucks, bin service', insured: true, licensed: true },
+  { id: 'h9', name: 'Summit Debris Crew', rating: 4.9, tier: 'crew', wins: 8, reviews: 189, years: 6, states: ['CO'], services: [S[0], S[7], S[1], S[6]], bio: 'Construction site cleanup and demo haul-off for contractors along the Front Range.', fleet: '3 trucks, 2 roll-off trailers', insured: true, licensed: true },
+  { id: 'h10', name: 'Peachtree Haul Pros', rating: 4.7, tier: 'crew', wins: 6, reviews: 154, years: 5, states: ['GA'], services: [S[0], S[1], S[2], S[6]], bio: 'Property managers and builders trust us for turnovers and post-construction cleanup.', fleet: '4 trucks, 5-person crew', insured: true, licensed: true },
+  { id: 'h11', name: 'Windy City Cleanouts', rating: 4.8, tier: 'crew', wins: 10, reviews: 267, years: 10, states: ['IL', 'IN'], services: [S[0], S[3], S[6], S[7]], bio: 'Chicago commercial cleanouts, tenant turnovers, and construction debris.', fleet: '6 trucks, dumpster service', insured: true, licensed: true },
+  { id: 'h12', name: 'Golden State Junk Squad', rating: 4.6, tier: 'crew', wins: 5, reviews: 121, years: 4, states: ['CA'], services: [S[0], S[1], S[2], S[7]], bio: 'Southern California remodel and demo cleanup, residential and commercial.', fleet: '3 trucks, 1 dump trailer', insured: true, licensed: true },
+  { id: 'h13', name: 'Prairie Dump Runners', rating: 4.7, tier: 'pro', wins: 3, reviews: 73, years: 4, states: ['AB'], services: [S[1], S[5], S[2]], bio: 'Calgary and area junk and yard waste pickup.', fleet: '2 trucks', insured: true, licensed: false },
+  { id: 'h14', name: 'Empire Curb Crew', rating: 4.5, tier: 'hauler', wins: 6, reviews: 59, years: 3, states: ['NY'], services: [S[4], S[2]], bio: 'Quick, careful curbside and walk-up pickups.', fleet: '1 van, 1 truck', insured: true, licensed: false },
+  { id: 'h15', name: 'Pacific Rim Hauling', rating: 4.8, tier: 'pro', wins: 4, reviews: 109, years: 6, states: ['BC'], services: [S[0], S[1], S[3]], bio: 'Vancouver-area cleanups and construction debris hauling.', fleet: '2 trucks, dump trailer', insured: true, licensed: true },
+  { id: 'h16', name: 'Sonoran Haul Co', rating: 4.6, tier: 'hauler', wins: 3, reviews: 44, years: 2, states: ['AZ'], services: [S[5], S[1], S[4]], bio: 'Phoenix valley junk removal at fair prices.', fleet: '1 truck, trailer', insured: false, licensed: false },
 ]
 
 interface Template { photo: string; title: string; desc: string; category: string; size: string; access: string; price: number }
@@ -112,12 +129,34 @@ export function makeListing(r: () => number, now: number, metro: Metro, opts: { 
   }
 }
 
+const COMPANIES = ['Ironline Builders', 'Keystone Property Group', 'Bluebird Remodeling', 'Summit Ridge Construction', 'Harbor Facilities', 'Cornerstone Developments']
+const JOBS = [
+  { tpl: 5, title: 'Post-construction cleanup, new build', desc: 'Final cleanup on a finished build: drywall scrap, packaging, pallets and lumber offcuts. Dumpster access on site. Looking for a crew that can start this week.', category: 'Commercial cleanout' },
+  { tpl: 4, title: 'Demo debris haul-off, 3 units', desc: 'Interior demo debris from three remodeled units, bagged and stacked outside. Heavy: tile, cabinets and flooring.', category: 'Construction' },
+  { tpl: 2, title: 'Tenant move-out cleanout, apartments', desc: 'Furniture and household items left behind across several units. Ground-floor access. Ongoing turnover work for the right hauler.', category: 'Commercial cleanout' },
+  { tpl: 7, title: 'Office and storage room cleanout', desc: 'Old desks, shelving and boxed files from a 4,000 sq ft office and storage room. Loading dock available.', category: 'Commercial cleanout' },
+]
+
+export function makeCommercial(r: () => number, now: number, metro: Metro, k = Math.floor(r() * JOBS.length)): Listing {
+  const j = JOBS[k % JOBS.length]
+  const l = makeListing(r, now, metro, { tpl: j.tpl })
+  const price = Math.round((700 + r() * 1200) / 50) * 50
+  const company = COMPANIES[Math.floor(r() * COMPANIES.length)]
+  return {
+    ...l, title: j.title, desc: j.desc, category: j.category, size: 'Multiple loads', access: 'Driveway or garage',
+    getItNow: price, floor: floorFor(price), ownerName: company, bids: [],
+    commercial: { company, recurring: REPEATS[Math.floor(r() * REPEATS.length)] },
+  }
+}
+
 export function makeSeed(now: number): Listing[] {
   const r = rng(20261008)
   const out: Listing[] = []
   METROS.forEach((m) => {
     for (let i = 0; i < 5; i++) out.push(makeListing(r, now, m, { tpl: (i * 3 + m.lat * 7) % 8 | 0 }))
     out.push(makeListing(r, now, m, { earlyMinutes: 3 + r() * 9 }))
+    out.push(makeCommercial(r, now, m))
+    out.push(makeCommercial(r, now, m))
   })
   return out
 }

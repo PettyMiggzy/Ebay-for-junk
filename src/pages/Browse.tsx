@@ -18,7 +18,7 @@ export default function Browse() {
     [state.listings, now, distance, radius],
   )
   const list = useMemo(() => {
-    let r = inRange.filter((l) => (cat === 'All' || l.category === cat) && (!q || (l.title + l.desc + l.category).toLowerCase().includes(q.toLowerCase())))
+    let r = inRange.filter((l) => (cat === 'All' || (cat === 'Commercial' ? !!l.commercial : l.category === cat)) && (!q || (l.title + l.desc + l.category).toLowerCase().includes(q.toLowerCase())))
     const by: Record<string, (a: typeof r[0], b: typeof r[0]) => number> = {
       ending: (a, b) => a.endsAt - b.endsAt,
       low: (a, b) => currentPrice(a) - currentPrice(b),
@@ -66,7 +66,7 @@ export default function Browse() {
         </label>
       </div>
       <div className="chips" role="tablist" aria-label="Categories">
-        {['All', ...CATEGORIES].map((c) => <button key={c} role="tab" aria-selected={cat === c} className={`chip ${cat === c ? 'on' : ''}`} onClick={() => setCat(c)}>{c}</button>)}
+        {['All', 'Commercial', ...CATEGORIES.filter((c) => c !== 'Commercial cleanout')].map((c) => <button key={c} role="tab" aria-selected={cat === c} className={`chip ${cat === c ? 'on' : ''}`} onClick={() => setCat(c)}>{c}</button>)}
       </div>
       {profile!.role === 'hauler' && profile!.tier !== 'free' && maxRadius === TIERS[profile!.tier].radius && profile!.tier === 'hauler' && (
         <p className="dim sm"><Icon n="bolt" s={14} /> Hauler range is {TIERS.hauler.radius} mi. <Link to="/pricing">Pro reaches {TIERS.pro.radius} mi and sees jobs 15 minutes early.</Link></p>

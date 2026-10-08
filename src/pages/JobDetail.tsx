@@ -62,7 +62,7 @@ export default function JobDetail() {
           <h1 className="stencil title">{l.title}</h1>
           <div className="row wrap gap sm dim">
             <span className="pill"><Icon n="pin" s={14} /> {l.area} {l.city}, {l.region} · {Math.round(distance(l))} mi</span>
-            <span className="pill">{l.category}</span><span className="pill">{l.size}</span><span className="pill">{l.access}</span>
+            {l.commercial && <span className="pill biz-pill">{l.commercial.company} · {l.commercial.recurring}</span>}<span className="pill">{l.category}</span><span className="pill">{l.size}</span><span className="pill">{l.access}</span>
           </div>
           <p className="desc">{l.desc}</p>
           <Stripe />

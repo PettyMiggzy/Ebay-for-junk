@@ -116,17 +116,18 @@ export default function Layout() {
   const { profile, setRole } = useApp()
   const loc = useLocation()
   useEffect(() => window.scrollTo(0, 0), [loc.pathname])
-  const hauler = profile?.role !== 'customer'
+  const hauler = profile?.role === 'hauler'
   const nav = profile
     ? [
-        { to: '/', label: 'Browse', icon: 'home', end: true },
-        ...(hauler ? [] : [{ to: '/post', label: 'Post', icon: 'plus' }]),
+        ...(hauler ? [{ to: '/', label: 'Browse', icon: 'home', end: true }] : [{ to: '/post', label: 'Post', icon: 'plus' }]),
         { to: '/dashboard', label: hauler ? 'Dashboard' : 'My Jobs', icon: hauler ? 'dash' : 'gavel' },
+        { to: '/haulers', label: 'Haulers', icon: 'truck' },
         { to: '/pricing', label: 'Plans', icon: 'tag' },
         { to: '/account', label: 'Account', icon: 'user' },
       ]
     : [
         { to: '/', label: 'Join', icon: 'home', end: true },
+        { to: '/haulers', label: 'Haulers', icon: 'truck' },
         { to: '/pricing', label: 'Plans', icon: 'tag' },
         { to: '/terms', label: 'Terms', icon: 'check' },
         { to: '/privacy', label: 'Privacy', icon: 'lock' },
@@ -144,8 +145,9 @@ export default function Layout() {
           {profile ? (
             <div className="row gap">
               <div className="seg" role="group" aria-label="Mode">
-                <button className={hauler ? 'on' : ''} onClick={() => setRole('hauler')}>Hauling</button>
-                <button className={!hauler ? 'on' : ''} onClick={() => setRole('customer')}>Posting</button>
+                <button className={profile.role === 'hauler' ? 'on' : ''} onClick={() => setRole('hauler')}>Hauling</button>
+                <button className={profile.role === 'customer' ? 'on' : ''} onClick={() => setRole('customer')}>Posting</button>
+                <button className={profile.role === 'commercial' ? 'on' : ''} onClick={() => setRole('commercial')}>Business</button>
               </div>
               <span className="hide-s"><TierBadge tier={profile.tier} /></span>
             </div>

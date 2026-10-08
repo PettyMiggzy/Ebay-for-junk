@@ -1,5 +1,5 @@
 export type Tier = 'free' | 'hauler' | 'pro' | 'crew'
-export type Role = 'customer' | 'hauler'
+export type Role = 'customer' | 'hauler' | 'commercial'
 export type Country = 'US' | 'CA'
 
 export interface Bid {
@@ -44,6 +44,26 @@ export interface Listing {
   ownerId: string
   ownerName: string
   note?: string
+  commercial?: { company: string; recurring: string }
+}
+
+export interface PublicProfile {
+  bio: string
+  services: string[]
+  states: string[]
+  insured: boolean
+  licensed: boolean
+  fleet: string
+}
+
+export interface HaulerPublic extends PublicProfile {
+  id: string
+  name: string
+  tier: Tier
+  rating: number
+  reviews: number
+  jobs: number
+  years: number
 }
 
 export interface CrewMember {
@@ -70,6 +90,10 @@ export interface Profile {
   id: string
   name: string
   email: string
+  company?: string
+  industry?: string
+  pub: PublicProfile
+  saved: string[]
   terms?: Consent
   channels: { email: boolean; sms: boolean }
   consent: { email?: Consent; sms?: Consent }

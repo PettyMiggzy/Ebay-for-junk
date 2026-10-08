@@ -141,3 +141,12 @@ label{display:grid;gap:6px;font-size:.9rem}
 .consent{display:grid;gap:10px;border:1px solid var(--line);border-radius:10px;padding:12px;background:#0b0b0b}
 .consent .agree{font-size:.82rem;color:#ccc}
 @media(min-width:900px){.notice{bottom:20px;left:20px;right:auto;max-width:520px}}
+.ribbon.biz{left:auto;right:10px;background:#fff;color:#000}
+.biz-pill{border-color:#fff;color:#fff}
+@media(min-width:640px){.welcome .three{grid-template-columns:repeat(3,1fr)}}
+.filters.four{grid-template-columns:1fr 1fr}.fl-check{align-self:end}
+@media(min-width:640px){.filters.four{grid-template-columns:1fr 1fr 1fr auto}}
+.hcard{display:grid;gap:10px}.feat-card{border-color:var(--g);box-shadow:0 0 18px rgba(57,255,20,.18)}.hcard .big-av{margin:0}
+.clamp{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;margin:0}
+.hprofile{display:grid;gap:14px;max-width:760px;margin:12px auto}.lg-av{width:72px;height:72px;font-size:1.8rem}
+.chip.sm{font-size:.75rem;padding:4px 10px}

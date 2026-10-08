@@ -92,7 +92,7 @@ function load(): State {
     if (raw) {
       const s = JSON.parse(raw) as State
       if (s && Array.isArray(s.listings) && s.listings.length) {
-        const pr = s.profile ? ({ email: '', channels: { email: false, sms: false }, consent: {}, ...(s.profile as Partial<Profile>) } as Profile) : null
+        const pr = s.profile ? ({ email: '', channels: { email: false, sms: false }, consent: {}, saved: [], pub: { bio: '', services: [], states: [], insured: false, licensed: false, fleet: '' }, ...(s.profile as Partial<Profile>) } as Profile) : null
         return { profile: pr, listings: s.listings, notices: s.notices ?? [] }
       }
     }
@@ -121,7 +121,9 @@ interface Ctx {
   distance: (l: Listing) => number
   maxRadius: number
   gate: (l: Listing, now: number) => Gate
-  login: (name: string, role: Role, metroId: string, email: string) => void
+  login: (name: string, role: Role, metroId: string, email: string, biz?: { company: string; industry: string }) => void
+  toggleSaved: (id: string) => void
+  savePub: (pub: Profile['pub']) => void
   acceptTerms: () => void
   saveChannel: (ch: 'email' | 'sms', on: boolean, value: string) => void
   logout: () => void
@@ -226,7 +228,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (!profile) return { ok: false, reason: 'Sign in to bid', cta: 'none' }
       if (l.status !== 'open' || n >= l.endsAt) return { ok: false, reason: 'This auction has ended', cta: 'none' }
       if (l.ownerId === profile.id) return { ok: false, reason: 'This is your listing', cta: 'none' }
-      if (profile.role === 'customer') return { ok: false, reason: 'You are in Customer mode', cta: 'haulermode' }
+      if (profile.role !== 'hauler') return { ok: false, reason: 'You are in Posting mode', cta: 'haulermode' }
       if (profile.tier === 'free') return { ok: false, reason: 'Subscribe to start bidding', cta: 'pricing' }
       if (isEarly(l, n) && tierRank(profile.tier) < tierRank('pro')) return { ok: false, reason: 'Early access: Pro and Crew bid first', cta: 'pricing' }
       if (distance(l) > Math.min(profile.radius, maxRadius)) return { ok: false, reason: 'Outside your service radius', cta: 'pricing' }
@@ -247,10 +249,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
         else delete consent[ch]
         dispatch({ t: 'profile', patch: { channels: { ...p.channels, [ch]: on }, consent, ...(ch === 'sms' ? { phone: value } : { email: value }) } })
       },
-      login: (name, role, metroId, email) =>
+      toggleSaved: (id) => {
+        const sv = sref.current.profile!.saved
+        dispatch({ t: 'profile', patch: { saved: sv.includes(id) ? sv.filter((x) => x !== id) : [...sv, id] } })
+      },
+      savePub: (pub) => {
+        dispatch({ t: 'profile', patch: { pub } })
+        toast('Public profile saved', 'ok')
+      },
+      login: (name, role, metroId, email, biz) =>
         dispatch({
           t: 'login',
-          profile: { id: 'me', name: name.trim() || 'Hauler', email, terms: { at: Date.now(), v: LEGAL_VERSION }, channels: { email: false, sms: false }, consent: {}, role, tier: 'free', metroId, radius: 10, phone: '', prefs: { newListings: true, outbid: true, early: true, wins: true }, crew: [], featuredShown: 0 },
+          profile: { id: 'me', name: name.trim() || 'Hauler', email, company: biz?.company, industry: biz?.industry, saved: [], pub: { bio: '', services: [], states: [], insured: false, licensed: false, fleet: '' }, terms: { at: Date.now(), v: LEGAL_VERSION }, channels: { email: false, sms: false }, consent: {}, role, tier: 'free', metroId, radius: 10, phone: '', prefs: { newListings: true, outbid: true, early: true, wins: true }, crew: [], featuredShown: 0 },
         }),
       logout: () => dispatch({ t: 'logout' }),
       setRole: (role) => dispatch({ t: 'profile', patch: { role } }),
@@ -295,7 +305,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           area: 'Your area', city: m.city, region: m.region, country: m.country,
           lat: m.lat + (r() - 0.5) * 0.08, lng: m.lng + (r() - 0.5) * 0.08,
           createdAt: Date.now(), endsAt: d.endsAt, getItNow: d.getItNow, floor: floorFor(d.getItNow), bids: [], status: 'open',
-          ownerId: p.id, ownerName: p.name,
+          ownerId: p.id, ownerName: p.company || p.name, commercial: d.commercial,
         }
         dispatch({ t: 'post', listing })
         // a couple of simulated haulers react quickly so the demo feels alive

@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { TIERS, metroById, tierRank } from '../lib/data'
+import { REGIONS, TIERS, metroById, tierRank } from '../lib/data'
+import { buildDirectory } from '../lib/directory'
+import { HaulerCard } from './Haulers'
 import { isEarly, lowBid, earlyLeft, useApp } from '../lib/store'
 import { dayOf, hauleStats, leaderboard, scheduledFor } from '../lib/stats'
 import { ago, dur, money } from '../lib/util'
@@ -8,6 +10,47 @@ import { Countdown, Locked, Ring, Stripe, TierBadge } from '../components/ui'
 import MapView from '../components/MapView'
 import Icon from '../components/Icon'
 import { Stars } from '../components/ui'
+
+function BusinessDash() {
+  const { state, profile, now } = useApp()
+  const mine = state.listings.filter((l) => l.ownerId === profile!.id)
+  const region = metroById(profile!.metroId).region
+  const dir = buildDirectory(null, [], now)
+  const rec = dir.filter((h) => h.tier === 'crew' && h.states.includes(region)).concat(dir.filter((h) => h.tier === 'crew' && !h.states.includes(region))).slice(0, 3)
+  const saved = dir.filter((h) => profile!.saved.includes(h.id))
+  const open = mine.filter((l) => l.status === 'open').length
+  const awarded = mine.filter((l) => l.winner)
+  const spend = awarded.reduce((s, l) => s + (l.winner?.amount ?? 0), 0)
+  return (
+    <div className="dash">
+      <div className="row between wrap"><div><h1 className="stencil title">{profile!.company || profile!.name}</h1><div className="dim">{profile!.industry}</div></div><Link className="btn" to="/post">Post a business job</Link></div>
+      <section className="stats">
+        <div className="card"><div className="dim xs stencil">OPEN JOBS</div><div className="huge num">{open}</div></div>
+        <div className="card"><div className="dim xs stencil">AWARDED</div><div className="huge num">{awarded.length}</div></div>
+        <div className="card"><div className="dim xs stencil">SPEND</div><div className="huge num">{money(spend)}</div></div>
+        <div className="card"><div className="dim xs stencil">SAVED HAULERS</div><div className="huge num">{saved.length}</div></div>
+      </section>
+      <section>
+        <div className="row between"><h3 className="stencil">Recommended in {REGIONS[region] ?? region}</h3><Link className="link" to="/haulers">Browse all</Link></div>
+        <div className="grid">{rec.map((h) => <HaulerCard key={h.id} h={h} />)}</div>
+      </section>
+      {saved.length > 0 && <section><h3 className="stencil">Your saved haulers</h3><div className="grid">{saved.map((h) => <HaulerCard key={h.id} h={h} />)}</div></section>}
+      <section>
+        <h3 className="stencil">Your jobs</h3>
+        {mine.length === 0 ? <div className="card empty"><p className="dim">No jobs posted yet. Post your first cleanup and haulers start bidding.</p><Link className="btn lg" to="/post">Post a business job</Link></div> : (
+          <div className="stack">{mine.map((l) => (
+            <Link key={l.id} to={`/my/${l.id}`} className="card bidcard">
+              <img className="mini" src={l.photos[0]} alt="" />
+              <div className="grow"><b>{l.title}</b><div className="dim sm">{l.commercial?.recurring} · {l.bids.length} bids{l.bids.length ? ` · low ${money(lowBid(l)!)}` : ''}</div></div>
+              {l.status === 'open' ? <Countdown to={l.endsAt} /> : <span className="badge b-pro">{l.status.toUpperCase()}</span>}
+              <Icon n="chevron" />
+            </Link>
+          ))}</div>
+        )}
+      </section>
+    </div>
+  )
+}
 
 function CustomerDash() {
   const { state, profile, now } = useApp()
@@ -199,6 +242,7 @@ function CrewBlock() {
 export default function Dashboard() {
   const { profile } = useApp()
   const t = profile!.tier
+  if (profile!.role === 'commercial') return <BusinessDash />
   if (profile!.role === 'customer') return <CustomerDash />
   if (t === 'free') return <LookieLoo />
   return (

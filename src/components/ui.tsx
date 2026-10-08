@@ -92,6 +92,7 @@ export function ListingCard({ l }: { l: Listing }) {
       <Link to={`/job/${l.id}`} className="photo">
         <img src={l.photos[0]} alt={l.title} loading="lazy" />
         {early && <span className="ribbon"><Icon n="bolt" s={14} /> EARLY ACCESS</span>}
+        {l.commercial && <span className="ribbon biz">COMMERCIAL{l.commercial.recurring !== 'One-time' ? ` · ${l.commercial.recurring.toUpperCase()}` : ''}</span>}
       </Link>
       <div className="card-b">
         <div className="row between wrap">

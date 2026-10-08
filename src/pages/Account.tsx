@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { METROS, TIERS, tierRank } from '../lib/data'
+import { METROS, REGIONS, SERVICES, TIERS, tierRank } from '../lib/data'
 import { EMAIL_CONSENT, SMS_CONSENT, SMS_FINE_PRINT } from '../lib/legal'
 import { useApp } from '../lib/store'
 import { Locked, TierBadge } from '../components/ui'
@@ -9,7 +9,7 @@ const when = (ms?: number) => (ms ? new Date(ms).toLocaleDateString(undefined, {
 const goodEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)
 
 export default function Account() {
-  const { profile, updatePrefs, setMetro, logout, resetDemo, setTier, saveChannel, toast } = useApp()
+  const { profile, updatePrefs, setMetro, logout, resetDemo, setTier, saveChannel, savePub, toast } = useApp()
   const nav = useNavigate()
   const p = profile!
   const rank = tierRank(p.tier)
@@ -20,6 +20,8 @@ export default function Account() {
   const [phone, setPhone] = useState(p.phone)
   const [smsOn, setSmsOn] = useState(p.channels.sms)
   const [err, setErr] = useState({ email: '', sms: '' })
+  const [pub, setPub] = useState(p.pub)
+  const flip = (k: 'services' | 'states', v: string) => setPub((x) => ({ ...x, [k]: x[k].includes(v) ? x[k].filter((y) => y !== v) : [...x[k], v] }))
   const P = p.prefs
   const anyOn = p.channels.email || p.channels.sms
 
@@ -47,6 +49,23 @@ export default function Account() {
         <label>Home city<select value={p.metroId} onChange={(e) => setMetro(e.target.value)}>{METROS.map((m) => <option key={m.id} value={m.id}>{m.city}, {m.region} ({m.country})</option>)}</select></label>
         <div className="dim xs">Terms accepted {when(p.terms?.at)}</div>
       </div>
+
+      {p.role === 'hauler' && rank >= tierRank('hauler') && (
+        <>
+          <h3 className="stencil">Public profile</h3>
+          <div className="card form">
+            {p.tier === 'crew' ? <div className="status ok">Your profile is featured on the Recommended Haulers page.</div> : <p className="dim sm">Businesses can find you in the haulers directory. Crew members are featured at the top. <Link to="/pricing">See Crew</Link></p>}
+            <label>About your business<textarea rows={3} maxLength={300} value={pub.bio} onChange={(e) => setPub({ ...pub, bio: e.target.value })} placeholder="What you haul, how fast, what makes you the safe pick." /></label>
+            <div><div className="stencil xs">SERVICES</div><div className="row wrap gap">{SERVICES.map((s) => <button type="button" key={s} className={`chip ${pub.services.includes(s) ? 'on' : ''}`} aria-pressed={pub.services.includes(s)} onClick={() => flip('services', s)}>{s}</button>)}</div></div>
+            <div><div className="stencil xs">STATES AND PROVINCES YOU SERVE</div><div className="row wrap gap">{Object.entries(REGIONS).map(([k, v]) => <button type="button" key={k} className={`chip ${pub.states.includes(k) ? 'on' : ''}`} aria-pressed={pub.states.includes(k)} onClick={() => flip('states', k)}>{v}</button>)}</div></div>
+            <label>Trucks and equipment<input value={pub.fleet} maxLength={80} onChange={(e) => setPub({ ...pub, fleet: e.target.value })} placeholder="e.g. 2 trucks, 16 ft dump trailer" /></label>
+            <label className="agree"><input type="checkbox" checked={pub.insured} onChange={(e) => setPub({ ...pub, insured: e.target.checked })} /> <span>I carry business insurance (shown as self-reported)</span></label>
+            <label className="agree"><input type="checkbox" checked={pub.licensed} onChange={(e) => setPub({ ...pub, licensed: e.target.checked })} /> <span>I hold the licenses required where I operate (shown as self-reported)</span></label>
+            <button className="btn" onClick={() => savePub(pub)}>Save public profile</button>
+          </div>
+        </>
+      )}
+      {p.role === 'commercial' && <div className="card form"><b className="stencil">Business</b><div>{p.company}</div><div className="dim">{p.industry}</div></div>}
 
       <h3 className="stencil">Alerts: you pick the channel</h3>
       <p className="dim sm">Alerts are optional. Turn on only the channels you want, so you only get messages where you asked for them.</p>

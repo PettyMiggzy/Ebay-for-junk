@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ACCESS, CATEGORIES, METROS, SIZES } from '../lib/data'
+import { ACCESS, CATEGORIES, METROS, PROJECT_TYPES, REPEATS, SIZES } from '../lib/data'
 import { useApp } from '../lib/store'
 import Icon from '../components/Icon'
 
@@ -37,6 +37,9 @@ export default function Post() {
   const [metroId, setMetroId] = useState(profile!.metroId)
   const [price, setPrice] = useState('')
   const [hours, setHours] = useState('48')
+  const [project, setProject] = useState(PROJECT_TYPES[0])
+  const [repeat, setRepeat] = useState(REPEATS[0])
+  const biz = profile!.role === 'commercial'
   const [err, setErr] = useState<Record<string, string>>({})
 
   const add = async (files: FileList | null) => {
@@ -58,13 +61,13 @@ export default function Post() {
     if (!Number.isFinite(n) || n < 20) er.price = 'Get It Now price must be $20 or more.'
     setErr(er)
     if (Object.keys(er).length) return
-    const id = postListing({ title: title.trim(), desc: desc.trim(), category, size, access, photos, getItNow: Math.round(n), endsAt: Date.now() + Number(hours) * 3600000, metroId })
+    const id = postListing({ title: title.trim(), desc: desc.trim(), category: biz ? (project.startsWith('Post') || project.startsWith('Demo') ? 'Construction' : 'Commercial cleanout') : category, size, access, photos, getItNow: Math.round(n), endsAt: Date.now() + Number(hours) * 3600000, metroId, commercial: biz ? { company: profile!.company || profile!.name, recurring: repeat } : undefined })
     nav(`/my/${id}`)
   }
 
   return (
     <form className="post" onSubmit={submit} noValidate>
-      <h1 className="stencil title">Post your junk</h1>
+      <h1 className="stencil title">{biz ? 'Post a business job' : 'Post your junk'}</h1>
       <p className="dim">Add photos, set the most you'll pay, and haulers bid it down. Lowest bid wins.</p>
       <div className="card form">
         <div>
@@ -82,10 +85,15 @@ export default function Post() {
         <label>What is it?<input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Old couch and 2 chairs" maxLength={60} />{err.title && <span className="err">{err.title}</span>}</label>
         <label>Details<textarea value={desc} onChange={(e) => setDesc(e.target.value)} rows={4} placeholder="Where is it, how heavy, any stairs?" maxLength={500} />{err.desc && <span className="err">{err.desc}</span>}</label>
         <div className="three">
-          <label>Category<select value={category} onChange={(e) => setCategory(e.target.value)}>{CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select></label>
+          {biz ? (
+            <label>Project type<select value={project} onChange={(e) => setProject(e.target.value)}>{PROJECT_TYPES.map((c) => <option key={c}>{c}</option>)}</select></label>
+          ) : (
+            <label>Category<select value={category} onChange={(e) => setCategory(e.target.value)}>{CATEGORIES.filter((c) => c !== 'Commercial cleanout').map((c) => <option key={c}>{c}</option>)}</select></label>
+          )}
           <label>Size<select value={size} onChange={(e) => setSize(e.target.value)}>{SIZES.map((c) => <option key={c}>{c}</option>)}</select></label>
           <label>Access<select value={access} onChange={(e) => setAccess(e.target.value)}>{ACCESS.map((c) => <option key={c}>{c}</option>)}</select></label>
         </div>
+        {biz && <label>Does this repeat?<select value={repeat} onChange={(e) => setRepeat(e.target.value)}>{REPEATS.map((c) => <option key={c}>{c}</option>)}</select></label>}
         <div className="three">
           <label>Location<select value={metroId} onChange={(e) => setMetroId(e.target.value)}>{METROS.map((m) => <option key={m.id} value={m.id}>{m.city}, {m.region}</option>)}</select></label>
           <label>Auction length<select value={hours} onChange={(e) => setHours(e.target.value)}><option value="24">24 hours</option><option value="48">48 hours</option><option value="72">72 hours</option></select></label>
