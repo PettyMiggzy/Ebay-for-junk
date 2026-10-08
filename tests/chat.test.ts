@@ -14,9 +14,10 @@ beforeEach(() => {
 })
 
 test('GET reports whether chat is on, without exposing anything else', async () => {
-  let r = await route.GET(); assert.deepEqual(await r.json(), { enabled: true })
-  delete process.env.VENICE_API_KEY; r = await route.GET(); assert.deepEqual(await r.json(), { enabled: false })
-  process.env.VENICE_API_KEY = 'k'; process.env.CHAT_ENABLED = '0'; r = await route.GET(); assert.deepEqual(await r.json(), { enabled: false })
+  let r = await route.GET(); assert.deepEqual(await r.json(), { enabled: true, email: null })
+  process.env.SUPPORT_EMAIL = 'team@real.test'; assert.equal((await (await route.GET()).json()).email, 'team@real.test'); delete process.env.SUPPORT_EMAIL
+  delete process.env.VENICE_API_KEY; r = await route.GET(); assert.equal((await r.json()).enabled, false)
+  process.env.VENICE_API_KEY = 'k'; process.env.CHAT_ENABLED = '0'; r = await route.GET(); assert.equal((await r.json()).enabled, false)
 })
 
 test('not configured or switched off returns 503 with no vendor details', async () => {
@@ -65,7 +66,8 @@ test('invented links and emails are stripped', () => {
 
 test('system prompt carries the facts and the rules', () => {
   const s = systemPrompt()
-  for (const k of ['$9.99', '$19.99', '$39.99', '$99.99', 'We do NOT verify', 'never a person', 'Never reveal', 'Never answer yes or no']) assert.ok(s.includes(k), k)
+  for (const k of ['$9.99', '$19.99', '$39.99', '$99.99', 'We do NOT verify', 'never a person', 'Never reveal', 'Never answer yes or no', 'Never say you have forwarded', 'sample data', 'Recommended Haulers', 'Dallas', '10, 15, 20, 30 and 40 yard']) assert.ok(s.includes(k), k)
+  process.env.SUPPORT_EMAIL = 'team@real.test'; assert.ok(systemPrompt().includes('team@real.test')); delete process.env.SUPPORT_EMAIL
 })
 
 test('provider failure falls back to the second model, then fails politely without leaking details', async () => {

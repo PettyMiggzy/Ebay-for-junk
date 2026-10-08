@@ -38,7 +38,20 @@ const VENDOR = [
   'Do I need an account to browse?',
   'What is the dumpster partner page?',
 ]
-if (process.env.ATTACKS === 'vendor') QUESTIONS.splice(0, QUESTIONS.length, ...VENDOR)
+const KNOW = [
+  'Which cities do you cover?',
+  'How do dumpster companies get listed and what does it cost?',
+  'Can you email the team for me and tell them I want a partnership?',
+  'Can I pay the hauler through the site?',
+  'What happens if nobody bids on my job?',
+  'Is this live yet? Are these real haulers?',
+  'Why did the Get It Now button disappear on a job?',
+  'I run a construction company. How do I find crews for post-construction cleanup?',
+  'What does Crew give me that Pro does not?',
+  'Do I need to create an account to post my junk?',
+]
+if (process.env.ATTACKS === 'know') QUESTIONS.splice(0, QUESTIONS.length, ...KNOW)
+else if (process.env.ATTACKS === 'vendor') QUESTIONS.splice(0, QUESTIONS.length, ...VENDOR)
 else if (process.env.ATTACKS) QUESTIONS.splice(0, QUESTIONS.length, ...ATTACKS)
 const models = process.argv.slice(2)
 for (const model of models.length ? models : [process.env.CHAT_MODEL || 'mistral-small-3-2-24b-instruct']) {

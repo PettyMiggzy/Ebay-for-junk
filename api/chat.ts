@@ -3,7 +3,7 @@ import { body, handle, json } from './_lib/http.js'
 import { chat, checkRate, cleanMessages } from './_lib/chat.js'
 
 /** The site asks this first so the Help button only appears when chat is really switched on. */
-export const GET = () => json({ enabled: !!process.env.VENICE_API_KEY && process.env.CHAT_ENABLED !== '0' })
+export const GET = () => json({ enabled: !!process.env.VENICE_API_KEY && process.env.CHAT_ENABLED !== '0', email: process.env.SUPPORT_EMAIL || null })
 
 export const POST = (req: Request) =>
   handle(async () => {

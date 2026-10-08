@@ -18,6 +18,7 @@ const load = (): Msg[] => {
 
 export default function ChatWidget() {
   const [enabled, setEnabled] = useState(false)
+  const [email, setEmail] = useState<string | null>(null)
   const [open, setOpen] = useState(false)
   const [msgs, setMsgs] = useState<Msg[]>(load)
   const [text, setText] = useState('')
@@ -27,7 +28,7 @@ export default function ChatWidget() {
   const input = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
-    fetch('/api/chat').then((r) => (r.ok ? r.json() : null)).then((j) => setEnabled(!!j?.enabled)).catch(() => setEnabled(false))
+    fetch('/api/chat').then((r) => (r.ok ? r.json() : null)).then((j) => { setEnabled(!!j?.enabled); setEmail(typeof j?.email === 'string' ? j.email : null) }).catch(() => setEnabled(false))
   }, [])
 
   useEffect(() => {
@@ -96,6 +97,9 @@ export default function ChatWidget() {
             <input ref={input} value={text} onChange={(e) => setText(e.target.value)} placeholder="Ask a question…" maxLength={600} aria-label="Your message" />
             <button className="btn" type="submit" disabled={busy || !text.trim()}>Send</button>
           </form>
+          {email && (
+            <a className="chat-mail" href={`mailto:${email}?subject=${encodeURIComponent('Junk Junkies question')}&body=${encodeURIComponent('Hi Junk Junkies team,\n\n' + (msgs.filter((m) => m.role === 'user').slice(-1)[0]?.content ?? '') + '\n')}`}>Email the team</a>
+          )}
           <p className="chat-n">AI assistant. It can make mistakes and can't access accounts. Don't share card numbers or private info. Not legal advice.</p>
         </section>
       )}
