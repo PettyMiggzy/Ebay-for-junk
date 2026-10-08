@@ -91,8 +91,8 @@ export function ListingCard({ l }: { l: Listing }) {
     <article className={`card listing ${locked ? 'is-locked' : ''}`}>
       <Link to={`/job/${l.id}`} className="photo">
         <img src={l.photos[0]} alt={l.title} loading="lazy" />
-        {early && <span className="ribbon"><Icon n="bolt" s={14} /> EARLY ACCESS</span>}
-        {l.commercial && <span className="ribbon biz">COMMERCIAL{l.commercial.recurring !== 'One-time' ? ` · ${l.commercial.recurring.toUpperCase()}` : ''}</span>}
+        <div className="ptags"><Badges l={l} /></div>
+        <WatchButton id={l.id} className="on-photo" />
       </Link>
       <div className="card-b">
         <div className="row between wrap">
@@ -117,6 +117,81 @@ export function ListingCard({ l }: { l: Listing }) {
         )}
       </div>
     </article>
+  )
+}
+
+export const isNew = (l: Listing, now: number) => now - l.createdAt < 3 * 3600000
+export const thumbOf = (l: Listing) => l.photos[0].replace('/photos/', '/photos/t/')
+
+export function WatchButton({ id, className = '' }: { id: string; className?: string }) {
+  const { profile, toggleWatch } = useApp()
+  const on = !!profile?.watching.includes(id)
+  return (
+    <button className={`watch ${on ? 'on' : ''} ${className}`} aria-pressed={on} aria-label={on ? 'Remove from watchlist' : 'Add to watchlist'} onClick={(e) => { e.preventDefault(); e.stopPropagation(); toggleWatch(id) }}>
+      <Icon n="heart" s={20} />
+    </button>
+  )
+}
+
+function useCard(l: Listing) {
+  const { now, distance, profile, gate } = useApp()
+  const early = isEarly(l, now)
+  const locked = !!(early && profile && profile.tier !== 'pro' && profile.tier !== 'crew')
+  const low = l.bids.length ? currentPrice(l) : null
+  const g = gate(l, now)
+  const ending = l.endsAt - now < 3600000
+  return { now, mi: Math.round(distance(l)), early, locked, low, g, ending }
+}
+
+function Badges({ l }: { l: Listing }) {
+  const c = useCard(l)
+  return (
+    <>
+      {isNew(l, c.now) && <span className="tag tg-new">NEW</span>}
+      {c.early && <span className="tag tg-early"><Icon n="bolt" s={11} /> EARLY</span>}
+      {c.ending && <span className="tag tg-end">ENDING SOON</span>}
+      {l.commercial && <span className="tag tg-biz">COMMERCIAL</span>}
+    </>
+  )
+}
+
+/** eBay-style list row: thumbnail left, details right. */
+export function ListingRow({ l }: { l: Listing }) {
+  const c = useCard(l)
+  return (
+    <article className={`rowc ${c.locked ? 'is-locked' : ''}`}>
+      <Link to={`/job/${l.id}`} className="rthumb"><img src={thumbOf(l)} alt={l.title} loading="lazy" width="110" height="110" /></Link>
+      <div className="rbody">
+        <div className="row between gap"><Link to={`/job/${l.id}`} className="rtitle">{l.title}</Link><WatchButton id={l.id} /></div>
+        <div className="row wrap gap2"><Badges l={l} /></div>
+        {c.locked ? (
+          <div className="dim sm">Public in {dur(earlyLeft(l, c.now))}. Pro and Crew bid first.</div>
+        ) : (
+          <div className="rprice"><b className="big num">{money(c.low ?? l.getItNow)}</b><span className="dim sm"> {c.low === null ? 'start' : 'low bid'} · {l.bids.length} bid{l.bids.length === 1 ? '' : 's'}</span></div>
+        )}
+        <div className="row between gap wrap">
+          <span className="dim xs"><Icon n="pin" s={12} /> {l.area} {l.city}, {l.region} · {c.mi} mi</span>
+          <Countdown to={l.endsAt} />
+        </div>
+        {!c.locked && (c.g.ok ? (
+          l.bids.length === 0 ? <Link className="btn sm-b" to={`/job/${l.id}?buy=1`}>Get It Now {money(l.getItNow)}</Link> : <Link className="btn sm-b" to={`/job/${l.id}`}>Place a bid</Link>
+        ) : (
+          <Link className="btn ghost sm-b" to={c.g.cta === 'pricing' ? '/pricing' : `/job/${l.id}`}><Icon n="lock" s={14} /> {c.g.cta === 'pricing' ? 'Subscribe to bid' : 'View'}</Link>
+        ))}
+      </div>
+    </article>
+  )
+}
+
+/** Small card for the horizontal "Just posted" and "Ending soon" rows. */
+export function CompactCard({ l }: { l: Listing }) {
+  const c = useCard(l)
+  return (
+    <Link to={`/job/${l.id}`} className={`cc ${c.locked ? 'is-locked' : ''}`}>
+      <div className="cc-p"><img src={thumbOf(l)} alt="" loading="lazy" width="160" height="160" /><div className="cc-t"><Badges l={l} /></div></div>
+      <div className="cc-title">{l.title}</div>
+      <div className="row between"><b className="num cc-price">{c.locked ? 'Early' : money(c.low ?? l.getItNow)}</b><Countdown to={l.endsAt} /></div>
+    </Link>
   )
 }
 

@@ -20,6 +20,11 @@ const P: Record<string, string> = {
   people: 'M9 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM2 20c0-3.500 3-5.500 7-5.500s7 2 7 5.500M17 4.500a3.500 3.500 0 0 1 0 6.500M19 14.500c2 .8 3 2.400 3 5.500',
   cal: 'M4 6h16v15H4zM4 10h16M8 3v5M16 3v5',
   tag: 'M3 12V4h8l10 10-8 8zM7.500 8.500h.01',
+  heart: 'M12 20.500S3.500 15.500 3.500 9.300A4.800 4.800 0 0 1 12 6.700a4.800 4.800 0 0 1 8.500 2.600c0 6.200-8.500 11.200-8.500 11.200z',
+  search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-4.300-4.300',
+  grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
+  list: 'M4 6h16M4 12h16M4 18h16',
+  filter: 'M3 5h18M6 12h12M10 19h4',
   chat: 'M4 5h16v11H9l-5 4zM8 9h8M8 12h5',
 }
 export default function Icon({ n, s = 20, c }: { n: keyof typeof P | string; s?: number; c?: string }) {

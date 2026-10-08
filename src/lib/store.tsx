@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react'
-import type { Bid, CrewMember, DumpsterPage, Lead, Listing, Notice, Prefs, Profile, Role, Tier, Toast } from './types'
+import type { Bid, CrewMember, DumpsterPage, Lead, Listing, Notice, Prefs, Profile, Role, SavedSearch, Tier, Toast } from './types'
 import { EARLY_MS, FAKE_HAULERS, METROS, TIERS, defaultSizes, floorFor, makeDemo, makeListing, makeSeed, metroById, tierRank } from './data'
 import { miles, uid } from './util'
 import { LEGAL_VERSION } from './legal'
@@ -9,7 +9,7 @@ const KEY = 'jj_state_v2'
 // Visitors are dropped into the app as a preview guest so nothing is gated behind sign-up yet.
 const guestProfile = (): Profile => ({
   id: 'me', name: 'Guest', email: '', guest: true, role: 'hauler', tier: 'pro', metroId: 'dal', radius: TIERS.pro.radius, phone: '',
-  prefs: { newListings: true, outbid: true, early: true, wins: true }, crew: [], featuredShown: 0, saved: [],
+  prefs: { newListings: true, outbid: true, early: true, wins: true }, crew: [], featuredShown: 0, saved: [], watching: [], searches: [], lastVisit: Date.now() - 6 * 3600000,
   pub: { bio: '', services: [], states: [], insured: false, licensed: false, fleet: '' }, channels: { email: false, sms: false }, consent: {},
 })
 
@@ -103,7 +103,7 @@ function load(): State {
     if (raw) {
       const s = JSON.parse(raw) as State
       if (s && Array.isArray(s.listings) && s.listings.length) {
-        const pr = s.profile ? ({ email: '', channels: { email: false, sms: false }, consent: {}, saved: [], pub: { bio: '', services: [], states: [], insured: false, licensed: false, fleet: '' }, ...(s.profile as Partial<Profile>) } as Profile) : null
+        const pr = s.profile ? ({ email: '', channels: { email: false, sms: false }, consent: {}, saved: [], watching: [], searches: [], lastVisit: Date.now() - 6 * 3600000, pub: { bio: '', services: [], states: [], insured: false, licensed: false, fleet: '' }, ...(s.profile as Partial<Profile>) } as Profile) : null
         return { profile: pr ?? guestProfile(), listings: s.listings, notices: s.notices ?? [], leads: s.leads ?? [] }
       }
     }
@@ -135,6 +135,10 @@ interface Ctx {
   gate: (l: Listing, now: number) => Gate
   login: (name: string, role: Role, metroId: string, email: string, biz?: { company: string; industry: string }) => void
   toggleSaved: (id: string) => void
+  toggleWatch: (id: string) => void
+  saveSearch: (s: Omit<SavedSearch, 'id'>) => void
+  removeSearch: (id: string) => void
+  markVisit: () => void
   saveDumpster: (d: DumpsterPage) => void
   submitLead: (l: Omit<Lead, 'id' | 'at'>) => void
   savePub: (pub: Profile['pub']) => void
@@ -271,6 +275,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
         dispatch({ t: 'lead', lead: { ...l, id: uid(), at: Date.now() } })
         toast('Request sent. The company will contact you.', 'ok')
       },
+      toggleWatch: (id) => {
+        const w = sref.current.profile!.watching
+        dispatch({ t: 'profile', patch: { watching: w.includes(id) ? w.filter((x) => x !== id) : [...w, id] } })
+      },
+      saveSearch: (q) => {
+        const p = sref.current.profile!
+        if (p.searches.length >= 10) return toast('You can save up to 10 searches', 'warn')
+        dispatch({ t: 'profile', patch: { searches: [...p.searches, { ...q, id: uid() }] } })
+        toast('Search saved. Alerts for new matches come with Pro (email) and Crew (text).', 'ok')
+      },
+      removeSearch: (id) => dispatch({ t: 'profile', patch: { searches: sref.current.profile!.searches.filter((x) => x.id !== id) } }),
+      markVisit: () => dispatch({ t: 'profile', patch: { lastVisit: Date.now() } }),
       toggleSaved: (id) => {
         const sv = sref.current.profile!.saved
         dispatch({ t: 'profile', patch: { saved: sv.includes(id) ? sv.filter((x) => x !== id) : [...sv, id] } })
@@ -282,7 +298,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       login: (name, role, metroId, email, biz) =>
         dispatch({
           t: 'login',
-          profile: { id: 'me', name: name.trim() || 'Hauler', email, company: biz?.company, industry: biz?.industry, dumpster: role === 'dumpster' ? { id: 'me', company: biz?.company || name.trim() || 'My Dumpsters', tagline: '', about: '', phone: '', website: '', metros: [metroId], sizes: defaultSizes(), delivery: 0, extraDay: 15, published: false } : undefined, saved: [], pub: { bio: '', services: [], states: [], insured: false, licensed: false, fleet: '' }, terms: { at: Date.now(), v: LEGAL_VERSION }, channels: { email: false, sms: false }, consent: {}, role, tier: 'free', metroId, radius: 10, phone: '', prefs: { newListings: true, outbid: true, early: true, wins: true }, crew: [], featuredShown: 0 },
+          profile: { id: 'me', name: name.trim() || 'Hauler', email, company: biz?.company, industry: biz?.industry, dumpster: role === 'dumpster' ? { id: 'me', company: biz?.company || name.trim() || 'My Dumpsters', tagline: '', about: '', phone: '', website: '', metros: [metroId], sizes: defaultSizes(), delivery: 0, extraDay: 15, published: false } : undefined, saved: [], pub: { bio: '', services: [], states: [], insured: false, licensed: false, fleet: '' }, terms: { at: Date.now(), v: LEGAL_VERSION }, channels: { email: false, sms: false }, consent: {}, role, tier: 'free', metroId, radius: 10, phone: '', prefs: { newListings: true, outbid: true, early: true, wins: true }, crew: [], featuredShown: 0, watching: [], searches: [], lastVisit: Date.now() - 6 * 3600000 },
         }),
       logout: () => dispatch({ t: 'logout' }),
       setRole: (role) => {

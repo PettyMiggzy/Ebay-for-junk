@@ -86,6 +86,15 @@ export interface Consent {
   v: string
 }
 
+export interface SavedSearch {
+  id: string
+  label: string
+  q: string
+  cat: string
+  metroId: string
+  radius: number
+}
+
 export interface Profile {
   id: string
   name: string
@@ -94,6 +103,9 @@ export interface Profile {
   industry?: string
   pub: PublicProfile
   saved: string[]
+  watching: string[]
+  searches: SavedSearch[]
+  lastVisit: number
   dumpster?: DumpsterPage
   terms?: Consent
   guest?: boolean
