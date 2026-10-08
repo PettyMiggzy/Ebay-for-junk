@@ -31,6 +31,10 @@ export interface Winner {
   amount: number
   at: number
   via: 'bid' | 'buy' | 'accepted' | 'offer' | 'auto'
+  /** hired until the customer confirms the pickup (and rates) or someone reports a no-show */
+  status?: 'hired' | 'completed' | 'customer_no_show'
+  rating?: number
+  review?: string
 }
 
 export interface Listing {
@@ -53,6 +57,8 @@ export interface Listing {
   floor: number
   bids: Bid[]
   offers?: Offer[]
+  /** haulers who dropped this job and cannot bid on it again */
+  blocked?: string[]
   /** ids from SPECIAL_ITEMS the customer said are in the pile */
   special?: string[]
   /** YYYY-MM-DD the customer needs it gone by, or absent for any day */
@@ -141,6 +147,8 @@ export interface Profile {
   prefs: Prefs
   crew: CrewMember[]
   featuredShown: number
+  /** no-shows and late cancels; 3 suspends bidding and posting (mirrors accounts.strikes) */
+  strikes?: number
 }
 
 export interface Metro {

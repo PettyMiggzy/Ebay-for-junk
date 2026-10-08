@@ -28,7 +28,7 @@ function shrink(file: File): Promise<string> {
 }
 
 export default function Post() {
-  const { profile, postListing, toast } = useApp()
+  const { profile, postListing, toast, setPhone } = useApp()
   const nav = useNavigate()
   const [photos, setPhotos] = useState<string[]>([])
   const [title, setTitle] = useState('')
@@ -44,6 +44,7 @@ export default function Post() {
   const [pickDate, setPickDate] = useState(dayStr(3))
   const [auto, setAuto] = useState('')
   const [digest, setDigest] = useState(false)
+  const [phone, setPhoneIn] = useState(profile!.phone)
   const [project, setProject] = useState(PROJECT_TYPES[0])
   const [repeat, setRepeat] = useState(REPEATS[0])
   const biz = profile!.role === 'commercial'
@@ -70,10 +71,12 @@ export default function Post() {
     if (pickup === 'date' && (pickDate < dayStr(0) || pickDate > dayStr(30))) er.pickup = 'Pick a day from today to 30 days out.'
     // the auction has to finish by the end of the pickup day
     if (pickupOn && Date.now() + Number(hours) * 3600000 > new Date(pickupOn + 'T23:59:59').getTime()) er.hours = 'The auction has to finish by the end of your pickup day. Pick a shorter auction.'
+    if (phone.replace(/\D/g, '').length < 10) er.phone = 'Add a phone number so your hauler can reach you after you hire them.'
     const autoN = auto === '' ? undefined : Number(auto)
     if (autoN !== undefined && (!Number.isFinite(autoN) || autoN > n || autoN < floorFor(n))) er.auto = `Auto-hire must be between ${money(floorFor(n))} and your price of ${money(n)}.`
     setErr(er)
     if (Object.keys(er).length) return
+    if (phone !== profile!.phone) setPhone(phone)
     let id: string
     try {
       id = postListing({ title: title.trim(), desc: desc.trim(), category: biz ? (project.startsWith('Post') || project.startsWith('Demo') ? 'Construction' : 'Commercial cleanout') : category, size, access, photos, special, pickupOn, autoAccept: autoN, digest, getItNow: Math.round(n), endsAt: Date.now() + Number(hours) * 3600000, metroId, commercial: biz ? { company: profile!.company || profile!.name, recurring: repeat } : undefined })
@@ -135,8 +138,8 @@ export default function Post() {
           const v = priceVerdict(Number(price), want)
           return (
             <div className={`pricecheck ${v}`} role="status">
-              <b>{v === 'good' ? 'Competitive price' : v === 'low' ? 'On the low side' : 'Probably too low'}</b>
-              <span>{v === 'good' ? ` Haulers typically charge about ${money(want)} for a job like this, so you should get bids.` : ` Haulers typically charge about ${money(want)} for a job like this. ${v === 'low' ? 'Haulers may pass.' : 'Most haulers will skip it, because there is no profit after dump fees and fuel.'} If nobody bids, haulers can send you an offer, and you can raise your price any time.`}</span>
+              <b>{v === 'good' ? 'Competitive price' : v === 'low' ? 'Lower than average' : 'Much lower than average'}</b>
+              <span>{v === 'good' ? ` Haulers typically charge about ${money(want)} for a job like this, so you should get bids.` : ` This price is lower than average, so it may not get any bids. Haulers typically charge about ${money(want)} for a job like this. ${v === 'low' ? 'Some haulers may pass.' : 'Most haulers will skip it, because there is little profit after dump fees and fuel.'} If nobody bids, haulers can send you an offer, and you can raise your price any time.`}</span>
               {v !== 'good' && <button type="button" className="btn ghost sm-btn" onClick={() => setPrice(String(want))}>Use {money(want)}</button>}
             </div>
           )
@@ -157,6 +160,8 @@ export default function Post() {
         </fieldset>
         <label>Auto-hire (optional)<div className="money"><span>$</span><input inputMode="numeric" value={auto} onChange={(e) => setAuto(e.target.value.replace(/\D/g, ''))} placeholder={price ? String(Math.round(Number(price) * 0.8)) : 'e.g. 120'} /></div>{err.auto && <span className="err">{err.auto}</span>}</label>
         <p className="dim sm">Auto-hire: the first hauler to bid this much or less is hired on the spot, no waiting. Leave blank to choose yourself. Haulers see this price, so it also brings bids faster.</p>
+        <label>Your phone number<input inputMode="tel" value={phone} onChange={(e) => setPhoneIn(e.target.value)} placeholder="(555) 123-4567" />{err.phone && <span className="err">{err.phone}</span>}</label>
+        <p className="dim sm">Shared only with the hauler you hire, after you hire them. Never shown on your listing.</p>
         <label className={`chip ${digest ? 'on' : ''}`}>
           <input type="checkbox" hidden checked={digest} onChange={() => setDigest((v) => !v)} />
           Send me the 3 lowest bids every 24 hours

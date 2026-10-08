@@ -35,6 +35,19 @@ export const dayStr = (n = 0) => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 export const pickupLabel = (iso?: string) => (!iso ? 'Any day' : iso === dayStr(0) ? 'Today' : iso === dayStr(1) ? 'Tomorrow' : new Date(iso + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }))
+/** Sample phone for demo people. 555-0100 to 555-0199 is the range set aside for fiction, so these never ring a real person. */
+export const fakePhone = (seed: string) => {
+  let h = 0
+  for (const c of seed) h = (h * 31 + c.charCodeAt(0)) >>> 0
+  return `(214) 555-01${String(h % 100).padStart(2, '0')}`
+}
+export const MAX_STRIKES = 3
+/** No-show reports open once the pickup day has passed, or 48 hours after hiring when the customer said any day. Mirrors jj.report_no_show. */
+export const noShowOpen = (pickupOn: string | undefined, hiredAt: number, now: number) => (pickupOn ? pickupOn < dayStr(0) : now > hiredAt + 48 * 3600000)
+/** Same timing, but the pickup day itself counts (a hauler can report a customer who was not there). Mirrors jj.report_customer_no_show. */
+export const customerNoShowOpen = (pickupOn: string | undefined, hiredAt: number, now: number) => (pickupOn ? pickupOn <= dayStr(0) : now > hiredAt + 48 * 3600000)
+/** A hauler cancelling the day before the pickup day or later gets a strike; earlier is free. Mirrors jj.hauler_cancel. */
+export const lateCancel = (pickupOn: string | undefined, hiredAt: number, now: number) => (pickupOn ? pickupOn <= dayStr(1) : now > hiredAt + 2 * 3600000)
 /** Offers: a hauler can ask for more than the customer's price, while there are no bids. Mirrors jj.make_offer / jj.raise_price. */
 export const OFFER_MIN_OVER = 5
 export const OFFER_MAX_MULT = 3

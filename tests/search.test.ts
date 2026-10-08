@@ -13,7 +13,7 @@ const mk = (title: string, o: { category?: string; price?: number; metro?: strin
 
 before(async () => {
   ;({ pg, db } = await freshDb()); setDb(db)
-  owner = (await pg.query<any>("insert into jj.accounts (email,name,role,metro_id) values ('o@t.dev','Owner','customer','dal') returning id")).rows[0].id
+  owner = (await pg.query<any>("insert into jj.accounts (email,name,role,metro_id,phone) values ('o@t.dev','Owner','customer','dal','2145550100') returning id")).rows[0].id
   const a = await mk('Brown leather couch'); const b = await mk('Broken fridge', { category: 'Appliances', price: 9000 }); const c = await mk('Garage full of boxes', { category: 'Garage cleanout', price: 40000 })
   const d = await mk('Office cleanout', { category: 'Commercial cleanout', price: 120000, company: 'Ironline' }); await mk('Mattress pile', { category: 'Mattress', price: 12000 }); await mk('Phoenix patio set', { metro: 'phx', price: 8000 })
   // spread the clock so sorting is deterministic

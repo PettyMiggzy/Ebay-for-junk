@@ -31,6 +31,7 @@ before(async () => {
   ;({ pg, db } = await freshDb())
   await acct('owner', 'free', 'customer'); await acct('other', 'free', 'customer'); await acct('biz', 'free', 'commercial')
   await acct('h1', 'pro'); await acct('h2', 'pro'); await acct('h3', 'hauler')
+  await pg.query("update jj.accounts set phone = '2145550100'")
   for (const k of ['owner', 'h1', 'h2']) await pg.query("insert into jj.channels (account_id, channel, address, enabled) values ($1,'email',$2,true)", [ids[k], `${k}@t.dev`])
 })
 
@@ -204,7 +205,7 @@ test('changing an offer over and over alerts the customer once per 10 minutes, a
   assert.equal((await queue('new_offer')).filter((r) => r.payload.listing_id === id).length, 2)
   const crowded = await mk({ get_it_now_cents: 10000 })
   for (let i = 0; i < 20; i++) {
-    const r = await pg.query<{ id: string }>("insert into jj.accounts (email,name,role,tier,metro_id,radius_mi) values ($1,'x','hauler','pro','dal',25) returning id", [`spam${i}@t.dev`])
+    const r = await pg.query<{ id: string }>("insert into jj.accounts (email,name,role,tier,metro_id,radius_mi,phone) values ($1,'x','hauler','pro','dal',25,'2145550101') returning id", [`spam${i}@t.dev`])
     await svc.makeOffer(db, r.rows[0].id, crowded, { amount_cents: 15000 })
   }
   assert.equal(await err(svc.makeOffer(db, ids.h2, crowded, { amount_cents: 15000 })), 'too_many_offers')
@@ -222,8 +223,144 @@ test('the public job page hides the owner id and private settings', async () => 
 
 test('the home-state rule compares country too, so a same-code province cannot slip through', async () => {
   await pg.query("insert into jj.metros (id, city, region, country, lat, lng) values ('xx1','Faketon','TX','CA',32.8,-96.8)")
-  await pg.query("insert into jj.accounts (id, email, name, role, tier, metro_id, radius_mi) values (gen_random_uuid(), 'canada@t.dev', 'canada', 'hauler', 'pro', 'xx1', 25)")
+  await pg.query("insert into jj.accounts (id, email, name, role, tier, metro_id, radius_mi, phone) values (gen_random_uuid(), 'canada@t.dev', 'canada', 'hauler', 'pro', 'xx1', 25, '2145550102')")
   const c = (await pg.query<{ id: string }>("select id from jj.accounts where email='canada@t.dev'")).rows[0].id
   const id = await mk()
   assert.equal(await err(svc.placeBid(db, c, id, 15000)), 'outside_state')
+})
+
+// ---------- after the award: contact, completion, no-shows ----------
+const hire = async (extra: Record<string, unknown> = {}, bidder = 'h1', amount = 15000) => {
+  const id = await mk(extra)
+  const b = (await svc.placeBid(db, ids[bidder], id, amount)) as any
+  await svc.acceptBid(db, ids.owner, id, b.id)
+  return id
+}
+const strikes = async (k: string) => (await pg.query<{ s: number }>('select strikes s from jj.accounts where id=$1', [ids[k]])).rows[0].s
+
+test('phone number is required to post, bid, offer or buy, and is stored as digits only', async () => {
+  const r = await pg.query<{ id: string }>("insert into jj.accounts (email,name,role,tier,metro_id,radius_mi) values ('nophone@t.dev','np','hauler','pro','dal',25) returning id")
+  const np = r.rows[0].id
+  const o = await pg.query<{ id: string }>("insert into jj.accounts (email,name,role,tier,metro_id,radius_mi) values ('nophoneo@t.dev','npo','customer','free','dal',25) returning id")
+  const id = await mk()
+  assert.equal(await err(svc.placeBid(db, np, id, 15000)), 'phone_required')
+  assert.equal(await err(svc.buyNow(db, np, id)), 'phone_required')
+  assert.equal(await err(svc.makeOffer(db, np, id, { amount_cents: 30000 })), 'phone_required')
+  assert.equal(await err(svc.createListing(db, o.rows[0].id, base)), 'phone_required')
+  for (const bad of ['', '123', '12345', 'call me', "2145550100'; drop table jj.accounts;--x".replace(/\d/g, '').slice(0, 5)]) {
+    assert.notEqual(await err(svc.updateMe(db, np, { phone: bad })), 'NO_ERROR', `phone ${JSON.stringify(bad)} must be rejected`)
+  }
+  assert.equal((await svc.updateMe(db, np, { phone: '+1 (214) 555-0177' }) as any).phone, '12145550177')
+  assert.equal(await err(svc.placeBid(db, np, id, 15000)), 'NO_ERROR')
+})
+
+test('contact details appear only for the customer and the hired hauler, and only while hired', async () => {
+  const id = await mk()
+  await svc.placeBid(db, ids.h1, id, 15000)
+  assert.equal(await err(svc.jobContact(db, ids.owner, id)), 'no_contact_yet')              // nothing hired yet
+  const bid = (await pg.query<any>('select id from jj.bids where listing_id=$1', [id])).rows[0].id
+  await svc.acceptBid(db, ids.owner, id, bid)
+  const forOwner = (await svc.jobContact(db, ids.owner, id)) as any
+  const forHauler = (await svc.jobContact(db, ids.h1, id)) as any
+  assert.equal(forOwner.counterpart, 'hauler'); assert.equal(forOwner.name, 'h1'); assert.equal(forOwner.phone, '2145550100')
+  assert.equal(forHauler.counterpart, 'customer'); assert.equal(forHauler.name, 'owner')
+  assert.equal(await err(svc.jobContact(db, ids.h2, id)), 'not_party')                       // a losing hauler
+  assert.equal(await err(svc.jobContact(db, ids.other, id)), 'not_party')                    // a stranger
+  // no phone number is ever in the public data
+  const pub = JSON.stringify([await svc.getListing(db, id), await svc.listListings(db, {}), await svc.listOffers(db, ids.h2, id), await svc.listHaulers(db, {} as any)])
+  assert.equal(pub.includes('2145550100'), false)
+})
+
+test('completing a job: only the customer, only once, rating 1 to 5, hauler rating updates', async () => {
+  const id = await hire()
+  assert.equal(await err(svc.jobOutcome(db, ids.h1, id, { action: 'complete', rating: 5 })), 'not_owner')
+  assert.equal(await err(svc.jobOutcome(db, ids.other, id, { action: 'complete', rating: 5 })), 'not_owner')
+  for (const bad of [0, 6, -1, 2.5, 'five', null]) assert.notEqual(await err(svc.jobOutcome(db, ids.owner, id, { action: 'complete', rating: bad })), 'NO_ERROR', `rating ${String(bad)}`)
+  await svc.jobOutcome(db, ids.owner, id, { action: 'complete', rating: 4, review: 'On time' })
+  assert.equal(await err(svc.jobOutcome(db, ids.owner, id, { action: 'complete', rating: 1 })), 'not_hired')   // cannot change the rating
+  const hp = (await pg.query<any>('select rating, review_count, jobs_completed from jj.hauler_profiles where account_id=$1', [ids.h1])).rows[0]
+  assert.equal(hp.review_count, 1); assert.equal(Number(hp.rating), 4); assert.equal(hp.jobs_completed, 1)
+  const id2 = await hire({}, 'h1', 14000)
+  await svc.jobOutcome(db, ids.owner, id2, { action: 'complete', rating: 5 })
+  assert.equal(Number((await pg.query<any>('select rating from jj.hauler_profiles where account_id=$1', [ids.h1])).rows[0].rating), 4.5)
+  assert.equal(await err(svc.jobOutcome(db, ids.owner, await mk(), { action: 'complete', rating: 5 })), 'not_hired')  // nobody hired
+  assert.match(await err(svc.jobOutcome(db, ids.owner, id, { action: 'delete' })), /Action must be/)
+})
+
+test('no-show: only after the pickup day, strikes the hauler, reopens the job, other bids survive', async () => {
+  const id = await mk({ get_it_now_cents: 40000 })
+  await svc.placeBid(db, ids.h2, id, 30000)
+  const mine = (await svc.placeBid(db, ids.h1, id, 20000)) as any
+  await svc.acceptBid(db, ids.owner, id, mine.id)
+  assert.equal(await err(svc.jobOutcome(db, ids.owner, id, { action: 'no_show' })), 'too_early')          // right after hiring
+  assert.equal(await err(svc.jobOutcome(db, ids.h1, id, { action: 'no_show' })), 'not_owner')             // the hauler cannot report themselves away
+  assert.equal(await err(svc.jobOutcome(db, ids.other, id, { action: 'no_show' })), 'not_owner')
+  await pg.query("update jj.listings set pickup_on = current_date - 1 where id = $1", [id])
+  const before = await strikes('h1')
+  await svc.jobOutcome(db, ids.owner, id, { action: 'no_show' })
+  assert.equal(await strikes('h1'), before + 1)
+  assert.equal(await status(id), 'open')
+  assert.equal((await pg.query<any>('select count(*)::int n from jj.awards where listing_id=$1', [id])).rows[0].n, 0)
+  assert.equal((await pg.query<any>("select count(*)::int n from jj.award_log where listing_id=$1 and outcome='no_show'", [id])).rows[0].n, 1)
+  const left = (await pg.query<any>('select hauler_id from jj.bids where listing_id=$1', [id])).rows.map((r) => r.hauler_id)
+  assert.deepEqual(left, [ids.h2])                                                                          // next-lowest bid is still there
+  assert.equal(await err(svc.placeBid(db, ids.h1, id, 10000)), 'blocked_from_job')                          // cannot come back
+  assert.equal(await err(svc.makeOffer(db, ids.h1, id, { amount_cents: 90000 })), 'blocked_from_job')
+  assert.equal(await err(svc.jobOutcome(db, ids.owner, id, { action: 'no_show' })), 'not_hired')            // cannot report twice
+  assert.equal(await err(svc.jobContact(db, ids.owner, id)), 'no_contact_yet')                              // contact closes with the award
+  const again = (await pg.query<any>('select id from jj.bids where listing_id=$1', [id])).rows[0].id
+  assert.equal(await err(svc.acceptBid(db, ids.owner, id, again)), 'NO_ERROR')                              // hire the runner-up right away
+})
+
+test('no-show with any-day pickup needs 48 hours', async () => {
+  const id = await hire()
+  await pg.query("update jj.awards set at = now() - interval '47 hours' where listing_id=$1", [id])
+  assert.equal(await err(svc.jobOutcome(db, ids.owner, id, { action: 'no_show' })), 'too_early')
+  await pg.query("update jj.awards set at = now() - interval '49 hours' where listing_id=$1", [id])
+  assert.equal(await err(svc.jobOutcome(db, ids.owner, id, { action: 'no_show' })), 'NO_ERROR')
+})
+
+test('hauler cancel: free when early, a strike when late, only the hired hauler, job reopens without them', async () => {
+  const early = await hire({ pickup_on: day(5), hours: 72 })
+  assert.equal(await err(svc.jobOutcome(db, ids.h2, early, { action: 'hauler_cancel' })), 'not_hired')     // someone else's job
+  assert.equal(await err(svc.jobOutcome(db, ids.owner, early, { action: 'hauler_cancel' })), 'not_hired')
+  const s0 = await strikes('h1')
+  await svc.jobOutcome(db, ids.h1, early, { action: 'hauler_cancel' })
+  assert.equal(await strikes('h1'), s0)                                                                      // days ahead: no strike
+  assert.equal(await status(early), 'open')
+  assert.equal(await err(svc.placeBid(db, ids.h1, early, 10000)), 'blocked_from_job')
+  const late = await hire({ pickup_on: day(1), hours: 24 }, 'h1', 14000)
+  await svc.jobOutcome(db, ids.h1, late, { action: 'hauler_cancel' })
+  assert.equal(await strikes('h1'), s0 + 1)                                                                  // the day before: strike
+})
+
+test("customer no-show: only the hired hauler can report it, only after the day, and it strikes the customer", async () => {
+  await pg.query('update jj.accounts set strikes = 0')                                                       // earlier tests handed out strikes
+  const id = await hire({ pickup_on: day(0), hours: 2 })
+  assert.equal(await err(svc.jobOutcome(db, ids.h2, id, { action: 'customer_no_show' })), 'not_hired')
+  assert.equal(await err(svc.jobOutcome(db, ids.owner, id, { action: 'customer_no_show' })), 'not_hired')
+  const s0 = await strikes('owner')
+  await svc.jobOutcome(db, ids.h1, id, { action: 'customer_no_show' })                                       // pickup day is today, so it is allowed now
+  assert.equal(await strikes('owner'), s0 + 1)
+  assert.equal(await err(svc.jobContact(db, ids.h1, id)), 'no_contact_yet')
+  assert.equal(await err(svc.jobOutcome(db, ids.h1, id, { action: 'customer_no_show' })), 'not_hired')
+  const anyDay = await hire({}, 'h1', 13000)
+  assert.equal(await err(svc.jobOutcome(db, ids.h1, anyDay, { action: 'customer_no_show' })), 'too_early')
+})
+
+test('three strikes suspend an account from bidding, offering and posting', async () => {
+  await pg.query("update jj.accounts set strikes = 3 where id = $1", [ids.h3])
+  await pg.query("update jj.accounts set strikes = 3 where id = $1", [ids.other])
+  const id = await mk()
+  assert.equal(await err(svc.placeBid(db, ids.h3, id, 15000)), 'suspended')
+  assert.equal(await err(svc.buyNow(db, ids.h3, id)), 'suspended')
+  assert.equal(await err(svc.makeOffer(db, ids.h3, id, { amount_cents: 30000 })), 'suspended')
+  assert.equal(await err(svc.createListing(db, ids.other, base)), 'suspended')
+  await pg.query("update jj.accounts set strikes = 2 where id = $1", [ids.h3])
+  assert.equal(await err(svc.placeBid(db, ids.h3, id, 15000)), 'NO_ERROR')                                   // two is still fine
+})
+
+test('a user cannot clear their own strikes or change their plan through the profile endpoint', async () => {
+  const s = await svc.updateMe(db, ids.h3, { strikes: 0, tier: 'crew', phone: '2145550188' } as any) as any
+  assert.equal(s.strikes, 2); assert.equal(s.tier, 'hauler')
 })

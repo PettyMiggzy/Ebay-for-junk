@@ -38,6 +38,8 @@ create table if not exists jj.accounts (
   industry text,
   terms_version text,
   terms_at timestamptz,
+  phone text,                                -- digits only; shared with the other side only after a job is awarded
+  strikes int not null default 0,            -- no-shows and late cancels; 3 suspends bidding and posting
   created_at timestamptz not null default now()
 );
 create unique index if not exists accounts_email_uq on jj.accounts (lower(email));
@@ -108,7 +110,7 @@ create table if not exists jj.notification_queue (
   id bigserial primary key,
   account_id uuid not null references jj.accounts(id) on delete cascade,
   channel text not null check (channel in ('email','sms')),
-  kind text not null,                     -- outbid | new_bid | won | awarded | new_job | new_offer | offer_declined | quiet | digest
+  kind text not null,                     -- outbid | new_bid | won | awarded | new_job | new_offer | offer_declined | quiet | digest | rated | job_reopened
   payload jsonb not null default '{}',
   status text not null default 'pending' check (status in ('pending','sent','failed')),
   created_at timestamptz not null default now(),
@@ -180,7 +182,27 @@ create table if not exists jj.awards (
   hauler_id uuid not null references jj.accounts(id),
   amount_cents int not null,
   via text not null check (via in ('bid','buy','accepted','offer','auto')),
+  at timestamptz not null default now(),
+  status text not null default 'hired' check (status in ('hired','completed','customer_no_show')),
+  completed_at timestamptz,
+  rating int check (rating between 1 and 5),
+  review text check (char_length(review) <= 500)
+);
+
+-- History of awards that fell through (hauler no-show or cancel), so nothing is lost when a job reopens.
+create table if not exists jj.award_log (
+  id bigserial primary key,
+  listing_id uuid not null references jj.listings(id) on delete cascade,
+  hauler_id uuid not null references jj.accounts(id),
+  amount_cents int not null,
+  outcome text not null check (outcome in ('no_show','hauler_cancelled')),
   at timestamptz not null default now()
+);
+-- Haulers who dropped a job cannot bid on it again.
+create table if not exists jj.listing_blocks (
+  listing_id uuid not null references jj.listings(id) on delete cascade,
+  account_id uuid not null references jj.accounts(id),
+  primary key (listing_id, account_id)
 );
 
 -- ---------- helpers ----------
@@ -229,7 +251,10 @@ declare m jj.metros; lm jj.metros;
 begin
   if l.status <> 'open' or now() >= l.ends_at then raise exception 'auction_closed'; end if;
   if l.owner_id = h.id then raise exception 'own_listing'; end if;
+  if h.strikes >= 3 then raise exception 'suspended'; end if;
+  if exists (select 1 from jj.listing_blocks where listing_id = l.id and account_id = h.id) then raise exception 'blocked_from_job'; end if;
   if jj.tier_rank(h.tier) < 1 then raise exception 'subscription_required'; end if;
+  if h.phone is null then raise exception 'phone_required'; end if;
   if now() < l.early_until and jj.tier_rank(h.tier) < 2 then raise exception 'early_access'; end if;
   select * into m from jj.metros where id = h.metro_id;
   if not found then raise exception 'home_city_required'; end if;
@@ -251,6 +276,8 @@ declare m jj.metros; l jj.listings; i int;
 begin
   if p_hours < 2 or p_hours > 72 then raise exception 'bad_duration'; end if;
   if p_price_cents < 5000 then raise exception 'price_too_low'; end if;
+  if (select strikes from jj.accounts where id = p_owner) >= 3 then raise exception 'suspended'; end if;
+  if (select phone from jj.accounts where id = p_owner) is null then raise exception 'phone_required'; end if;
   -- anti-spam: a cap on jobs open at once (businesses post more)
   if (select count(*) from jj.listings where owner_id = p_owner and status = 'open')
        >= (case when (select role from jj.accounts where id = p_owner) = 'commercial' then 50 else 10 end) then
@@ -484,6 +511,111 @@ begin
   return n;
 end $$;
 
+-- ---------- after the award: contact, completion, no-shows ----------
+-- Phone numbers are shared only between the customer and the hired hauler, and only while the job is hired or done.
+create or replace function jj.job_contact(p_listing uuid, p_viewer uuid)
+returns table (counterpart text, name text, phone text, pickup_on date) language plpgsql as $$
+declare l jj.listings; w jj.awards; o jj.accounts; h jj.accounts;
+begin
+  select * into l from jj.listings where id = p_listing;
+  if not found then raise exception 'listing_not_found'; end if;
+  select * into w from jj.awards where listing_id = l.id;
+  if not found or w.status = 'customer_no_show' then raise exception 'no_contact_yet'; end if;
+  select * into o from jj.accounts where id = l.owner_id;
+  select * into h from jj.accounts where id = w.hauler_id;
+  if p_viewer = l.owner_id then return query select 'hauler'::text, h.name, h.phone, l.pickup_on;
+  elsif p_viewer = w.hauler_id then return query select 'customer'::text, o.name, o.phone, l.pickup_on;
+  else raise exception 'not_party'; end if;
+end $$;
+
+-- The customer confirms the pickup happened and rates the hauler (1 to 5).
+create or replace function jj.complete_job(p_listing uuid, p_owner uuid, p_rating int, p_review text) returns jj.awards language plpgsql as $$
+declare l jj.listings; w jj.awards;
+begin
+  if p_rating is null or p_rating < 1 or p_rating > 5 then raise exception 'bad_rating'; end if;
+  select * into l from jj.listings where id = p_listing for update;
+  if not found then raise exception 'listing_not_found'; end if;
+  if l.owner_id <> p_owner then raise exception 'not_owner'; end if;
+  select * into w from jj.awards where listing_id = l.id for update;
+  if not found or w.status <> 'hired' then raise exception 'not_hired'; end if;
+  update jj.awards set status = 'completed', completed_at = now(), rating = p_rating, review = nullif(left(coalesce(p_review, ''), 500), '') where listing_id = l.id returning * into w;
+  insert into jj.hauler_profiles (account_id) values (w.hauler_id) on conflict do nothing;
+  update jj.hauler_profiles set
+    rating = round(((rating * review_count) + p_rating) / (review_count + 1.0), 1),
+    review_count = review_count + 1, jobs_completed = jobs_completed + 1
+   where account_id = w.hauler_id;
+  perform jj._enqueue(w.hauler_id, 'rated', jsonb_build_object('listing_id', l.id, 'title', l.title, 'rating', p_rating));
+  return w;
+end $$;
+
+-- Internal: put a job back up for bidding after the hired hauler fell through. Other bids stay, so the customer
+-- can hire the next one immediately. The hauler who dropped it is blocked from this job.
+create or replace function jj._reopen(l jj.listings, w jj.awards, p_outcome text) returns jj.listings language plpgsql as $$
+declare r jj.listings;
+begin
+  insert into jj.award_log (listing_id, hauler_id, amount_cents, outcome) values (l.id, w.hauler_id, w.amount_cents, p_outcome);
+  delete from jj.awards where listing_id = l.id;
+  delete from jj.bids where listing_id = l.id and hauler_id = w.hauler_id;
+  delete from jj.offers where listing_id = l.id and hauler_id = w.hauler_id;
+  insert into jj.listing_blocks (listing_id, account_id) values (l.id, w.hauler_id) on conflict do nothing;
+  update jj.listings set status = 'open', ends_at = now() + interval '24 hours', early_until = now(), nudged_at = null,
+         pickup_on = case when pickup_on < current_date then null else pickup_on end
+   where id = l.id returning * into r;
+  perform jj._enqueue(l.owner_id, 'job_reopened', jsonb_build_object('listing_id', l.id, 'title', l.title, 'outcome', p_outcome));
+  return r;
+end $$;
+
+create or replace function jj._strike(p_account uuid) returns void language sql as $$
+  update jj.accounts set strikes = strikes + 1 where id = p_account
+$$;
+
+-- The customer says the hired hauler never showed. Only possible once the pickup day has passed
+-- (or 48 hours after hiring when the customer said any day).
+create or replace function jj.report_no_show(p_listing uuid, p_owner uuid) returns jj.listings language plpgsql as $$
+declare l jj.listings; w jj.awards;
+begin
+  select * into l from jj.listings where id = p_listing for update;
+  if not found then raise exception 'listing_not_found'; end if;
+  if l.owner_id <> p_owner then raise exception 'not_owner'; end if;
+  select * into w from jj.awards where listing_id = l.id for update;
+  if not found or w.status <> 'hired' then raise exception 'not_hired'; end if;
+  if not (case when l.pickup_on is not null then l.pickup_on < current_date else now() > w.at + interval '48 hours' end) then
+    raise exception 'too_early';
+  end if;
+  perform jj._strike(w.hauler_id);
+  return jj._reopen(l, w, 'no_show');
+end $$;
+
+-- The hired hauler backs out. No strike if there is still more than a day before the pickup day
+-- (or within 2 hours of being hired when the customer said any day). Later than that counts as a strike.
+create or replace function jj.hauler_cancel(p_listing uuid, p_hauler uuid) returns jj.listings language plpgsql as $$
+declare l jj.listings; w jj.awards; late boolean;
+begin
+  select * into l from jj.listings where id = p_listing for update;
+  if not found then raise exception 'listing_not_found'; end if;
+  select * into w from jj.awards where listing_id = l.id for update;
+  if not found or w.status <> 'hired' or w.hauler_id <> p_hauler then raise exception 'not_hired'; end if;
+  late := case when l.pickup_on is not null then l.pickup_on <= current_date + 1 else now() > w.at + interval '2 hours' end;
+  if late then perform jj._strike(p_hauler); end if;
+  return jj._reopen(l, w, 'hauler_cancelled');
+end $$;
+
+-- The hauler says the customer was not there. Same timing rule as a customer's no-show report.
+create or replace function jj.report_customer_no_show(p_listing uuid, p_hauler uuid) returns jj.awards language plpgsql as $$
+declare l jj.listings; w jj.awards;
+begin
+  select * into l from jj.listings where id = p_listing for update;
+  if not found then raise exception 'listing_not_found'; end if;
+  select * into w from jj.awards where listing_id = l.id for update;
+  if not found or w.status <> 'hired' or w.hauler_id <> p_hauler then raise exception 'not_hired'; end if;
+  if not (case when l.pickup_on is not null then l.pickup_on <= current_date else now() > w.at + interval '48 hours' end) then
+    raise exception 'too_early';
+  end if;
+  perform jj._strike(l.owner_id);
+  update jj.awards set status = 'customer_no_show' where listing_id = l.id returning * into w;
+  return w;
+end $$;
+
 -- Turn a channel on/off. Enforces the plan rules and records the consent wording.
 create or replace function jj.set_channel(
   p_account uuid, p_channel text, p_enabled boolean, p_address text, p_version text, p_text text
@@ -613,12 +745,14 @@ end $$;
 
 -- What a user may change about themselves. Plan (tier) is deliberately NOT here: only billing changes it.
 create or replace function jj.update_profile(
-  p_id uuid, p_name text, p_role text, p_metro text, p_radius int, p_company text, p_industry text, p_terms_version text
+  p_id uuid, p_name text, p_role text, p_metro text, p_radius int, p_company text, p_industry text, p_terms_version text,
+  p_phone text default null
 ) returns jj.accounts language plpgsql as $$
-declare a jj.accounts;
+declare a jj.accounts; digits text := regexp_replace(coalesce(p_phone, ''), '\D', '', 'g');
 begin
   select * into a from jj.accounts where id = p_id for update;
   if not found then raise exception 'account_not_found'; end if;
+  if p_phone is not null and (char_length(digits) < 10 or char_length(digits) > 15) then raise exception 'bad_phone'; end if;
   if p_role is not null and p_role not in ('customer','hauler','commercial','dumpster') then raise exception 'bad_role'; end if;
   if p_metro is not null and not exists (select 1 from jj.metros where id = p_metro) then raise exception 'unknown_city'; end if;
   if p_name is not null and char_length(trim(p_name)) not between 2 and 60 then raise exception 'bad_name'; end if;
@@ -628,7 +762,8 @@ begin
     metro_id = coalesce(p_metro, metro_id),
     radius_mi = least(coalesce(p_radius, radius_mi), jj.tier_radius(tier)),
     company = coalesce(left(p_company, 80), company),
-    industry = coalesce(left(p_industry, 80), industry)
+    industry = coalesce(left(p_industry, 80), industry),
+    phone = case when p_phone is null then phone else digits end
   where id = p_id returning * into a;
   if p_terms_version is not null and p_terms_version is distinct from a.terms_version then
     update jj.accounts set terms_version = p_terms_version, terms_at = now() where id = p_id returning * into a;

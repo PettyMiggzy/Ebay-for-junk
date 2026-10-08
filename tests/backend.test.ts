@@ -45,6 +45,7 @@ before(async () => {
   await acct('crew', 'crew', 'dal', 'hauler', 150)
   await acct('far', 'pro', 'nyc', 'hauler', 100)
   await acct('fleet', 'crew', 'nyc', 'hauler', 3000)
+  await pg.query("update jj.accounts set phone = '2145550100'")
 })
 
 test('schema loads and creates listings with a 15 minute early window and a price floor', async () => {

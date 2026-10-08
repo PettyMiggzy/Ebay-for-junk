@@ -16,6 +16,8 @@ Not wired yet: the React app still runs on local demo data. Auth, payments and m
 ## Auction rules (enforced in SQL)
 Posting rules: minimum price $50; pickup day (`pickup_on`) with auctions of 2 to 72 hours that must finish by the end of the pickup day; optional `auto_accept_cents` (first bid at or under it is awarded instantly, `via = 'auto'`; between the lowest allowed bid and the price); opt-in `digest` (3 lowest bids at most every 24 hours, `jj.send_digests`); 10 open jobs per account (50 for businesses); owners can cancel only before the first bid. A hauler cannot bid when already lowest, offers are capped at 20 per job, and a changed offer alerts the customer at most once per 10 minutes. Public job data never includes the owner id or private settings. Red-team tests for all of this are in `tests/redteam.test.ts`; add one whenever a rule is added.
 
+After the award: a phone number is required to post or bid (`accounts.phone`, digits only, never in public data). The customer and the hired hauler can read each other's phone through `jj.job_contact`, nobody else. The customer rates the hauler once (`jj.complete_job`, updates the hauler's average). No-shows: `jj.report_no_show` (customer; only after the pickup day, or 48h after hiring if any day), `jj.hauler_cancel` (free if more than a day before the pickup day, otherwise a strike), `jj.report_customer_no_show` (hauler). A dropped job reopens for 24h with the other bids intact and the dropper blocked from it (`jj.listing_blocks`, history in `jj.award_log`). Three strikes suspend bidding and posting. The strike and timing numbers are product choices, not researched facts; change them in `db/schema.sql` and `src/lib/data.ts` together.
+
 Low-priced jobs: offers (`jj.make_offer`, `accept_offer`, `decline_offer`), owner price raises (`jj.raise_price`) and a one-time "no bids yet" nudge (`jj.nudge_quiet`, run from `close_expired`). Customers and businesses always receive notices about their own listings; hauler plans only gate hauler alerts.
 - Reverse auction: a bid must be lower than the current low bid (or the Get It Now price if none) and not below the floor (35% of Get It Now, min $25).
 - **Get It Now** is available only until the first bid, then it disappears (eBay style). Decide whether you want this or "anytime".
@@ -44,6 +46,8 @@ All money is integer cents. Errors are `{error, message}` with proper status cod
 | `PUT /api/listings/:id/offers/:offerId` `{action: accept\|decline}` | yes (owner) | answer an offer; accept awards at the offered price |
 | `PUT /api/listings/:id/price` `{price_cents}` | yes (owner) | raise the Get It Now price while no bids; extends the auction to at least 24h |
 | `POST /api/listings/:id/cancel` | yes (owner) | cancel a job that has no bids |
+| `GET /api/listings/:id/contact` | yes (customer or hired hauler) | the other side's name and phone, only while a job is hired or done |
+| `POST /api/listings/:id/outcome` `{action: complete\|no_show\|hauler_cancel\|customer_no_show, rating?, review?}` | yes | after the award: customer confirms and rates, either side reports a no-show, hauler drops the job |
 | `GET /api/cron/close` | `CRON_SECRET` | close finished auctions |
 
 Plan changes are billing-only (`jj.set_tier`, called by the Stripe webhook later); a downgrade automatically pulls back radius and alert channels, with consent withdrawals logged.

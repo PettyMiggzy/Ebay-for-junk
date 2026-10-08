@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react'
 import type { Bid, CrewMember, DumpsterPage, Lead, Listing, Notice, Prefs, Profile, Role, SavedSearch, Tier, Toast, Offer } from './types'
 import { DEMO } from './demo'
-import { EARLY_MS, MAX_OPEN, MIN_PRICE, OFFER_MAX_MULT, OFFER_MIN_OVER, RAISE_MAX_MULT, maxNextBid, bidStep, priceVerdict, suggestedPrice, FAKE_HAULERS, METROS, TIERS, defaultSizes, floorFor, makeDemo, makeListing, makeSeed, metroById, tierRank } from './data'
+import { EARLY_MS, dayStr, fakePhone, MAX_OPEN, MAX_STRIKES, MIN_PRICE, customerNoShowOpen, lateCancel, noShowOpen, OFFER_MAX_MULT, OFFER_MIN_OVER, RAISE_MAX_MULT, maxNextBid, bidStep, priceVerdict, suggestedPrice, FAKE_HAULERS, METROS, TIERS, defaultSizes, floorFor, makeDemo, makeListing, makeSeed, metroById, tierRank } from './data'
 import { miles, uid } from './util'
 import { LEGAL_VERSION } from './legal'
 
@@ -9,7 +9,7 @@ const KEY = 'jj_state_v2'
 
 // Visitors are dropped into the app as a preview guest so nothing is gated behind sign-up yet.
 const guestProfile = (): Profile => ({
-  id: 'me', name: 'Guest', email: '', guest: true, role: 'hauler', tier: 'pro', metroId: 'dal', radius: TIERS.pro.radius, phone: '',
+  id: 'me', name: 'Guest', email: '', guest: true, role: 'hauler', tier: 'pro', metroId: 'dal', radius: TIERS.pro.radius, phone: '(214) 555-0100',
   prefs: { newListings: true, outbid: true, early: true, wins: true }, crew: [], featuredShown: 0, saved: [], watching: [], searches: [], lastVisit: Date.now() - 6 * 3600000,
   pub: { bio: '', services: [], states: [], insured: false, licensed: false, fleet: '' }, channels: { email: false, sms: false }, consent: {},
 })
@@ -32,6 +32,9 @@ type Action =
   | { t: 'offerAnswer'; id: string; offerId: string; accept: boolean; at: number }
   | { t: 'raise'; id: string; price: number; now: number }
   | { t: 'cancel'; id: string }
+  | { t: 'complete'; id: string; rating: number; review: string }
+  | { t: 'reopen'; id: string; now: number }
+  | { t: 'custNoShow'; id: string }
   | { t: 'post'; listing: Listing }
   | { t: 'spawn'; listing: Listing; notice?: Notice }
   | { t: 'tick'; now: number }
@@ -61,6 +64,20 @@ function reducer(s: State, a: Action): State {
             return { ...next, status: 'awarded' as const, winner: { haulerId: a.bid.haulerId, haulerName: a.bid.haulerName, amount: a.bid.amount, at: a.bid.at, via: 'auto' as const } }
           }
           return next
+        }),
+      }
+    case 'complete':
+      return { ...s, listings: s.listings.map((l) => (l.id === a.id && l.winner && (l.winner.status ?? 'hired') === 'hired' ? { ...l, winner: { ...l.winner, status: 'completed' as const, rating: a.rating, review: a.review } } : l)) }
+    case 'custNoShow':
+      return { ...s, listings: s.listings.map((l) => (l.id === a.id && l.winner && (l.winner.status ?? 'hired') === 'hired' ? { ...l, winner: { ...l.winner, status: 'customer_no_show' as const } } : l)) }
+    case 'reopen':
+      // the hired hauler fell through: other bids stay so the customer can hire the next one, and that hauler cannot come back
+      return {
+        ...s,
+        listings: s.listings.map((l) => {
+          if (l.id !== a.id || !l.winner || (l.winner.status ?? 'hired') !== 'hired') return l
+          const gone = l.winner.haulerId
+          return { ...l, status: 'open' as const, winner: undefined, bids: l.bids.filter((b) => b.haulerId !== gone), offers: (l.offers ?? []).filter((o) => o.haulerId !== gone), blocked: [...(l.blocked ?? []), gone], endsAt: a.now + 24 * 3600000, pickupOn: l.pickupOn && l.pickupOn < dayStr(0) ? undefined : l.pickupOn }
         }),
       }
     case 'cancel':
@@ -176,7 +193,7 @@ export const earlyLeft = (l: Listing, now: number) => Math.max(0, l.createdAt + 
 export interface Gate {
   ok: boolean
   reason?: string
-  cta?: 'pricing' | 'haulermode' | 'none'
+  cta?: 'pricing' | 'haulermode' | 'phone' | 'none'
 }
 
 interface Ctx {
@@ -210,6 +227,11 @@ interface Ctx {
   buyNow: (id: string) => { ok: boolean; error?: string }
   acceptBid: (id: string, bidId: string) => void
   cancelListing: (id: string) => { ok: boolean; error?: string }
+  setPhone: (phone: string) => { ok: boolean; error?: string }
+  completeJob: (id: string, rating: number, review: string) => { ok: boolean; error?: string }
+  reportNoShow: (id: string) => { ok: boolean; error?: string }
+  haulerCancel: (id: string) => { ok: boolean; error?: string }
+  reportCustomerNoShow: (id: string) => { ok: boolean; error?: string }
   makeOffer: (id: string, amount: number, note: string) => { ok: boolean; error?: string }
   answerOffer: (id: string, offerId: string, accept: boolean) => void
   raisePrice: (id: string, price: number) => { ok: boolean; error?: string }
@@ -313,7 +335,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (l.status !== 'open' || n >= l.endsAt) return { ok: false, reason: 'This auction has ended', cta: 'none' }
       if (l.ownerId === profile.id) return { ok: false, reason: 'This is your listing', cta: 'none' }
       if (profile.role !== 'hauler') return { ok: false, reason: 'You are in Posting mode', cta: 'haulermode' }
+      if ((profile.strikes ?? 0) >= MAX_STRIKES) return { ok: false, reason: 'Your account is suspended after repeated no-shows or late cancels', cta: 'none' }
+      if (l.blocked?.includes(profile.id)) return { ok: false, reason: 'You dropped this job, so you cannot bid on it again', cta: 'none' }
       if (profile.tier === 'free') return { ok: false, reason: 'Subscribe to start bidding', cta: 'pricing' }
+      if (profile.phone.replace(/\D/g, '').length < 10) return { ok: false, reason: 'Add your phone number to bid. It is shared only with the customer after you are hired', cta: 'phone' }
       if (isEarly(l, n) && tierRank(profile.tier) < tierRank('pro')) return { ok: false, reason: 'Early access: Pro and Crew bid first', cta: 'pricing' }
       if (!inState(l)) return { ok: false, reason: `Outside ${metro.region}. Crew works every state and province`, cta: 'pricing' }
       if (distance(l) > Math.min(profile.radius, maxRadius)) return { ok: false, reason: 'Outside your service radius', cta: 'pricing' }
@@ -406,6 +431,49 @@ export function AppProvider({ children }: { children: ReactNode }) {
       acceptBid: (id, bidId) => {
         dispatch({ t: 'accept', id, bidId, at: Date.now() })
         toast('Bid accepted. Hauler notified.', 'ok')
+      },
+      setPhone: (phone) => {
+        const digits = phone.replace(/\D/g, '')
+        if (digits.length < 10 || digits.length > 15) return { ok: false, error: 'Enter a phone number with at least 10 digits' }
+        dispatch({ t: 'profile', patch: { phone: phone.trim() } })
+        return { ok: true }
+      },
+      completeJob: (id, rating, review) => {
+        const l = byId(id)
+        if (!l || l.ownerId !== sref.current.profile?.id) return { ok: false, error: 'Listing not found' }
+        if (!l.winner || (l.winner.status ?? 'hired') !== 'hired') return { ok: false, error: 'This job is not in the hired state' }
+        if (!Number.isInteger(rating) || rating < 1 || rating > 5) return { ok: false, error: 'Rating must be 1 to 5' }
+        dispatch({ t: 'complete', id, rating, review: review.trim().slice(0, 500) })
+        toast('Thanks! Your rating was saved', 'ok')
+        return { ok: true }
+      },
+      reportNoShow: (id) => {
+        const l = byId(id)
+        if (!l || l.ownerId !== sref.current.profile?.id) return { ok: false, error: 'Listing not found' }
+        if (!l.winner || (l.winner.status ?? 'hired') !== 'hired') return { ok: false, error: 'This job is not in the hired state' }
+        if (!noShowOpen(l.pickupOn, l.winner.at, Date.now())) return { ok: false, error: 'You can report a no-show only after the pickup day has passed (48 hours after hiring if any day was chosen)' }
+        dispatch({ t: 'reopen', id, now: Date.now() })
+        toast('Reported. Your job is open again for 24 hours and the other bids are still there', 'ok')
+        return { ok: true }
+      },
+      haulerCancel: (id) => {
+        const l = byId(id)
+        const p = sref.current.profile
+        if (!l || !p || l.winner?.haulerId !== p.id || (l.winner.status ?? 'hired') !== 'hired') return { ok: false, error: 'This job is not in the hired state for you' }
+        const late = lateCancel(l.pickupOn, l.winner.at, Date.now())
+        dispatch({ t: 'reopen', id, now: Date.now() })
+        if (late) dispatch({ t: 'profile', patch: { strikes: (p.strikes ?? 0) + 1 } })
+        toast(late ? 'Cancelled. That was late, so it counts as a strike' : 'Cancelled with no strike. The job is open again', late ? 'warn' : 'ok')
+        return { ok: true }
+      },
+      reportCustomerNoShow: (id) => {
+        const l = byId(id)
+        const p = sref.current.profile
+        if (!l || !p || l.winner?.haulerId !== p.id || (l.winner.status ?? 'hired') !== 'hired') return { ok: false, error: 'This job is not in the hired state for you' }
+        if (!customerNoShowOpen(l.pickupOn, l.winner.at, Date.now())) return { ok: false, error: 'You can report this on the pickup day, or 48 hours after hiring if the customer chose any day' }
+        dispatch({ t: 'custNoShow', id })
+        toast('Reported. The customer gets a strike', 'ok')
+        return { ok: true }
       },
       cancelListing: (id) => {
         const l = byId(id)

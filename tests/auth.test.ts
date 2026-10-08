@@ -121,6 +121,7 @@ test('a plan downgrade pulls back radius and alert channels, and logs the withdr
 test('watchlist: add, remove, idempotent, only real listings; saved searches: add, cap at 10, delete only your own', async () => {
   const t = await token({ sub: 'u_w', email: 'w@example.com' })
   const owner = (await pg.query<any>("select id from jj.accounts where auth_id='u_me'")).rows[0].id as string
+  await svc.updateMe(db, owner, { phone: '(214) 555-0100' })
   const l = await svc.createListing(db, owner, { title: 'Old couch at curb', description: 'Three seat couch, no stairs.', category: 'Furniture', size: 'A few items', access: 'Curbside', metro_id: 'dal', get_it_now_cents: 15000, hours: 48, photos: ['https://e.com/a.jpg'] })
   assert.equal((await call(watchRoute.PUT, 'PUT', `/api/watch/${l.id}`, t)).status, 200)
   assert.equal((await call(watchRoute.PUT, 'PUT', `/api/watch/${l.id}`, t)).status, 200) // idempotent

@@ -6,6 +6,7 @@ import { ago, dur, money } from '../lib/util'
 import { Countdown, Modal, Stars, Stripe, TierBadge } from '../components/ui'
 import Icon from '../components/Icon'
 import { DISCLAIMER } from '../lib/legal'
+import { HaulerHiredPanel, PhonePrompt } from '../components/HiredPanels'
 
 export default function JobDetail() {
   const { id } = useParams()
@@ -105,7 +106,9 @@ export default function JobDetail() {
         </section>
 
         <aside className="panel card">
-          {l.status !== 'open' ? (
+          {l.status !== 'open' && l.winner?.haulerId === profile?.id ? (
+            <HaulerHiredPanel l={l} />
+          ) : l.status !== 'open' ? (
             <div>
               <h3 className="stencil">{l.status === 'expired' ? 'Expired with no bids' : 'Job awarded'}</h3>
               {l.winner && <p>Won by <b>{l.winner.haulerId === profile?.id ? 'you' : l.winner.haulerName}</b> at <b>{money(l.winner.amount)}</b></p>}
@@ -155,6 +158,7 @@ export default function JobDetail() {
                 <div className="gate">
                   <Icon n="lock" s={26} />
                   <b>{g.reason}</b>
+                  {g.cta === 'phone' && <PhonePrompt who="customer" />}
                   {g.cta === 'pricing' && <Link className="btn lg" to="/pricing">See plans</Link>}
                   {g.cta === 'haulermode' && <button className="btn lg" onClick={() => setRole('hauler')}>Switch to Hauling</button>}
                   {isOwner && <Link className="btn" to={`/my/${l.id}`}>Manage your listing</Link>}

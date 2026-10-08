@@ -24,6 +24,7 @@ before(async () => {
   await acct('h1', 'pro')
   await acct('h2', 'pro')
   await acct('free', 'free')
+  await pg.query("update jj.accounts set phone = '2145550100'")
   for (const k of ['owner', 'h1', 'h2']) {
     await pg.query("insert into jj.channels (account_id, channel, address, enabled) values ($1, 'email', $2, true)", [ids[k], `${k}@t.dev`])
   }

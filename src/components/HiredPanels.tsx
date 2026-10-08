@@ -1,0 +1,117 @@
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { customerNoShowOpen, fakePhone, noShowOpen, pickupLabel } from '../lib/data'
+import { useApp } from '../lib/store'
+import type { Listing } from '../lib/types'
+import { money } from '../lib/util'
+import { Modal } from './ui'
+import Icon from './Icon'
+
+const telHref = (p: string) => `tel:${p.replace(/[^\d+]/g, '')}`
+
+/** Phone prompt shown in place of a bid box until the hauler has a number on file. */
+export function PhonePrompt({ who }: { who: 'customer' | 'hauler' }) {
+  const { setPhone } = useApp()
+  const [v, setV] = useState('')
+  const [err, setErr] = useState('')
+  return (
+    <div className="stack">
+      <label className="stencil xs">YOUR PHONE NUMBER</label>
+      <input inputMode="tel" value={v} onChange={(e) => { setV(e.target.value); setErr('') }} placeholder="(555) 123-4567" aria-label="Your phone number" />
+      <p className="dim sm">Shared only with the {who} after a job is hired, so you can set up the pickup. Never shown on a listing.</p>
+      {err && <div className="err" role="alert">{err}</div>}
+      <button className="btn" onClick={() => { const r = setPhone(v); if (!r.ok) setErr(r.error ?? '') }}>Save number</button>
+    </div>
+  )
+}
+
+function Rate({ l, onDone }: { l: Listing; onDone: () => void }) {
+  const { completeJob } = useApp()
+  const [stars, setStars] = useState(0)
+  const [text, setText] = useState('')
+  const [err, setErr] = useState('')
+  return (
+    <div className="stack">
+      <div className="row gap" role="radiogroup" aria-label="Rating">
+        {[1, 2, 3, 4, 5].map((n) => <button key={n} role="radio" aria-checked={stars === n} className={`chip ${stars >= n ? 'on' : ''}`} onClick={() => { setStars(n); setErr('') }} aria-label={`${n} star${n > 1 ? 's' : ''}`}>{n} ★</button>)}
+      </div>
+      <textarea className="offer-note" maxLength={500} value={text} onChange={(e) => setText(e.target.value)} placeholder="How did it go? (optional)" aria-label="Review" />
+      {err && <div className="err" role="alert">{err}</div>}
+      <div className="row gap"><button className="btn" onClick={() => { const r = completeJob(l.id, stars, text); if (r.ok) onDone(); else setErr(stars ? r.error ?? '' : 'Pick a rating from 1 to 5') }}>Save rating</button><button className="btn ghost" onClick={onDone}>Not now</button></div>
+    </div>
+  )
+}
+
+/** Customer's view of a hired job: who, how to reach them, and what to do when the pickup is done or goes wrong. */
+export function CustomerHiredPanel({ l }: { l: Listing }) {
+  const { now, reportNoShow } = useApp()
+  const [rate, setRate] = useState(false)
+  const [noShow, setNoShow] = useState(false)
+  const [err, setErr] = useState('')
+  const w = l.winner
+  if (!w) return null
+  const st = w.status ?? 'hired'
+  const canReport = noShowOpen(l.pickupOn, w.at, now)
+  return (
+    <section className="card hiredcard">
+      <h3 className="stencil">{w.via === 'auto' ? 'Auto-hired' : 'Hired'}</h3>
+      <div className="row between wrap"><div><Link to={`/hauler/${w.haulerId}`}><b>{w.haulerName}</b></Link><div className="dim sm">{money(w.amount)} · pickup {pickupLabel(l.pickupOn).toLowerCase()}</div></div>
+        {st !== 'customer_no_show' && <a className="btn" href={telHref(fakePhone(w.haulerId))}><Icon n="phone" s={16} /> {fakePhone(w.haulerId)}</a>}
+      </div>
+      {st === 'hired' && (
+        <>
+          <p className="dim sm">Call to confirm the time. Phone numbers are shared only between you and your hauler.</p>
+          <div className="row gap wrap">
+            <button className="btn" onClick={() => setRate(true)}>Pickup done, rate hauler</button>
+            <button className="btn ghost" disabled={!canReport} onClick={() => { setErr(''); setNoShow(true) }}>They did not show</button>
+          </div>
+          {!canReport && <p className="dim xs">You can report a no-show after the pickup day has passed{l.pickupOn ? '' : ' (48 hours after hiring)'}.</p>}
+        </>
+      )}
+      {st === 'completed' && <div className="status ok">Done. You rated {w.rating} of 5{w.review ? `: “${w.review}”` : ''}</div>}
+      {st === 'customer_no_show' && <div className="status bad">The hauler reported that nobody was there for this pickup.</div>}
+      <Modal open={rate} onClose={() => setRate(false)} title="Rate your hauler"><Rate l={l} onDone={() => setRate(false)} /></Modal>
+      <Modal open={noShow} onClose={() => setNoShow(false)} title="Report a no-show?">
+        <p>Your job opens again for 24 hours. The other bids are still there, so you can hire the next hauler right away. {w.haulerName} gets a strike and cannot bid on this job again.</p>
+        {err && <div className="err" role="alert">{err}</div>}
+        <div className="row gap"><button className="btn" onClick={() => { const r = reportNoShow(l.id); if (r.ok) setNoShow(false); else setErr(r.error ?? '') }}>Report no-show</button><button className="btn ghost" onClick={() => setNoShow(false)}>Cancel</button></div>
+      </Modal>
+    </section>
+  )
+}
+
+/** Hauler's view when they won: who the customer is, how to reach them, and the way out. */
+export function HaulerHiredPanel({ l }: { l: Listing }) {
+  const { now, haulerCancel, reportCustomerNoShow } = useApp()
+  const [cancel, setCancel] = useState(false)
+  const [err, setErr] = useState('')
+  const w = l.winner
+  if (!w) return null
+  const st = w.status ?? 'hired'
+  const canReport = customerNoShowOpen(l.pickupOn, w.at, now)
+  return (
+    <div className="stack">
+      <h3 className="stencil">You're hired</h3>
+      <div className="row between wrap"><div><b>{l.ownerName}</b><div className="dim sm">{money(w.amount)} · pickup {pickupLabel(l.pickupOn).toLowerCase()} · {l.area}, {l.city}</div></div>
+        {st !== 'customer_no_show' && <a className="btn" href={telHref(fakePhone(l.ownerId))}><Icon n="phone" s={16} /> {fakePhone(l.ownerId)}</a>}
+      </div>
+      {st === 'hired' && (
+        <>
+          <p className="dim sm">Call the customer to confirm the time. Phone numbers are shared only between you and the customer.</p>
+          <div className="row gap wrap">
+            <button className="btn ghost" disabled={!canReport} onClick={() => { const r = reportCustomerNoShow(l.id); if (!r.ok) setErr(r.error ?? '') }}>Customer was not there</button>
+            <button className="btn ghost" onClick={() => { setErr(''); setCancel(true) }}>I can't do this job</button>
+          </div>
+          {!canReport && <p className="dim xs">Reporting a no-show opens on the pickup day{l.pickupOn ? '' : ' (48 hours after hiring)'}.</p>}
+          {err && <div className="err" role="alert">{err}</div>}
+        </>
+      )}
+      {st === 'completed' && <div className="status ok">Completed. The customer rated you {w.rating} of 5{w.review ? `: “${w.review}”` : ''}</div>}
+      {st === 'customer_no_show' && <div className="status bad">You reported that the customer was not there.</div>}
+      <Modal open={cancel} onClose={() => setCancel(false)} title="Drop this job?">
+        <p>The job opens again for other haulers and you cannot bid on it again. Dropping it the day before the pickup day or later counts as a strike. Three strikes suspend your account.</p>
+        <div className="row gap"><button className="btn" onClick={() => { const r = haulerCancel(l.id); if (r.ok) setCancel(false); else setErr(r.error ?? '') }}>Drop job</button><button className="btn ghost" onClick={() => setCancel(false)}>Keep it</button></div>
+      </Modal>
+    </div>
+  )
+}

@@ -103,6 +103,20 @@ export async function cancelListing(db: Db, ownerId: string, listingId: string) 
   return (await db.query('select * from jj.cancel_listing($1,$2)', [listingId, ownerId]))[0]
 }
 
+export async function jobContact(db: Db, accountId: string, listingId: string) {
+  return (await db.query('select * from jj.job_contact($1,$2)', [listingId, accountId]))[0]
+}
+/** One door for everything that happens after a job is hired. */
+export async function jobOutcome(db: Db, accountId: string, listingId: string, b: Record<string, unknown>) {
+  switch (b.action) {
+    case 'complete': return { award: (await db.query('select * from jj.complete_job($1,$2,$3,$4)', [listingId, accountId, int(b.rating, 'Rating', 1, 5), typeof b.review === 'string' ? b.review.slice(0, 500) : null]))[0] }
+    case 'no_show': return { listing: (await db.query('select * from jj.report_no_show($1,$2)', [listingId, accountId]))[0] }
+    case 'hauler_cancel': return { listing: (await db.query('select * from jj.hauler_cancel($1,$2)', [listingId, accountId]))[0] }
+    case 'customer_no_show': return { award: (await db.query('select * from jj.report_customer_no_show($1,$2)', [listingId, accountId]))[0] }
+    default: throw new ApiError(400, 'bad_input', 'Action must be complete, no_show, hauler_cancel or customer_no_show.')
+  }
+}
+
 export async function placeBid(db: Db, haulerId: string, listingId: string, amountCents: unknown) {
   const rows = await db.query('select * from jj.place_bid($1,$2,$3)', [listingId, haulerId, int(amountCents, 'Bid', 1, 500000)])
   return rows[0]
@@ -161,7 +175,7 @@ export async function listHaulers(db: Db, q: DirQuery) {
 // ---------- the signed-in person ----------
 export async function getMe(db: Db, id: string) {
   const [acct, channels, watching, searches, profile] = await Promise.all([
-    db.query('select id, email, name, role, tier, metro_id, radius_mi, company, industry, terms_version, last_visit from jj.accounts where id = $1', [id]),
+    db.query('select id, email, name, role, tier, metro_id, radius_mi, phone, strikes, company, industry, terms_version, last_visit from jj.accounts where id = $1', [id]),
     db.query('select channel, address, enabled from jj.channels where account_id = $1', [id]),
     db.query('select listing_id from jj.watchlist where account_id = $1 order by created_at desc', [id]),
     db.query('select id, label, q, category, metro_id, radius_mi from jj.saved_searches where account_id = $1 order by created_at', [id]),
@@ -174,10 +188,10 @@ export async function getMe(db: Db, id: string) {
 export async function updateMe(db: Db, id: string, b: Record<string, unknown>) {
   // tier is never accepted from the client; only the billing webhook can change a plan
   const s = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : null)
-  const rows = await db.query('select * from jj.update_profile($1,$2,$3,$4,$5,$6,$7,$8)', [
+  const rows = await db.query('select * from jj.update_profile($1,$2,$3,$4,$5,$6,$7,$8,$9)', [
     id, s(b.name, 60), s(b.role, 20), s(b.metro_id, 10),
     typeof b.radius_mi === 'number' && Number.isInteger(b.radius_mi) ? b.radius_mi : null,
-    s(b.company, 80), s(b.industry, 80), s(b.terms_version, 40),
+    s(b.company, 80), s(b.industry, 80), s(b.terms_version, 40), s(b.phone, 30),
   ])
   await db.query('update jj.accounts set last_visit = now() where id = $1', [id])
   return rows[0]

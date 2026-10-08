@@ -5,6 +5,7 @@ import { OFFER_MIN_OVER, RAISE_MAX_MULT, pickupLabel, priceVerdict, suggestedPri
 import { ago, money } from '../lib/util'
 import { Countdown, Modal, Stars, Stripe, TierBadge } from '../components/ui'
 import { DISCLAIMER } from '../lib/legal'
+import { CustomerHiredPanel } from '../components/HiredPanels'
 
 export default function MyListing() {
   const { id } = useParams()
@@ -47,6 +48,7 @@ export default function MyListing() {
         </div>
       </div>
       <Stripe />
+      {l.winner && <CustomerHiredPanel l={l} />}
       {quiet && (
         <div className={`card quietcard ${tooLow ? 'warn' : ''}`}>
           <b>{tooLow ? 'No bids yet, and your price may be too low.' : 'No bids yet.'}</b>
