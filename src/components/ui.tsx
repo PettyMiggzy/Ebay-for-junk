@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import type { Listing, Tier } from '../lib/types'
-import { TIERS, EARLY_MS } from '../lib/data'
+import { TIERS, EARLY_MS, dayStr, pickupLabel } from '../lib/data'
 import { currentPrice, earlyLeft, isEarly, useApp } from '../lib/store'
 import { dur, money } from '../lib/util'
 import Icon from './Icon'
@@ -143,6 +143,8 @@ function useCard(l: Listing) {
   return { now, mi: Math.round(distance(l)), early, locked, low, g, ending }
 }
 
+const pickupSoon = (iso: string) => iso === dayStr(0) || iso === dayStr(1)
+
 function Badges({ l }: { l: Listing }) {
   const c = useCard(l)
   return (
@@ -151,6 +153,8 @@ function Badges({ l }: { l: Listing }) {
       {c.early && <span className="tag tg-early"><Icon n="bolt" s={11} /> EARLY</span>}
       {c.ending && <span className="tag tg-end">ENDING SOON</span>}
       {l.commercial && <span className="tag tg-biz">COMMERCIAL</span>}
+      {l.pickupOn && pickupSoon(l.pickupOn) && <span className="tag tg-pick">PICKUP {pickupLabel(l.pickupOn).toUpperCase()}</span>}
+      {l.autoAccept !== undefined && l.status === 'open' && <span className="tag tg-auto"><Icon n="bolt" s={11} /> INSTANT HIRE {money(l.autoAccept)}</span>}
     </>
   )
 }

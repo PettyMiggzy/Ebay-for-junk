@@ -108,7 +108,7 @@ create table if not exists jj.notification_queue (
   id bigserial primary key,
   account_id uuid not null references jj.accounts(id) on delete cascade,
   channel text not null check (channel in ('email','sms')),
-  kind text not null,                     -- outbid | new_bid | won | awarded | new_job | new_offer | offer_declined | quiet
+  kind text not null,                     -- outbid | new_bid | won | awarded | new_job | new_offer | offer_declined | quiet | digest
   payload jsonb not null default '{}',
   status text not null default 'pending' check (status in ('pending','sent','failed')),
   created_at timestamptz not null default now(),
@@ -128,16 +128,20 @@ create table if not exists jj.listings (
   metro_id text not null references jj.metros(id),
   lat double precision not null,
   lng double precision not null,
-  get_it_now_cents int not null check (get_it_now_cents >= 2000),
+  get_it_now_cents int not null check (get_it_now_cents >= 5000),   -- nobody hauls for under $50
   floor_cents int not null,
   created_at timestamptz not null default now(),
   early_until timestamptz not null,       -- Pro and Crew bid first until this time
   ends_at timestamptz not null,
-  status text not null default 'open' check (status in ('open','awarded','closed','expired')),
+  status text not null default 'open' check (status in ('open','awarded','closed','expired','cancelled')),
   commercial_company text,
   recurrence text,
   nudged_at timestamptz,                 -- when the owner was told 'no bids yet'
-  special text[] not null default '{}'   -- items dumps often surcharge (freon, tires, ...), shown to haulers
+  special text[] not null default '{}',  -- items dumps often surcharge (freon, tires, ...), shown to haulers
+  pickup_on date,                        -- the day the customer needs it gone (null = any day)
+  auto_accept_cents int,                 -- the first bid at or under this hires the hauler instantly
+  digest boolean not null default false, -- text/email the 3 lowest bids every 24 hours
+  digest_at timestamptz
 );
 create index if not exists listings_open_idx on jj.listings (status, ends_at);
 create index if not exists listings_metro_idx on jj.listings (metro_id, status);
@@ -175,7 +179,7 @@ create table if not exists jj.awards (
   listing_id uuid primary key references jj.listings(id) on delete cascade,
   hauler_id uuid not null references jj.accounts(id),
   amount_cents int not null,
-  via text not null check (via in ('bid','buy','accepted','offer')),
+  via text not null check (via in ('bid','buy','accepted','offer','auto')),
   at timestamptz not null default now()
 );
 
@@ -231,7 +235,7 @@ begin
   if not found then raise exception 'home_city_required'; end if;
   -- Only Crew (fleets, multiple trucks) works outside its home state or province.
   select * into lm from jj.metros where id = l.metro_id;
-  if h.tier <> 'crew' and lm.region is distinct from m.region then raise exception 'outside_state'; end if;
+  if h.tier <> 'crew' and (lm.region, lm.country) is distinct from (m.region, m.country) then raise exception 'outside_state'; end if;
   if jj.miles(m.lat, m.lng, l.lat, l.lng) > least(h.radius_mi, jj.tier_radius(h.tier)) then
     raise exception 'outside_radius';
   end if;
@@ -240,20 +244,35 @@ end $$;
 create or replace function jj.create_listing(
   p_owner uuid, p_title text, p_desc text, p_category text, p_size text, p_access text,
   p_metro text, p_price_cents int, p_hours int, p_photos text[],
-  p_company text default null, p_recurrence text default null, p_special text[] default '{}'
+  p_company text default null, p_recurrence text default null, p_special text[] default '{}',
+  p_pickup date default null, p_auto int default null, p_digest boolean default false
 ) returns jj.listings language plpgsql as $$
 declare m jj.metros; l jj.listings; i int;
 begin
-  if p_hours not in (24, 48, 72) then raise exception 'bad_duration'; end if;
+  if p_hours < 2 or p_hours > 72 then raise exception 'bad_duration'; end if;
+  if p_price_cents < 5000 then raise exception 'price_too_low'; end if;
+  -- anti-spam: a cap on jobs open at once (businesses post more)
+  if (select count(*) from jj.listings where owner_id = p_owner and status = 'open')
+       >= (case when (select role from jj.accounts where id = p_owner) = 'commercial' then 50 else 10 end) then
+    raise exception 'too_many_listings';
+  end if;
+  if p_pickup is not null then
+    if p_pickup < current_date - 1 or p_pickup > current_date + 30 then raise exception 'bad_pickup'; end if;
+    -- the auction has to finish by the end of the pickup day (a day of slack covers every time zone)
+    if now() + make_interval(hours => p_hours) > (p_pickup + 2)::timestamp then raise exception 'auction_too_long'; end if;
+  end if;
+  if p_auto is not null and (p_auto > p_price_cents or p_auto < greatest(2500, round(p_price_cents * 0.35 / 500.0)::int * 500)) then
+    raise exception 'bad_auto';
+  end if;
   if coalesce(array_length(p_photos, 1), 0) < 1 then raise exception 'photo_required'; end if;
   select * into m from jj.metros where id = p_metro;
   if not found then raise exception 'unknown_city'; end if;
   insert into jj.listings (owner_id, title, description, category, size, access, metro_id, lat, lng,
-                           get_it_now_cents, floor_cents, early_until, ends_at, commercial_company, recurrence, special)
+                           get_it_now_cents, floor_cents, early_until, ends_at, commercial_company, recurrence, special, pickup_on, auto_accept_cents, digest)
   values (p_owner, p_title, p_desc, p_category, p_size, p_access, m.id,
           m.lat + (random() - 0.5) * 0.08, m.lng + (random() - 0.5) * 0.08,
           p_price_cents, greatest(2500, round(p_price_cents * 0.35 / 500.0)::int * 500),
-          now() + interval '15 minutes', now() + make_interval(hours => p_hours), p_company, p_recurrence, coalesce(p_special, '{}'))
+          now() + interval '15 minutes', now() + make_interval(hours => p_hours), p_company, p_recurrence, coalesce(p_special, '{}'), p_pickup, p_auto, coalesce(p_digest, false))
   returning * into l;
   for i in 1 .. array_length(p_photos, 1) loop
     insert into jj.listing_photos (listing_id, url, position) values (l.id, p_photos[i], i - 1);
@@ -272,6 +291,8 @@ begin
   perform jj._bid_gate(l, h);
   select min(amount_cents) into low from jj.bids where listing_id = l.id;
   low := coalesce(low, l.get_it_now_cents);
+  -- you cannot outbid yourself (it would only spam the customer with alerts)
+  if exists (select 1 from jj.bids where listing_id = l.id and hauler_id = h.id and amount_cents = low) then raise exception 'already_low'; end if;
   if p_amount >= low then raise exception 'bid_not_lower'; end if;
   -- Every bid must beat the current low by at least 2% (minimum $5), so nobody can win by shaving a penny.
   -- A bid at the floor is always allowed once the low is above it.
@@ -279,6 +300,11 @@ begin
   if p_amount < l.floor_cents then raise exception 'below_floor'; end if;
   insert into jj.bids (listing_id, hauler_id, amount_cents) values (l.id, h.id, p_amount) returning * into b;
   update jj.offers set status = 'lapsed' where listing_id = l.id and status = 'pending';   -- bidding has started
+  -- the customer asked to hire the first bid at or under their auto-accept price
+  if l.auto_accept_cents is not null and p_amount <= l.auto_accept_cents then
+    insert into jj.awards (listing_id, hauler_id, amount_cents, via) values (l.id, h.id, p_amount, 'auto');
+    update jj.listings set status = 'awarded' where id = l.id;
+  end if;
   return b;
 end $$;
 
@@ -330,6 +356,7 @@ begin
     n := n + 1;
   end loop;
   perform jj.nudge_quiet();
+  perform jj.send_digests();
   return n;
 end $$;
 
@@ -337,7 +364,7 @@ end $$;
 -- ---------- offers: when the customer's price is too low for anyone to bid ----------
 create or replace function jj.make_offer(p_listing uuid, p_hauler uuid, p_amount int, p_note text) returns jj.offers
 language plpgsql as $$
-declare l jj.listings; h jj.accounts; prev jj.offers; o jj.offers;
+declare l jj.listings; h jj.accounts; prev jj.offers; o jj.offers; had boolean;
 begin
   select * into l from jj.listings where id = p_listing for update;
   if not found then raise exception 'listing_not_found'; end if;
@@ -348,11 +375,16 @@ begin
   if p_amount < l.get_it_now_cents + 500 then raise exception 'offer_not_higher'; end if;   -- at or under the price: just bid or Get It Now
   if p_amount > l.get_it_now_cents * 3 then raise exception 'offer_too_high'; end if;
   select * into prev from jj.offers where listing_id = l.id and hauler_id = h.id;
-  if found and prev.status = 'declined' and p_amount <= prev.amount_cents then raise exception 'offer_declined'; end if;
+  had := found;
+  if had and prev.status = 'declined' and p_amount <= prev.amount_cents then raise exception 'offer_declined'; end if;
+  if not had and (select count(*) from jj.offers where listing_id = l.id) >= 20 then raise exception 'too_many_offers'; end if;
   insert into jj.offers (listing_id, hauler_id, amount_cents, note) values (l.id, h.id, p_amount, left(coalesce(p_note, ''), 280))
     on conflict (listing_id, hauler_id) do update set amount_cents = excluded.amount_cents, note = excluded.note, status = 'pending', created_at = now()
     returning * into o;
-  perform jj._enqueue(l.owner_id, 'new_offer', jsonb_build_object('listing_id', l.id, 'title', l.title, 'amount_cents', o.amount_cents));
+  -- one alert per hauler per job per 10 minutes, so changing an offer over and over cannot flood the customer
+  if not had or prev.created_at <= now() - interval '10 minutes' or prev.status <> 'pending' then
+    perform jj._enqueue(l.owner_id, 'new_offer', jsonb_build_object('listing_id', l.id, 'title', l.title, 'amount_cents', o.amount_cents));
+  end if;
   return o;
 end $$;
 
@@ -396,7 +428,8 @@ begin
   if p_price < l.get_it_now_cents + 500 then raise exception 'price_not_higher'; end if;
   if p_price > l.get_it_now_cents * 5 then raise exception 'price_too_high'; end if;
   update jj.listings set get_it_now_cents = p_price, floor_cents = greatest(2500, round(p_price * 0.35 / 500.0)::int * 500),
-         ends_at = greatest(ends_at, now() + interval '24 hours'), nudged_at = null
+         ends_at = greatest(ends_at, now() + interval '24 hours'), nudged_at = null,
+         auto_accept_cents = case when auto_accept_cents >= greatest(2500, round(p_price * 0.35 / 500.0)::int * 500) then auto_accept_cents else null end
    where id = l.id returning * into l;
   update jj.offers set status = 'lapsed' where listing_id = l.id and status = 'pending' and amount_cents <= p_price;
   return l;
@@ -413,6 +446,39 @@ begin
             for update skip locked loop
     perform jj._enqueue(r.owner_id, 'quiet', jsonb_build_object('listing_id', r.id, 'title', r.title, 'price_cents', r.get_it_now_cents));
     update jj.listings set nudged_at = now() where id = r.id;
+    n := n + 1;
+  end loop;
+  return n;
+end $$;
+
+-- Customers can pull a job that has no bids. Once haulers have bid, the job stays until it ends or is accepted.
+create or replace function jj.cancel_listing(p_listing uuid, p_owner uuid) returns jj.listings language plpgsql as $$
+declare l jj.listings;
+begin
+  select * into l from jj.listings where id = p_listing for update;
+  if not found then raise exception 'listing_not_found'; end if;
+  if l.owner_id <> p_owner then raise exception 'not_owner'; end if;
+  if l.status <> 'open' then raise exception 'auction_closed'; end if;
+  if exists (select 1 from jj.bids where listing_id = l.id) then raise exception 'listing_has_bids'; end if;
+  update jj.listings set status = 'cancelled' where id = l.id returning * into l;
+  update jj.offers set status = 'lapsed' where listing_id = l.id and status = 'pending';
+  return l;
+end $$;
+
+-- Opt-in: the 3 lowest bids, at most once every 24 hours per job. Called from close_expired().
+create or replace function jj.send_digests() returns int language plpgsql as $$
+declare r jj.listings; top jsonb; n int := 0;
+begin
+  for r in select * from jj.listings l
+            where l.status = 'open' and l.digest
+              and (l.digest_at is null or l.digest_at <= now() - interval '24 hours')
+              and exists (select 1 from jj.bids b where b.listing_id = l.id)
+            for update skip locked loop
+    select jsonb_agg(jsonb_build_object('amount_cents', x.amount_cents, 'hauler', x.name)) into top
+      from (select b.amount_cents, a.name from jj.bids b join jj.accounts a on a.id = b.hauler_id
+             where b.listing_id = r.id order by b.amount_cents asc, b.created_at asc limit 3) x;
+    perform jj._enqueue(r.owner_id, 'digest', jsonb_build_object('listing_id', r.id, 'title', r.title, 'lowest', top));
+    update jj.listings set digest_at = now() where id = r.id;
     n := n + 1;
   end loop;
   return n;

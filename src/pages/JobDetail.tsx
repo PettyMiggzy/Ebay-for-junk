@@ -1,4 +1,4 @@
-import { maxNextBid, specialLabel } from '../lib/data'
+import { maxNextBid, pickupLabel, specialLabel } from '../lib/data'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { currentPrice, earlyLeft, isEarly, lowBid, useApp } from '../lib/store'
@@ -77,6 +77,10 @@ export default function JobDetail() {
             <span className="pill"><Icon n="pin" s={14} /> {l.area} {l.city}, {l.region} · {Math.round(distance(l))} mi</span>
             {l.commercial && <span className="pill biz-pill">{l.commercial.company} · {l.commercial.recurring}</span>}<span className="pill">{l.category}</span><span className="pill">{l.size}</span><span className="pill">{l.access}</span>
           </div>
+          <div className="row gap wrap">
+            <span className="badge">Pickup: {pickupLabel(l.pickupOn)}</span>
+            {l.autoAccept !== undefined && l.status === 'open' && <span className="badge b-pro">INSTANT HIRE at {money(l.autoAccept)} or less</span>}
+          </div>
           <p className="desc">{l.desc}</p>
           {!!l.special?.length && (
             <div className="card specialcard">
@@ -117,6 +121,7 @@ export default function JobDetail() {
               <Stripe />
               {g.ok ? (
                 <>
+                  {l.autoAccept !== undefined && <div className="status ok">Bid {money(l.autoAccept)} or less and you are hired instantly{l.pickupOn ? `, pickup ${pickupLabel(l.pickupOn).toLowerCase()}` : ''}.</div>}
                   <label className="stencil xs">YOUR BID ({money(top)} OR LESS)</label>
                   <div className="row gap">
                     <button className="icon-btn sq" onClick={() => setAmt(String(Math.max(l.floor, (Number(amt) || top + 5) - 5)))} aria-label="Down $5">−</button>

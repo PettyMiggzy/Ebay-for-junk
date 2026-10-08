@@ -54,7 +54,7 @@ test('schema loads and creates listings with a 15 minute early window and a pric
   assert.equal(l.floor_cents, 7000) // 35% of $200
   assert.equal(l.bid_count, 0)
   assert.match(await err(svc.createListing(db, ids.owner, { title: 'x', description: 'valid description here', category: 'Furniture', size: 'A few items', access: 'Curbside', metro_id: 'dal', get_it_now_cents: 5000, hours: 48, photos: ['https://e.com/a.jpg'] })), /Title/)
-  assert.equal(await err(svc.createListing(db, ids.owner, { title: 'Valid title', description: 'valid description here', category: 'Furniture', size: 'A few items', access: 'Curbside', metro_id: 'dal', get_it_now_cents: 5000, hours: 12, photos: ['https://e.com/a.jpg'] })), 'Auction length must be a whole number between 24 and 72.')
+  assert.equal(await err(svc.createListing(db, ids.owner, { title: 'Valid title', description: 'valid description here', category: 'Furniture', size: 'A few items', access: 'Curbside', metro_id: 'dal', get_it_now_cents: 5000, hours: 1, photos: ['https://e.com/a.jpg'] })), 'Auction length must be a whole number between 2 and 72.')
   assert.equal(await err(svc.createListing(db, ids.owner, { title: 'Valid title', description: 'valid description here', category: 'Furniture', size: 'A few items', access: 'Curbside', metro_id: 'dal', get_it_now_cents: 5000, hours: 48, photos: ['http://insecure.com/a.jpg'] })), 'photo_required')
 })
 

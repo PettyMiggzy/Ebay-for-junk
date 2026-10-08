@@ -38,7 +38,7 @@ export async function listListings(db: Db, q: ListQuery) {
   const rows = await db.query(
     `select s.id, s.title, s.category, s.size, s.access, s.metro_id, s.lat, s.lng, s.get_it_now_cents, s.floor_cents,
             s.created_at, s.ends_at, s.early_until, s.early_access, s.status, s.low_cents, s.bid_count,
-            s.commercial_company, s.recurrence, s.special,
+            s.commercial_company, s.recurrence, s.special, s.pickup_on, s.auto_accept_cents,
             (select url from jj.listing_photos p where p.listing_id = s.id order by position limit 1) as photo,
             case when $1::text is null then null else round(jj.miles(m.lat, m.lng, s.lat, s.lng))::int end as distance_mi,
             count(*) over()::int as total
@@ -60,7 +60,13 @@ export async function listListings(db: Db, q: ListQuery) {
 
 export async function getListing(db: Db, id: string) {
   await closeExpired(db)
-  const rows = await db.query('select * from jj.listing_summary where id = $1', [id])
+  // explicit columns: owner id, digest and nudge settings are private
+  const rows = await db.query(
+    `select id, title, description, category, size, access, metro_id, lat, lng, get_it_now_cents, floor_cents, created_at, ends_at, early_until,
+            early_access, status, low_cents, bid_count, commercial_company, recurrence, special, pickup_on, auto_accept_cents
+       from jj.listing_summary where id = $1`,
+    [id],
+  )
   if (!rows[0]) throw new ApiError(404, 'listing_not_found', 'Listing not found.')
   const [photos, bids, award] = await Promise.all([
     db.query('select url from jj.listing_photos where listing_id = $1 order by position', [id]),
@@ -77,17 +83,24 @@ export async function getListing(db: Db, id: string) {
 export async function createListing(db: Db, ownerId: string, b: Record<string, unknown>) {
   const photos = Array.isArray(b.photos) ? (b.photos as unknown[]).filter((u): u is string => typeof u === 'string' && /^https:\/\//.test(u)).slice(0, 6) : []
   const rows = await db.query(
-    'select * from jj.create_listing($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)',
+    'select * from jj.create_listing($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)',
     [
       ownerId, str(b.title, 'Title', 4, 80), str(b.description, 'Description', 10, 1000), pick(b.category, 'category', CATEGORIES),
       pick(b.size, 'size', SIZES), pick(b.access, 'access', ACCESS), str(b.metro_id, 'City', 2, 10),
-      int(b.get_it_now_cents, 'Get It Now price', 2000, 500000), int(b.hours, 'Auction length', 24, 72), photos,
+      int(b.get_it_now_cents, 'Get It Now price', 5000, 500000), int(b.hours, 'Auction length', 2, 72), photos,
       typeof b.commercial_company === 'string' ? b.commercial_company.trim().slice(0, 80) || null : null,
       typeof b.recurrence === 'string' ? b.recurrence.slice(0, 30) : null,
       Array.isArray(b.special) ? [...new Set((b.special as unknown[]).filter((x): x is string => typeof x === 'string' && SPECIAL.includes(x)))] : [],
+      b.pickup_on == null || b.pickup_on === '' ? null : typeof b.pickup_on === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(b.pickup_on) ? b.pickup_on : (() => { throw new ApiError(400, 'bad_input', 'Pickup day must look like 2026-10-09.') })(),
+      b.auto_accept_cents == null ? null : int(b.auto_accept_cents, 'Auto-hire price', 2500, 500000),
+      b.digest === true,
     ],
   )
   return rows[0]
+}
+
+export async function cancelListing(db: Db, ownerId: string, listingId: string) {
+  return (await db.query('select * from jj.cancel_listing($1,$2)', [listingId, ownerId]))[0]
 }
 
 export async function placeBid(db: Db, haulerId: string, listingId: string, amountCents: unknown) {

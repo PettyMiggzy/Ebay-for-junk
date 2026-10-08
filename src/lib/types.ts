@@ -30,7 +30,7 @@ export interface Winner {
   haulerName: string
   amount: number
   at: number
-  via: 'bid' | 'buy' | 'accepted' | 'offer'
+  via: 'bid' | 'buy' | 'accepted' | 'offer' | 'auto'
 }
 
 export interface Listing {
@@ -55,7 +55,13 @@ export interface Listing {
   offers?: Offer[]
   /** ids from SPECIAL_ITEMS the customer said are in the pile */
   special?: string[]
-  status: 'open' | 'awarded' | 'closed' | 'expired'
+  /** YYYY-MM-DD the customer needs it gone by, or absent for any day */
+  pickupOn?: string
+  /** the first bid at or under this price hires the hauler instantly */
+  autoAccept?: number
+  /** the customer wants the 3 lowest bids every 24 hours */
+  digest?: boolean
+  status: 'open' | 'awarded' | 'closed' | 'expired' | 'cancelled'
   winner?: Winner
   ownerId: string
   ownerName: string

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ACCESS, CATEGORIES, METROS, PROJECT_TYPES, REPEATS, SIZES, SPECIAL_ITEMS, priceVerdict, suggestedPrice } from '../lib/data'
+import { ACCESS, CATEGORIES, METROS, PROJECT_TYPES, REPEATS, SIZES, MIN_PRICE, SPECIAL_ITEMS, dayStr, floorFor, pickupLabel, priceVerdict, suggestedPrice } from '../lib/data'
 import { money } from '../lib/util'
 import { useApp } from '../lib/store'
 import Icon from '../components/Icon'
@@ -40,6 +40,10 @@ export default function Post() {
   const [price, setPrice] = useState('')
   const [hours, setHours] = useState('48')
   const [special, setSpecial] = useState<string[]>([])
+  const [pickup, setPickup] = useState<'any' | 'today' | 'tomorrow' | 'date'>('any')
+  const [pickDate, setPickDate] = useState(dayStr(3))
+  const [auto, setAuto] = useState('')
+  const [digest, setDigest] = useState(false)
   const [project, setProject] = useState(PROJECT_TYPES[0])
   const [repeat, setRepeat] = useState(REPEATS[0])
   const biz = profile!.role === 'commercial'
@@ -61,10 +65,22 @@ export default function Post() {
     if (title.trim().length < 4) er.title = 'Give it a short title.'
     if (desc.trim().length < 10) er.desc = 'Tell haulers what is there (10+ characters).'
     const n = Number(price)
-    if (!Number.isFinite(n) || n < 20) er.price = 'Get It Now price must be $20 or more.'
+    if (!Number.isFinite(n) || n < MIN_PRICE) er.price = `The minimum price is ${money(MIN_PRICE)}. Nobody hauls for less.`
+    const pickupOn = pickup === 'any' ? undefined : pickup === 'today' ? dayStr(0) : pickup === 'tomorrow' ? dayStr(1) : pickDate
+    if (pickup === 'date' && (pickDate < dayStr(0) || pickDate > dayStr(30))) er.pickup = 'Pick a day from today to 30 days out.'
+    // the auction has to finish by the end of the pickup day
+    if (pickupOn && Date.now() + Number(hours) * 3600000 > new Date(pickupOn + 'T23:59:59').getTime()) er.hours = 'The auction has to finish by the end of your pickup day. Pick a shorter auction.'
+    const autoN = auto === '' ? undefined : Number(auto)
+    if (autoN !== undefined && (!Number.isFinite(autoN) || autoN > n || autoN < floorFor(n))) er.auto = `Auto-hire must be between ${money(floorFor(n))} and your price of ${money(n)}.`
     setErr(er)
     if (Object.keys(er).length) return
-    const id = postListing({ title: title.trim(), desc: desc.trim(), category: biz ? (project.startsWith('Post') || project.startsWith('Demo') ? 'Construction' : 'Commercial cleanout') : category, size, access, photos, special, getItNow: Math.round(n), endsAt: Date.now() + Number(hours) * 3600000, metroId, commercial: biz ? { company: profile!.company || profile!.name, recurring: repeat } : undefined })
+    let id: string
+    try {
+      id = postListing({ title: title.trim(), desc: desc.trim(), category: biz ? (project.startsWith('Post') || project.startsWith('Demo') ? 'Construction' : 'Commercial cleanout') : category, size, access, photos, special, pickupOn, autoAccept: autoN, digest, getItNow: Math.round(n), endsAt: Date.now() + Number(hours) * 3600000, metroId, commercial: biz ? { company: profile!.company || profile!.name, recurring: repeat } : undefined })
+    } catch (ex) {
+      toast((ex as Error).message, 'warn')
+      return
+    }
     nav(`/my/${id}`)
   }
 
@@ -111,10 +127,10 @@ export default function Post() {
         </fieldset>
         <div className="three">
           <label>Location<select value={metroId} onChange={(e) => setMetroId(e.target.value)}>{METROS.map((m) => <option key={m.id} value={m.id}>{m.city}, {m.region}</option>)}</select></label>
-          <label>Auction length<select value={hours} onChange={(e) => setHours(e.target.value)}><option value="24">24 hours</option><option value="48">48 hours</option><option value="72">72 hours</option></select></label>
+          <label>Auction length<select value={hours} onChange={(e) => setHours(e.target.value)}>{[[2, '2 hours'], [4, '4 hours'], [12, '12 hours'], [24, '24 hours'], [48, '48 hours'], [72, '72 hours']].map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>{err.hours && <span className="err">{err.hours}</span>}</label>
           <label>Get It Now price<div className="money"><span>$</span><input inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value.replace(/\D/g, ''))} placeholder="140" /></div>{err.price && <span className="err">{err.price}</span>}</label>
         </div>
-        {Number(price) >= 20 && (() => {
+        {Number(price) >= MIN_PRICE && (() => {
           const want = suggestedPrice(size, category, access)
           const v = priceVerdict(Number(price), want)
           return (
@@ -125,6 +141,27 @@ export default function Post() {
             </div>
           )
         })()}
+        <fieldset className="special">
+          <legend>When do you need it gone?</legend>
+          <div className="row gap wrap">
+            {([['any', 'Any day'], ['today', 'Today'], ['tomorrow', 'Tomorrow'], ['date', 'Pick a day']] as const).map(([v, t]) => (
+              <label key={v} className={`chip ${pickup === v ? 'on' : ''}`}>
+                <input type="radio" name="pickup" hidden checked={pickup === v} onChange={() => { setPickup(v); if (v === 'today') setHours('2'); else if (v === 'tomorrow') setHours('12'); else if (v === 'any') setHours('48') }} />
+                {t}
+              </label>
+            ))}
+            {pickup === 'date' && <input type="date" value={pickDate} min={dayStr(0)} max={dayStr(30)} onChange={(e) => setPickDate(e.target.value)} aria-label="Pickup day" />}
+          </div>
+          {err.pickup && <span className="err">{err.pickup}</span>}
+          {pickup !== 'any' && <p className="dim sm">Haulers see {pickupLabel(pickup === 'today' ? dayStr(0) : pickup === 'tomorrow' ? dayStr(1) : pickDate)} on your job. The auction has to end before then, so short auctions are available.</p>}
+        </fieldset>
+        <label>Auto-hire (optional)<div className="money"><span>$</span><input inputMode="numeric" value={auto} onChange={(e) => setAuto(e.target.value.replace(/\D/g, ''))} placeholder={price ? String(Math.round(Number(price) * 0.8)) : 'e.g. 120'} /></div>{err.auto && <span className="err">{err.auto}</span>}</label>
+        <p className="dim sm">Auto-hire: the first hauler to bid this much or less is hired on the spot, no waiting. Leave blank to choose yourself. Haulers see this price, so it also brings bids faster.</p>
+        <label className={`chip ${digest ? 'on' : ''}`}>
+          <input type="checkbox" hidden checked={digest} onChange={() => setDigest((v) => !v)} />
+          Send me the 3 lowest bids every 24 hours
+        </label>
+        {digest && <p className="dim sm">We send these by email or text, whichever you turn on in Account. Nothing is sent unless you opt in there.</p>}
         <p className="dim sm">Get It Now is the most you'll pay. Any hauler can claim it instantly at that price until the first bid comes in. After that, bids go lower and the lowest bid wins.</p>
         <button className="btn lg" type="submit">Post it</button>
         <p className="dim xs">{DISCLAIMER}</p>

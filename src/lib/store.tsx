@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react'
 import type { Bid, CrewMember, DumpsterPage, Lead, Listing, Notice, Prefs, Profile, Role, SavedSearch, Tier, Toast, Offer } from './types'
 import { DEMO } from './demo'
-import { EARLY_MS, OFFER_MAX_MULT, OFFER_MIN_OVER, RAISE_MAX_MULT, maxNextBid, bidStep, priceVerdict, suggestedPrice, FAKE_HAULERS, METROS, TIERS, defaultSizes, floorFor, makeDemo, makeListing, makeSeed, metroById, tierRank } from './data'
+import { EARLY_MS, MAX_OPEN, MIN_PRICE, OFFER_MAX_MULT, OFFER_MIN_OVER, RAISE_MAX_MULT, maxNextBid, bidStep, priceVerdict, suggestedPrice, FAKE_HAULERS, METROS, TIERS, defaultSizes, floorFor, makeDemo, makeListing, makeSeed, metroById, tierRank } from './data'
 import { miles, uid } from './util'
 import { LEGAL_VERSION } from './legal'
 
@@ -31,6 +31,7 @@ type Action =
   | { t: 'offer'; id: string; offer: Offer }
   | { t: 'offerAnswer'; id: string; offerId: string; accept: boolean; at: number }
   | { t: 'raise'; id: string; price: number; now: number }
+  | { t: 'cancel'; id: string }
   | { t: 'post'; listing: Listing }
   | { t: 'spawn'; listing: Listing; notice?: Notice }
   | { t: 'tick'; now: number }
@@ -50,7 +51,20 @@ function reducer(s: State, a: Action): State {
     case 'profile':
       return s.profile ? { ...s, profile: { ...s.profile, ...a.patch } } : s
     case 'bid':
-      return { ...s, listings: s.listings.map((l) => (l.id === a.id && l.status === 'open' ? { ...l, bids: [...l.bids, a.bid], offers: lapse(l.offers) } : l)) }
+      return {
+        ...s,
+        listings: s.listings.map((l) => {
+          if (l.id !== a.id || l.status !== 'open') return l
+          const next = { ...l, bids: [...l.bids, a.bid], offers: lapse(l.offers) }
+          // the customer asked to hire the first bid at or under their auto-hire price
+          if (l.autoAccept !== undefined && a.bid.amount <= l.autoAccept) {
+            return { ...next, status: 'awarded' as const, winner: { haulerId: a.bid.haulerId, haulerName: a.bid.haulerName, amount: a.bid.amount, at: a.bid.at, via: 'auto' as const } }
+          }
+          return next
+        }),
+      }
+    case 'cancel':
+      return { ...s, listings: s.listings.map((l) => (l.id === a.id && l.status === 'open' && !l.bids.length ? { ...l, status: 'cancelled' as const, offers: lapse(l.offers) } : l)) }
     case 'buy': {
       const p = me(s)
       return {
@@ -195,6 +209,7 @@ interface Ctx {
   placeBid: (id: string, amount: number) => { ok: boolean; error?: string }
   buyNow: (id: string) => { ok: boolean; error?: string }
   acceptBid: (id: string, bidId: string) => void
+  cancelListing: (id: string) => { ok: boolean; error?: string }
   makeOffer: (id: string, amount: number, note: string) => { ok: boolean; error?: string }
   answerOffer: (id: string, offerId: string, accept: boolean) => void
   raisePrice: (id: string, price: number) => { ok: boolean; error?: string }
@@ -259,11 +274,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (l) {
         const low = lowBid(l) ?? l.getItNow
         const next = Math.round((low - Math.max(rand(5, 15), bidStep(low))) / 5) * 5
-        const h = FAKE_HAULERS[Math.floor(Math.random() * FAKE_HAULERS.length)]
+        const lowId = l.bids.find((b) => b.amount === low)?.haulerId
+        const others = FAKE_HAULERS.filter((x) => x.id !== lowId)
+        const h = others[Math.floor(Math.random() * others.length)]
         if (next >= l.floor && next <= maxNextBid(low, l.floor) && next < low) {
           dispatch({ t: 'bid', id: l.id, bid: { id: uid(), haulerId: h.id, haulerName: h.name, rating: h.rating, tier: h.tier, amount: next, at: Date.now() } })
           const mine = p && l.bids.some((b) => b.haulerId === p.id)
           const myLow = p ? Math.min(...l.bids.filter((b) => b.haulerId === p.id).map((b) => b.amount)) : Infinity
+          if (p && l.ownerId === p.id && l.autoAccept !== undefined && next <= l.autoAccept) toast(`${h.name} was hired on "${l.title}" at ${'$' + next} (your auto-hire price)`, 'ok')
           if (p && mine && next < myLow && p.role === 'hauler') toast(`Outbid on "${l.title}" – now ${'$' + next}`, 'warn')
         }
       }
@@ -366,6 +384,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (!g.ok) return { ok: false, error: g.reason }
         if (!Number.isFinite(amount) || amount !== Math.floor(amount)) return { ok: false, error: 'Enter a whole-dollar amount' }
         const low = currentPrice(l)
+        if (l.bids.some((b) => b.haulerId === p.id && b.amount === low)) return { ok: false, error: 'You already have the lowest bid' }
         if (amount >= low) return { ok: false, error: `Bid must be under ${'$' + low}` }
         if (amount > maxNextBid(low, l.floor)) return { ok: false, error: `Beat the low bid by at least ${'$' + bidStep(low)} (2%). Bid ${'$' + maxNextBid(low, l.floor)} or less` }
         if (amount < l.floor) return { ok: false, error: `Lowest allowed bid is ${'$' + l.floor}` }
@@ -387,6 +406,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
       acceptBid: (id, bidId) => {
         dispatch({ t: 'accept', id, bidId, at: Date.now() })
         toast('Bid accepted. Hauler notified.', 'ok')
+      },
+      cancelListing: (id) => {
+        const l = byId(id)
+        if (!l || l.ownerId !== sref.current.profile?.id) return { ok: false, error: 'Listing not found' }
+        if (l.status !== 'open') return { ok: false, error: 'This job has already ended' }
+        if (l.bids.length) return { ok: false, error: 'Haulers have already bid, so this job cannot be cancelled. You can accept a bid or let it end' }
+        dispatch({ t: 'cancel', id })
+        toast('Job cancelled', 'ok')
+        return { ok: true }
       },
       makeOffer: (id, amount, note) => {
         const l = byId(id)
@@ -422,6 +450,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       postListing: (d) => {
         const m = metroById(d.metroId)
         const p = sref.current.profile!
+        if (d.getItNow < MIN_PRICE) throw new Error(`The minimum price is ${'$' + MIN_PRICE}`)
+        if (sref.current.listings.filter((x) => x.ownerId === p.id && x.status === 'open').length >= (p.role === 'commercial' ? 50 : MAX_OPEN)) throw new Error('You have too many open jobs. Cancel one with no bids or wait for some to finish')
         const r = Math.random
         const listing: Listing = {
           id: uid(), title: d.title, desc: d.desc, category: d.category, size: d.size, access: d.access, photos: d.photos,
@@ -429,6 +459,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           lat: m.lat + (r() - 0.5) * 0.08, lng: m.lng + (r() - 0.5) * 0.08,
           createdAt: Date.now(), endsAt: d.endsAt, getItNow: d.getItNow, floor: floorFor(d.getItNow), bids: [], status: 'open',
           ownerId: p.id, ownerName: p.company || p.name, commercial: d.commercial,
+          special: d.special, pickupOn: d.pickupOn, autoAccept: d.autoAccept, digest: d.digest,
         }
         dispatch({ t: 'post', listing })
         // a couple of simulated haulers react quickly so the demo feels alive

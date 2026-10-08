@@ -1,18 +1,20 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useApp } from '../lib/store'
-import { OFFER_MIN_OVER, RAISE_MAX_MULT, priceVerdict, suggestedPrice } from '../lib/data'
+import { OFFER_MIN_OVER, RAISE_MAX_MULT, pickupLabel, priceVerdict, suggestedPrice } from '../lib/data'
 import { ago, money } from '../lib/util'
 import { Countdown, Modal, Stars, Stripe, TierBadge } from '../components/ui'
 import { DISCLAIMER } from '../lib/legal'
 
 export default function MyListing() {
   const { id } = useParams()
-  const { state, now, acceptBid, answerOffer, raisePrice } = useApp()
+  const { state, now, acceptBid, answerOffer, raisePrice, cancelListing } = useApp()
   const l = state.listings.find((x) => x.id === id)
   const [pick, setPick] = useState<string | null>(null)
   const [pickOffer, setPickOffer] = useState<string | null>(null)
   const [raise, setRaise] = useState(false)
+  const [cancel, setCancel] = useState(false)
+  const [cancelErr, setCancelErr] = useState('')
   const [newPrice, setNewPrice] = useState('')
   const [raiseErr, setRaiseErr] = useState('')
   if (!l) return <div className="card empty"><h3 className="stencil">Listing not found</h3><Link className="btn" to="/dashboard">My jobs</Link></div>
@@ -36,7 +38,11 @@ export default function MyListing() {
         <img className="mini" src={l.photos[0]} alt={l.title} />
         <div className="grow">
           <h1 className="stencil title">{l.title}</h1>
-          <div className="dim">{l.city}, {l.region} · Get It Now {money(l.getItNow)}</div>
+          <div className="dim">{l.city}, {l.region} · Get It Now {money(l.getItNow)} · Pickup {pickupLabel(l.pickupOn).toLowerCase()}</div>
+          <div className="row gap wrap">
+            {l.autoAccept !== undefined && <span className="badge b-pro">AUTO-HIRE {money(l.autoAccept)}</span>}
+            {l.digest && <span className="badge">3 LOWEST BIDS EVERY 24H</span>}
+          </div>
           {l.status === 'open' ? <Countdown to={l.endsAt} label="ends" /> : <span className="badge b-pro">{l.status.toUpperCase()}</span>}
         </div>
       </div>
@@ -73,7 +79,7 @@ export default function MyListing() {
         </>
       )}
       <h3 className="stencil">Incoming bids ({bids.length})</h3>
-      {l.winner && <div className="status ok">Awarded to {l.winner.haulerName} for {money(l.winner.amount)}</div>}
+      {l.winner && <div className="status ok">{l.winner.via === 'auto' ? 'Auto-hired' : 'Awarded to'} {l.winner.haulerName} for {money(l.winner.amount)}{l.winner.via === 'auto' ? ' (they bid at or under your auto-hire price)' : ''}</div>}
       {bids.length === 0 ? <div className="card empty"><p className="dim">No bids yet. Haulers in your area are being alerted. Check back in a few minutes.</p></div> : (
         <div className="stack">
           {bids.map((b, i) => (
@@ -88,10 +94,16 @@ export default function MyListing() {
           ))}
         </div>
       )}
+      {open && !bids.length && <button className="btn ghost" onClick={() => { setCancelErr(''); setCancel(true) }}>Cancel this job</button>}
       <p className="dim xs">{DISCLAIMER}</p>
       <Modal open={!!chosenOffer} onClose={() => setPickOffer(null)} title="Accept this offer?">
         {chosenOffer && <p>Hire <b>{chosenOffer.haulerName}</b> for <b>{money(chosenOffer.amount)}</b>, which is {money(chosenOffer.amount - l.getItNow)} over your price? The auction ends immediately.</p>}
         <div className="row gap"><button className="btn" onClick={() => { answerOffer(l.id, pickOffer!, true); setPickOffer(null) }}>Accept offer</button><button className="btn ghost" onClick={() => setPickOffer(null)}>Cancel</button></div>
+      </Modal>
+      <Modal open={cancel} onClose={() => setCancel(false)} title="Cancel this job?">
+        <p>Haulers will no longer see it, and any offers close. You can only cancel before the first bid.</p>
+        {cancelErr && <div className="err" role="alert">{cancelErr}</div>}
+        <div className="row gap"><button className="btn" onClick={() => { const r = cancelListing(l.id); if (r.ok) setCancel(false); else setCancelErr(r.error ?? '') }}>Cancel job</button><button className="btn ghost" onClick={() => setCancel(false)}>Keep it</button></div>
       </Modal>
       <Modal open={raise} onClose={() => setRaise(false)} title="Raise your price">
         <p className="dim sm">Your price is {money(l.getItNow)}. Similar jobs usually run about {money(want)}. Haulers still bid down from your new price, and the lowest bid wins. You can raise it up to {RAISE_MAX_MULT} times.</p>

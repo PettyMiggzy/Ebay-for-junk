@@ -22,3 +22,6 @@
 - Reverse auction: customer sets a Get It Now ceiling, haulers bid down by at least 2% (minimum $5), lowest bid wins. Only Crew works outside its home state or province.
 - Prices the app suggests are in src/lib/data.ts with their sources. Fix them there, not in the UI.
 - Verify with `npm run verify` (typecheck, tests, API route load check) and `npm run build` before pushing. Use `.js` extensions on relative imports in /api.
+
+## Audit habit
+- When you add a rule, add a test in tests/redteam.test.ts that tries to break it (bad numbers, wrong user, wrong time, races, injection, spam). The owner asked for audits that try to hack the system.

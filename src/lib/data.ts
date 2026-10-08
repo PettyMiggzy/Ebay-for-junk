@@ -25,6 +25,16 @@ export const ANYWHERE = 3000
 export const bidStep = (low: number) => Math.max(5, Math.ceil(low * 0.02))
 export const maxNextBid = (low: number, floor: number) => Math.max(low - bidStep(low), floor)
 
+/** Nobody hauls for less than this (the owner's rule). Mirrors the check in db/schema.sql. */
+export const MIN_PRICE = 50
+/** Most jobs one account can have open at once. Mirrors jj.create_listing (business accounts get 50). */
+export const MAX_OPEN = 10
+/** Local YYYY-MM-DD for today plus n days. */
+export const dayStr = (n = 0) => {
+  const d = new Date(Date.now() + n * 86400000)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+export const pickupLabel = (iso?: string) => (!iso ? 'Any day' : iso === dayStr(0) ? 'Today' : iso === dayStr(1) ? 'Tomorrow' : new Date(iso + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }))
 /** Offers: a hauler can ask for more than the customer's price, while there are no bids. Mirrors jj.make_offer / jj.raise_price. */
 export const OFFER_MIN_OVER = 5
 export const OFFER_MAX_MULT = 3
@@ -166,12 +176,16 @@ export function makeListing(r: () => number, now: number, metro: Metro, opts: { 
     const h = hauler[Math.floor(r() * hauler.length)]
     bids.push({ id: uid(), haulerId: h.id, haulerName: h.name, rating: h.rating, tier: h.tier, amount: amt, at: createdAt + (k + 1) * (10 + r() * 90) * 60000 })
   }
+  // demo flavor: some jobs have an instant-hire price, and jobs ending soon need pickup today or tomorrow
+  const autoAccept = bids.length === 0 && r() < 0.35 ? Math.max(floor, Math.round((price * 0.7) / 5) * 5) : undefined
+  const hoursLeft = (endsAt - now) / 3600000
+  const pickupOn = hoursLeft < 10 && r() < 0.6 ? dayStr(hoursLeft < 4 ? 0 : 1) : undefined
   const special = t.photo === 'fridge-broken' ? ['freon'] : t.photo === 'mattress-pile' ? ['mattress'] : []
   return {
     id: uid(), title: t.title, desc: t.desc, category: t.category, size: t.size, access: t.access,
     photos: [`/photos/${t.photo}.jpg`], area, city: metro.city, region: metro.region, country: metro.country,
     lat: metro.lat + jitter() * 0.5, lng: metro.lng + jitter() * 0.5,
-    createdAt, endsAt, getItNow: price, floor, bids, status: 'open', ownerId: 'cust-' + uid(), ownerName: 'Neighbor', special,
+    createdAt, endsAt, getItNow: price, floor, bids, status: 'open', ownerId: 'cust-' + uid(), ownerName: 'Neighbor', special, autoAccept, pickupOn,
   }
 }
 

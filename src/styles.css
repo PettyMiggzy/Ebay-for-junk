@@ -255,3 +255,4 @@ a.tk-link:hover{background:#101010}
 .special legend{font:700 14px/1 'Barlow Condensed',sans-serif;letter-spacing:.08em;text-transform:uppercase;margin-bottom:8px}
 label.chip{cursor:pointer;user-select:none}
 .specialcard{display:flex;flex-direction:column;gap:8px;margin:12px 0;border-color:#ffb020}
+.tg-pick{background:#fff;color:#000}.tg-auto{background:#ff6a00;color:#000}
