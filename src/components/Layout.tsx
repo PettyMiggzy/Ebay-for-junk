@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useRef, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useApp } from '../lib/store'
 import { DISCLAIMER, LEGAL_VERSION } from '../lib/legal'
@@ -7,7 +7,6 @@ import { TierBadge, Stripe } from './ui'
 import Icon from './Icon'
 import ChatWidget from './ChatWidget'
 
-const OFF = 'jj_splash_off'
 const get = (k: string) => {
   try {
     return localStorage.getItem(k)
@@ -22,61 +21,6 @@ const set = (k: string, v: string | null) => {
   } catch {
     /* ignore */
   }
-}
-
-export function Splash() {
-  const [show, setShow] = useState(() => get(OFF) !== '1')
-  const [muted, setMuted] = useState(false)
-  const [blocked, setBlocked] = useState(false)
-  const [never, setNever] = useState(false)
-  const ref = useRef<HTMLVideoElement>(null)
-  const portrait = useRef(typeof window !== 'undefined' && window.matchMedia('(orientation: portrait)').matches).current
-  const neverRef = useRef(false)
-  neverRef.current = never
-
-  const done = () => {
-    if (neverRef.current) set(OFF, '1')
-    setShow(false)
-  }
-
-  useEffect(() => {
-    if (!show) return
-    const v = ref.current
-    if (!v) return
-    // try with sound first; browsers may block it until the visitor interacts
-    v.muted = false
-    v.play().catch(() => {
-      v.muted = true
-      setMuted(true)
-      setBlocked(true)
-      v.play().catch(() => setShow(false))
-    })
-    const cap = setTimeout(() => setShow(false), 20000)
-    return () => clearTimeout(cap)
-  }, [show])
-
-  const toggle = () => {
-    const v = ref.current
-    if (!v) return
-    v.muted = !v.muted
-    setMuted(v.muted)
-    if (!v.muted) setBlocked(false)
-    if (v.paused) v.play().catch(() => undefined)
-  }
-
-  if (!show) return null
-  return (
-    <div className="splash" role="dialog" aria-label="Junk Junkies intro">
-      <video ref={ref} autoPlay playsInline preload="auto" poster={portrait ? '/img/splash-portrait.jpg' : '/img/hero.jpg'} onEnded={done} onClick={() => muted && toggle()}>
-        <source src={portrait ? '/video/splash-portrait.mp4' : '/video/splash.mp4'} type="video/mp4" />
-        <source src={portrait ? '/video/splash-portrait.webm' : '/video/splash.webm'} type="video/webm" />
-      </video>
-      <button className="sbtn left" onClick={toggle} aria-pressed={!muted}>{muted ? 'Unmute' : 'Mute'}</button>
-      <button className="sbtn right" onClick={done}>Skip</button>
-      {blocked && muted && <button className="sbtn mid" onClick={toggle}>Tap for sound</button>}
-      <label className="never"><input type="checkbox" checked={never} onChange={(e) => setNever(e.target.checked)} /> Don't show this again</label>
-    </div>
-  )
 }
 
 export function NoticeBar() {
@@ -194,8 +138,7 @@ export default function Layout() {
           {METROS.map((m) => <Link key={m.id} to={`/junk-removal/${metroSlug(m)}`}>{m.city}</Link>)}
         </nav>
         <p className="dim sm">
-          <Link to="/terms">Terms of Service</Link> · <Link to="/privacy">Privacy Policy</Link> · <Link to="/dumpsters">Dumpster rentals</Link> ·{' '}
-          <button className="link" onClick={() => { set(OFF, null); location.reload() }}>Replay intro</button>
+          <Link to="/terms">Terms of Service</Link> · <Link to="/privacy">Privacy Policy</Link> · <Link to="/dumpsters">Dumpster rentals</Link>
         </p>
       </footer>
       <nav className="tabbar" aria-label="Main mobile">

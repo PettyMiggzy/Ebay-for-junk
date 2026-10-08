@@ -3,6 +3,7 @@ import { FAQ } from '../lib/faq'
 import { useSeo } from '../lib/seo'
 import { useApp } from '../lib/store'
 import Landing from './Landing'
+import LogoAnim from '../components/LogoAnim'
 import Icon from '../components/Icon'
 
 export default function Home() {
@@ -17,10 +18,7 @@ export default function Home() {
   const hauler = profile?.role === 'hauler'
   return (
     <div className="welcome wide">
-      <video className="logo-anim" autoPlay muted playsInline poster="/img/logo-anim-poster.jpg" aria-label="Junk Junkies animated logo">
-        <source src="/video/logo-anim.mp4" type="video/mp4" />
-        <source src="/video/logo-anim.webm" type="video/webm" />
-      </video>
+      <LogoAnim />
       <h1 className="center home-h1">Post your junk. Haulers bid it down. Lowest bid wins.</h1>
       <p className="center dim">Serving the USA and Canada</p>
       <div className="cta-grid">

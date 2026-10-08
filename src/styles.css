@@ -113,8 +113,6 @@ label{display:grid;gap:6px;font-size:.9rem}
 .dimmed{opacity:.5}
 .toasts{position:fixed;left:12px;right:12px;bottom:88px;z-index:80;display:grid;gap:8px;pointer-events:none}
 .toast{background:#111;border:2px solid var(--g);border-radius:10px;padding:12px 14px;font-weight:600;box-shadow:0 6px 24px rgba(0,0,0,.6)}.toast.warn{border-color:#ff9d00}
-.splash{position:fixed;inset:0;z-index:100;background:#000;display:grid;place-items:center}.splash video{width:100%;height:100%;object-fit:cover}
-.sbtn{position:absolute;top:max(14px,env(safe-area-inset-top));background:rgba(0,0,0,.6);color:var(--g);border:2px solid var(--g);padding:10px 16px;border-radius:8px;font:400 .9rem Anton,sans-serif;letter-spacing:.1em;text-transform:uppercase;cursor:pointer}.sbtn.left{left:14px}.sbtn.right{right:14px}
 .hide-s{display:none}
 @media(min-width:640px){
   .grid{grid-template-columns:repeat(2,1fr)}.filters{grid-template-columns:1fr 1fr 1fr 2fr}.fl.grow{grid-column:auto}
@@ -135,9 +133,6 @@ label{display:grid;gap:6px;font-size:.9rem}
 .agree a,.notice a,.consent a{color:var(--g);text-decoration:underline}
 .notice{position:fixed;left:12px;right:12px;bottom:84px;z-index:40;background:#111;border:2px solid var(--g);border-radius:10px;padding:10px 12px;display:flex;gap:12px;align-items:center;justify-content:space-between;font-size:.85rem}
 .notice .btn{padding:6px 14px}
-.splash .never{position:absolute;left:0;right:0;bottom:max(18px,env(safe-area-inset-bottom));display:flex;gap:8px;justify-content:center;align-items:center;color:#fff;text-shadow:0 1px 6px #000;font-size:.9rem;cursor:pointer}
-.never input{width:18px;height:18px;accent-color:var(--g)}
-.sbtn.mid{left:50%;transform:translateX(-50%);top:auto;bottom:64px}
 .consent{display:grid;gap:10px;border:1px solid var(--line);border-radius:10px;padding:12px;background:#0b0b0b}
 .consent .agree{font-size:.82rem;color:#ccc}
 @media(min-width:900px){.notice{bottom:20px;left:20px;right:auto;max-width:520px}}
@@ -189,3 +184,4 @@ label{display:grid;gap:6px;font-size:.9rem}
 .chat-n{margin:0;padding:0 12px 10px;font-size:.7rem;color:var(--dim)}
 @media(min-width:900px){.chat-fab{bottom:20px;right:20px}.has-notice .chat-fab{bottom:20px}.chat{left:auto;right:20px;bottom:20px;width:380px;height:560px;border-bottom:2px solid var(--g);border-radius:16px}.notice{max-width:420px}}
 .chat-mail{display:block;margin:0 12px 6px;text-align:center;color:var(--g);font-size:.85rem;text-decoration:underline}
+.welcome .logo-anim{height:auto}

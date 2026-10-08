@@ -1,5 +1,5 @@
 import { Link, Route, Routes } from 'react-router-dom'
-import Layout, { Splash } from './components/Layout'
+import Layout from './components/Layout'
 import { useSeo } from './lib/seo'
 import { lazy, Suspense } from 'react'
 import Welcome from './pages/Welcome'
@@ -27,7 +27,6 @@ function NotFound() {
 export default function App() {
   return (
     <>
-      <Splash />
       <Routes>
         <Route element={<Layout />}>
           <Route index element={<Home />} />
