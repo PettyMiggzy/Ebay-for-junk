@@ -20,7 +20,7 @@ export default function Pricing() {
   return (
     <div>
       <h1 className="stencil title center">Pick your plan</h1>
-      <p className="center dim">Flat monthly price. We never take a cut of your jobs.</p>
+      <p className="center dim">Flat monthly price. We never take a cut of your jobs. Alerts are opt-in: Pro gets email, Crew can pick email, text or both.</p>
       <Stripe />
       <div className="tiers">
         {TIER_ORDER.map((t) => {
@@ -46,8 +46,8 @@ export default function Pricing() {
         {pick && (
           <>
             <p className="big num">${TIERS[pick].price}<span className="dim sm">/mo</span></p>
-            <p className="dim">Secure card checkout goes here once payments are connected. For this demo, confirming switches your plan on this device so you can try every feature.</p>
-            <div className="row gap"><button className="btn" onClick={() => { setTier(pick); setPick(null); toast(`You're on ${TIERS[pick].name}`, 'ok'); nav('/dashboard') }}>Activate {TIERS[pick].name} (demo)</button><button className="btn ghost" onClick={() => setPick(null)}>Not now</button></div>
+            <p className="dim">Membership billing opens at launch. Until then you can preview this plan on this device to try every feature.</p>
+            <div className="row gap"><button className="btn" onClick={() => { setTier(pick); setPick(null); toast(`You're on ${TIERS[pick].name}`, 'ok'); nav('/dashboard') }}>Preview {TIERS[pick].name}</button><button className="btn ghost" onClick={() => setPick(null)}>Not now</button></div>
           </>
         )}
       </Modal>

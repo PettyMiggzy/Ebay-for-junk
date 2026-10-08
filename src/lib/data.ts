@@ -25,7 +25,7 @@ export const tierRank = (t: Tier) => TIER_ORDER.indexOf(t)
 export const TIERS: Record<Tier, { name: string; price: number; radius: number; blurb: string }> = {
   free: { name: 'Lookie-Loo', price: 0, radius: 10, blurb: 'Window shop the jobs' },
   hauler: { name: 'Hauler', price: 9.99, radius: 25, blurb: 'Bid and win jobs' },
-  pro: { name: 'Pro', price: 19.99, radius: 100, blurb: 'Alerts, early access, bigger range' },
+  pro: { name: 'Pro', price: 19.99, radius: 100, blurb: 'Email alerts, early access, bigger range' },
   crew: { name: 'Crew', price: 39.99, radius: 150, blurb: 'Run a team like dispatch' },
 }
 
@@ -35,9 +35,10 @@ export const FEATURES: { label: string; min: Tier; detail?: Partial<Record<Tier,
   { label: 'Place bids and Get It Now', min: 'hauler' },
   { label: 'Win-rate dashboard and ratings', min: 'hauler' },
   { label: 'Service radius', min: 'free', detail: { free: '10 mi', hauler: '25 mi', pro: '100 mi', crew: '150 mi' } },
-  { label: 'Instant text alerts', min: 'pro' },
+  { label: 'Email job alerts (opt in)', min: 'pro' },
   { label: '15-minute early access', min: 'pro' },
   { label: 'Weekly report card and Pro badge', min: 'pro' },
+  { label: 'Text alerts: pick email, text or both', min: 'crew' },
   { label: 'Add crew members (up to 5)', min: 'crew' },
   { label: 'Your bids shown first', min: 'crew' },
   { label: 'Dispatch calendar and leaderboard', min: 'crew' },

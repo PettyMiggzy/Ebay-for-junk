@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useReducer,
 import type { Bid, CrewMember, Listing, Notice, Prefs, Profile, Role, Tier, Toast } from './types'
 import { EARLY_MS, FAKE_HAULERS, METROS, TIERS, floorFor, makeListing, makeSeed, metroById, tierRank } from './data'
 import { miles, uid } from './util'
+import { LEGAL_VERSION } from './legal'
 
 const KEY = 'jj_state_v2'
 
@@ -90,7 +91,10 @@ function load(): State {
     const raw = localStorage.getItem(KEY)
     if (raw) {
       const s = JSON.parse(raw) as State
-      if (s && Array.isArray(s.listings) && s.listings.length) return { profile: s.profile ?? null, listings: s.listings, notices: s.notices ?? [] }
+      if (s && Array.isArray(s.listings) && s.listings.length) {
+        const pr = s.profile ? ({ email: '', channels: { email: false, sms: false }, consent: {}, ...(s.profile as Partial<Profile>) } as Profile) : null
+        return { profile: pr, listings: s.listings, notices: s.notices ?? [] }
+      }
     }
   } catch {
     /* ignore */
@@ -117,7 +121,9 @@ interface Ctx {
   distance: (l: Listing) => number
   maxRadius: number
   gate: (l: Listing, now: number) => Gate
-  login: (name: string, role: Role, metroId: string) => void
+  login: (name: string, role: Role, metroId: string, email: string) => void
+  acceptTerms: () => void
+  saveChannel: (ch: 'email' | 'sms', on: boolean, value: string) => void
   logout: () => void
   setRole: (r: Role) => void
   setTier: (t: Tier) => void
@@ -233,10 +239,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const byId = (id: string) => sref.current.listings.find((l) => l.id === id)
     return {
       state, profile, now, toasts, distance, maxRadius, gate, toast,
-      login: (name, role, metroId) =>
+      acceptTerms: () => dispatch({ t: 'profile', patch: { terms: { at: Date.now(), v: LEGAL_VERSION } } }),
+      saveChannel: (ch, on, value) => {
+        const p = sref.current.profile!
+        const consent = { ...p.consent }
+        if (on) consent[ch] = consent[ch] ?? { at: Date.now(), v: LEGAL_VERSION }
+        else delete consent[ch]
+        dispatch({ t: 'profile', patch: { channels: { ...p.channels, [ch]: on }, consent, ...(ch === 'sms' ? { phone: value } : { email: value }) } })
+      },
+      login: (name, role, metroId, email) =>
         dispatch({
           t: 'login',
-          profile: { id: 'me', name: name.trim() || 'Hauler', role, tier: 'free', metroId, radius: 10, phone: '', prefs: { newListings: true, outbid: true, early: true, wins: true }, crew: [], featuredShown: 0 },
+          profile: { id: 'me', name: name.trim() || 'Hauler', email, terms: { at: Date.now(), v: LEGAL_VERSION }, channels: { email: false, sms: false }, consent: {}, role, tier: 'free', metroId, radius: 10, phone: '', prefs: { newListings: true, outbid: true, early: true, wins: true }, crew: [], featuredShown: 0 },
         }),
       logout: () => dispatch({ t: 'logout' }),
       setRole: (role) => dispatch({ t: 'profile', patch: { role } }),

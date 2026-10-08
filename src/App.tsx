@@ -9,6 +9,7 @@ import MyListing from './pages/MyListing'
 import Dashboard from './pages/Dashboard'
 import Pricing from './pages/Pricing'
 import Account from './pages/Account'
+import { Privacy, Terms } from './pages/Legal'
 
 function Gate({ children }: { children: React.ReactNode }) {
   const { profile } = useApp()
@@ -20,22 +21,22 @@ function NotFound() {
 }
 
 export default function App() {
-  const { profile } = useApp()
   return (
     <>
       <Splash />
       <Routes>
-        <Route element={profile ? <Layout /> : <Gate>{null}</Gate>}>
+        <Route element={<Layout />}>
           <Route index element={<Gate><HomeRoute /></Gate>} />
           <Route path="job/:id" element={<Gate><JobDetail /></Gate>} />
           <Route path="post" element={<Gate><Post /></Gate>} />
           <Route path="my/:id" element={<Gate><MyListing /></Gate>} />
           <Route path="dashboard" element={<Gate><Dashboard /></Gate>} />
-          <Route path="pricing" element={<Pricing />} />
           <Route path="account" element={<Gate><Account /></Gate>} />
+          <Route path="pricing" element={<Pricing />} />
+          <Route path="terms" element={<Terms />} />
+          <Route path="privacy" element={<Privacy />} />
           <Route path="*" element={<NotFound />} />
         </Route>
-        <Route path="/welcome" element={<Navigate to="/" replace />} />
       </Routes>
     </>
   )

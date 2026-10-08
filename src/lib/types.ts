@@ -61,9 +61,18 @@ export interface Prefs {
   wins: boolean
 }
 
+export interface Consent {
+  at: number
+  v: string
+}
+
 export interface Profile {
   id: string
   name: string
+  email: string
+  terms?: Consent
+  channels: { email: boolean; sms: boolean }
+  consent: { email?: Consent; sms?: Consent }
   role: Role
   tier: Tier
   metroId: string

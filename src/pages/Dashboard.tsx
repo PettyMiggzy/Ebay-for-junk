@@ -208,14 +208,14 @@ export default function Dashboard() {
       <Stats />
       {tierRank(t) >= tierRank('pro') ? <ProBlock /> : (
         <section><h3 className="stencil">Level up</h3><div className="stack">
-          <Locked title="Instant Alerts" need="pro" note="Text and push the second a job posts" />
+          <Locked title="Email Alerts" need="pro" note="Opt in to get new jobs in your inbox" />
           <Locked title="Expand Radius" need="pro" note={`${TIERS.hauler.radius} mi now, ${TIERS.pro.radius} mi with Pro`} />
           <Locked title="Early Access" need="pro" note="See jobs 15 minutes before everyone else" />
         </div><Link to="/pricing" className="btn lg">Upgrade to Pro</Link></section>
       )}
       {t === 'crew' ? <CrewBlock /> : t === 'pro' && (
         <section><h3 className="stencil">Run a crew</h3><div className="stack">
-          <Locked title="Add Crew Members" need="crew" /><Locked title="Featured Placement" need="crew" note="Your bids shown first" />
+          <Locked title="Text Alerts" need="crew" note="Choose email, text or both" /><Locked title="Add Crew Members" need="crew" /><Locked title="Featured Placement" need="crew" note="Your bids shown first" />
         </div></section>
       )}
     </div>

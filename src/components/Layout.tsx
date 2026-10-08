@@ -1,40 +1,102 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useApp } from '../lib/store'
+import { LEGAL_VERSION } from '../lib/legal'
 import { TierBadge, Stripe } from './ui'
 import Icon from './Icon'
 
-export function Splash() {
-  const [show, setShow] = useState(() => {
-    try {
-      return !sessionStorage.getItem('jj_splash')
-    } catch {
-      return true
-    }
-  })
-  const [muted, setMuted] = useState(true)
-  const v = (el: HTMLVideoElement | null) => {
-    if (el) el.muted = muted
+const OFF = 'jj_splash_off'
+const get = (k: string) => {
+  try {
+    return localStorage.getItem(k)
+  } catch {
+    return null
   }
+}
+const set = (k: string, v: string | null) => {
+  try {
+    if (v === null) localStorage.removeItem(k)
+    else localStorage.setItem(k, v)
+  } catch {
+    /* ignore */
+  }
+}
+
+export function Splash() {
+  const [show, setShow] = useState(() => get(OFF) !== '1')
+  const [muted, setMuted] = useState(false)
+  const [blocked, setBlocked] = useState(false)
+  const [never, setNever] = useState(false)
+  const ref = useRef<HTMLVideoElement>(null)
+  const neverRef = useRef(false)
+  neverRef.current = never
+
   const done = () => {
-    try {
-      sessionStorage.setItem('jj_splash', '1')
-    } catch {
-      /* ignore */
-    }
+    if (neverRef.current) set(OFF, '1')
     setShow(false)
   }
+
   useEffect(() => {
     if (!show) return
-    const t = setTimeout(done, 14000)
-    return () => clearTimeout(t)
+    const v = ref.current
+    if (!v) return
+    // try with sound first; browsers may block it until the visitor interacts
+    v.muted = false
+    v.play().catch(() => {
+      v.muted = true
+      setMuted(true)
+      setBlocked(true)
+      v.play().catch(() => setShow(false))
+    })
+    const cap = setTimeout(() => setShow(false), 20000)
+    return () => clearTimeout(cap)
   }, [show])
+
+  const toggle = () => {
+    const v = ref.current
+    if (!v) return
+    v.muted = !v.muted
+    setMuted(v.muted)
+    if (!v.muted) setBlocked(false)
+    if (v.paused) v.play().catch(() => undefined)
+  }
+
   if (!show) return null
   return (
     <div className="splash" role="dialog" aria-label="Junk Junkies intro">
-      <video ref={v} src="/video/splash.mp4" autoPlay muted={muted} playsInline preload="auto" poster="/img/hero.jpg" onEnded={done} onError={done} />
-      <button className="sbtn left" onClick={() => setMuted((m) => !m)}>{muted ? 'Sound on' : 'Sound off'}</button>
-      <button className="sbtn right" onClick={done}>Enter</button>
+      <video ref={ref} autoPlay playsInline preload="auto" poster="/img/hero.jpg" onEnded={done} onClick={() => muted && toggle()}>
+        <source src="/video/splash.mp4" type="video/mp4" />
+        <source src="/video/splash.webm" type="video/webm" />
+      </video>
+      <button className="sbtn left" onClick={toggle} aria-pressed={!muted}>{muted ? 'Unmute' : 'Mute'}</button>
+      <button className="sbtn right" onClick={done}>Skip</button>
+      {blocked && muted && <button className="sbtn mid" onClick={toggle}>Tap for sound</button>}
+      <label className="never"><input type="checkbox" checked={never} onChange={(e) => setNever(e.target.checked)} /> Don't show this again</label>
+    </div>
+  )
+}
+
+export function NoticeBar() {
+  const [ok, setOk] = useState(() => get('jj_notice_ok') === '1')
+  if (ok) return null
+  return (
+    <div className="notice" role="region" aria-label="Notice">
+      <span>By using Junk Junkies you agree to our <Link to="/terms">Terms of Service</Link> and <Link to="/privacy">Privacy Policy</Link>.</span>
+      <button className="btn" onClick={() => { set('jj_notice_ok', '1'); setOk(true) }}>OK</button>
+    </div>
+  )
+}
+
+function TermsGate() {
+  const { profile, acceptTerms } = useApp()
+  if (!profile || profile.terms?.v === LEGAL_VERSION) return null
+  return (
+    <div className="scrim">
+      <div className="modal" role="dialog" aria-modal="true" aria-label="Terms">
+        <h3 className="stencil">Terms and privacy</h3>
+        <p>Please review and accept our <Link to="/terms" target="_blank">Terms of Service</Link> and <Link to="/privacy" target="_blank">Privacy Policy</Link> to keep using Junk Junkies.</p>
+        <button className="btn lg" onClick={acceptTerms}>I agree</button>
+      </div>
     </div>
   )
 }
@@ -55,13 +117,20 @@ export default function Layout() {
   const loc = useLocation()
   useEffect(() => window.scrollTo(0, 0), [loc.pathname])
   const hauler = profile?.role !== 'customer'
-  const nav = [
-    { to: '/', label: 'Browse', icon: 'home', end: true },
-    ...(hauler ? [] : [{ to: '/post', label: 'Post', icon: 'plus' }]),
-    { to: '/dashboard', label: hauler ? 'Dashboard' : 'My Jobs', icon: hauler ? 'dash' : 'gavel' },
-    { to: '/pricing', label: 'Plans', icon: 'tag' },
-    { to: '/account', label: 'Account', icon: 'user' },
-  ]
+  const nav = profile
+    ? [
+        { to: '/', label: 'Browse', icon: 'home', end: true },
+        ...(hauler ? [] : [{ to: '/post', label: 'Post', icon: 'plus' }]),
+        { to: '/dashboard', label: hauler ? 'Dashboard' : 'My Jobs', icon: hauler ? 'dash' : 'gavel' },
+        { to: '/pricing', label: 'Plans', icon: 'tag' },
+        { to: '/account', label: 'Account', icon: 'user' },
+      ]
+    : [
+        { to: '/', label: 'Join', icon: 'home', end: true },
+        { to: '/pricing', label: 'Plans', icon: 'tag' },
+        { to: '/terms', label: 'Terms', icon: 'check' },
+        { to: '/privacy', label: 'Privacy', icon: 'lock' },
+      ]
   return (
     <>
       <header className="top">
@@ -72,7 +141,7 @@ export default function Layout() {
               <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => (isActive ? 'on' : '')}>{n.label}</NavLink>
             ))}
           </nav>
-          {profile && (
+          {profile ? (
             <div className="row gap">
               <div className="seg" role="group" aria-label="Mode">
                 <button className={hauler ? 'on' : ''} onClick={() => setRole('hauler')}>Hauling</button>
@@ -80,6 +149,8 @@ export default function Layout() {
               </div>
               <span className="hide-s"><TierBadge tier={profile.tier} /></span>
             </div>
+          ) : (
+            <Link to="/" className="btn">Sign up</Link>
           )}
         </div>
         <Stripe />
@@ -87,7 +158,11 @@ export default function Layout() {
       <main className="wrap-in page"><Outlet /></main>
       <footer className="foot wrap-in">
         <Stripe />
-        <p className="dim sm">Junk Junkies · Junk pickup auctions across the USA &amp; Canada · Demo mode: data lives on this device only.</p>
+        <p className="dim sm">Junk Junkies · Junk pickup auctions across the USA &amp; Canada</p>
+        <p className="dim sm">
+          <Link to="/terms">Terms of Service</Link> · <Link to="/privacy">Privacy Policy</Link> ·{' '}
+          <button className="link" onClick={() => { set(OFF, null); location.reload() }}>Replay intro</button>
+        </p>
       </footer>
       <nav className="tabbar" aria-label="Main mobile">
         {nav.map((n) => (
@@ -97,6 +172,8 @@ export default function Layout() {
           </NavLink>
         ))}
       </nav>
+      <NoticeBar />
+      <TermsGate />
       <Toasts />
     </>
   )

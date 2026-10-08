@@ -1,0 +1,75 @@
+import type { ReactNode } from 'react'
+import { CONTACT, LEGAL_VERSION, SMS_FINE_PRINT } from '../lib/legal'
+
+function Doc({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <article className="legal">
+      <h1 className="stencil title">{title}</h1>
+      <p className="dim sm">Version {LEGAL_VERSION}. Draft for legal review: bracketed items must be completed before launch.</p>
+      {children}
+    </article>
+  )
+}
+
+export function Terms() {
+  return (
+    <Doc title="Terms of Service">
+      <h2 className="stencil">1. What Junk Junkies is</h2>
+      <p>Junk Junkies ("we", "us") runs an online marketplace in the United States and Canada where customers post junk, hauling or pickup jobs and independent haulers bid to do them. We provide the platform only. We do not haul, we do not employ haulers, and we are not a party to any agreement between a customer and a hauler.</p>
+      <h2 className="stencil">2. Accounts</h2>
+      <p>You must be 18 or older and able to form a binding contract. You are responsible for your account and for everything done under it. Give accurate information and keep it current.</p>
+      <h2 className="stencil">3. How auctions work</h2>
+      <p>A customer sets a "Get It Now" price and an auction length. Haulers place bids lower than the current low bid. When the timer ends, the lowest bid wins. A hauler may instead claim the job at the Get It Now price, which ends the auction immediately. A customer may also accept any bid early. Bids and claims are commitments to perform the job as described. Customers must describe the items and access honestly and accurately. If a job differs materially from its description, the hauler and customer should agree on a revised price before work starts.</p>
+      <h2 className="stencil">4. Haulers are independent</h2>
+      <p>Haulers are independent businesses. They are responsible for their own licenses, permits, insurance, taxes, equipment, safety and lawful disposal of what they collect. We do not verify every credential and do not guarantee any hauler's work, conduct or availability. Customers should check a hauler's rating, history and credentials before accepting a bid.</p>
+      <h2 className="stencil">5. Prohibited items and conduct</h2>
+      <p>You may not post or haul hazardous or illegal materials, including but not limited to asbestos, chemicals, fuel, paint that is not fully dried, medical waste, explosives or stolen property. You may not use the platform to harass anyone, post false or misleading information, manipulate bids, take transactions off the platform to avoid fees owed, scrape the site or interfere with its operation.</p>
+      <h2 className="stencil">6. Payments between customers and haulers</h2>
+      <p>Customers and haulers settle the price of a job directly with each other unless we tell you otherwise in the app. We do not take a commission on job prices.</p>
+      <h2 className="stencil">7. Hauler subscriptions</h2>
+      <p>Haulers can choose a paid plan (Hauler, Pro or Crew) for a flat recurring monthly fee shown on the Pricing page. Plans renew automatically until cancelled. Fees are charged in advance for each billing period. You can cancel at any time and keep access until the end of the period you paid for. [Refund and proration policy to be completed.] We may change prices with advance notice before your next renewal.</p>
+      <h2 className="stencil">8. Notifications</h2>
+      <p>If you opt in, we may send job alerts and account notices by email, and where your plan allows, by text message. Text messages are recurring, message frequency varies, and message and data rates may apply. Reply STOP to cancel or HELP for help. Opting in is optional and is never a condition of using Junk Junkies. See our Privacy Policy for how we handle your contact details.</p>
+      <h2 className="stencil">9. Content you post</h2>
+      <p>You keep ownership of the photos, videos and text you post, and you give us a worldwide, non-exclusive licence to host, display and use them to run and promote the platform. You promise you have the right to post them.</p>
+      <h2 className="stencil">10. Disclaimers</h2>
+      <p>The platform is provided "as is" and "as available". We do not guarantee that it will be uninterrupted or error-free, that any job will receive bids, or that any bid will be honoured.</p>
+      <h2 className="stencil">11. Limitation of liability</h2>
+      <p>To the fullest extent the law allows, we are not liable for indirect, incidental or consequential damages, or for any loss arising from a job, a hauler, a customer or a dispute between them. Our total liability to you for any claim is limited to the greater of the fees you paid us in the 12 months before the claim or $100. Some places do not allow these limits, so they may not apply to you.</p>
+      <h2 className="stencil">12. Suspension and ending your account</h2>
+      <p>We may suspend or end accounts that break these terms or put others at risk. You may stop using the service or delete your account at any time.</p>
+      <h2 className="stencil">13. Governing law</h2>
+      <p>These terms are governed by the laws of {CONTACT.state}, without regard to conflict-of-law rules, and subject to any mandatory consumer rights where you live, including in Canada.</p>
+      <h2 className="stencil">14. Changes and contact</h2>
+      <p>We may update these terms. If a change is material we will tell you in the app or by email, and continued use after the change means you accept it. Questions: {CONTACT.email}, {CONTACT.address}.</p>
+    </Doc>
+  )
+}
+
+export function Privacy() {
+  return (
+    <Doc title="Privacy Policy">
+      <h2 className="stencil">1. What we collect</h2>
+      <p><b>You give us:</b> your name or company name, email address, mobile number (if you provide it), city, the photos, videos and descriptions you post, your bids, ratings and messages, and your notification choices. <b>We collect automatically:</b> device and browser information, approximate location from the city you choose, and how you use the service. Payment details for subscriptions are handled by our payment processor, and we do not store full card numbers.</p>
+      <h2 className="stencil">2. How we use it</h2>
+      <p>To run the marketplace, show your listings and bids to the right people, send the notifications you ask for, bill subscriptions, prevent fraud and abuse, support you, and improve the service.</p>
+      <h2 className="stencil">3. Text message and email notifications</h2>
+      <p>We only send job-alert text messages and alert emails if you opt in on your account settings. We keep a record of when and how you agreed. You can withdraw consent at any time: reply STOP to any text, use the unsubscribe link in any email, or switch the channel off in your account. Message frequency varies, and message and data rates may apply. Reply HELP for help.</p>
+      <p><b>{SMS_FINE_PRINT}</b> No mobile opt-in data or consent is shared with third parties for their marketing purposes. We do share it with service providers, such as our messaging provider, only as needed to deliver the messages you asked for.</p>
+      <h2 className="stencil">4. Who we share with</h2>
+      <p>We do not sell your personal information. We share it with: customers and haulers as needed for a job (for example your name, rating and bid); service providers who work for us under contract (hosting, payments, messaging, email, analytics); and authorities when the law requires it or to protect safety and rights. If we are part of a merger or sale, data may transfer to the new owner.</p>
+      <h2 className="stencil">5. Cookies and local storage</h2>
+      <p>We use local storage and similar technology to keep you signed in, remember your choices (such as hiding the intro) and run the site. You can clear this in your browser.</p>
+      <h2 className="stencil">6. How long we keep it</h2>
+      <p>We keep information while your account is active and as long as needed for legal, tax, safety and dispute purposes, then delete or anonymise it.</p>
+      <h2 className="stencil">7. Your choices and rights</h2>
+      <p>You can access, correct or delete your information, and turn notifications on or off, from your account or by contacting us. Depending on where you live, including California, other US states, and Canada (PIPEDA and provincial laws such as Quebec's Law 25), you may have additional rights, including to know what we hold, to withdraw consent and to complain to a regulator. We will not discriminate against you for using these rights.</p>
+      <h2 className="stencil">8. Security</h2>
+      <p>We use reasonable technical and organisational measures to protect your information, but no system is perfectly secure.</p>
+      <h2 className="stencil">9. Children</h2>
+      <p>Junk Junkies is for adults 18 and over. We do not knowingly collect information from children.</p>
+      <h2 className="stencil">10. Changes and contact</h2>
+      <p>We may update this policy and will post the new version here with its date. Contact us: {CONTACT.email}, {CONTACT.address}.</p>
+    </Doc>
+  )
+}
