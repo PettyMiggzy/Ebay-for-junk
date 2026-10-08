@@ -37,6 +37,15 @@ All money is integer cents. Errors are `{error, message}` with proper status cod
 
 Auth is deliberately closed: until a provider is wired, protected routes return 401/501 instead of trusting any header.
 
+## AI chat assistant
+`POST /api/chat` powers the Help bubble (`src/components/ChatWidget.tsx`). It calls an OpenAI-compatible chat API (Venice) from the server, so the key never reaches the browser, and replies are returned as plain `{reply}` with no provider or model details. The bubble only shows when `GET /api/chat` says `enabled`, so nothing appears until you set the key.
+
+Env vars (Vercel): `VENICE_API_KEY` (create a new key for this, never the admin key), optional `CHAT_MODEL` (default `google-gemma-4-31b-it`), `CHAT_FALLBACK_MODEL` (default `deepseek-v4-flash`), `CHAT_ENABLED=0` (kill switch), `SUPPORT_EMAIL`, `CHAT_STATUS_NOTE` (set to empty once memberships are live), `CHAT_PER_MIN` (10), `CHAT_PER_DAY` (80), `CHAT_DAILY_CAP` (3000).
+
+Safety layers: our system prompt is added server-side (clients can only send user/assistant text); provider persona and web search are switched off; replies containing vendor or model names, fragments of our instructions, links or email addresses are replaced or scrubbed; per-visitor and global rate limits; the provider's own "out of credits" or outage errors are never shown to visitors. The in-memory rate limit is per serverless instance, so add a Vercel Firewall rate-limit rule for `/api/chat` too.
+
+Model choice came from `scripts/chat-eval.ts` (about 10 cents per run): Gemma 4 31B passed every injection, impersonation and vendor-probe test. Mistral Small 3.2 leaked its instructions and Gemma 3 27B pretended to be a human, so they are not used. Re-run the script before changing models: `VENICE_API_KEY=... npx tsx scripts/chat-eval.ts <model>` (add `ATTACKS=1` or `ATTACKS=vendor` for the adversarial sets).
+
 ## Dumpster partners
 Tables exist (`jj.dumpster_companies`, `dumpster_sizes`, `dumpster_leads`) for the $99.99/mo partner page, but there are no API routes yet. The React preview already has the directory, company pages, editor and quote requests on local data. A page may only be `published` while the partner subscription is active (enforce this in the Stripe webhook).
 

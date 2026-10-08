@@ -1,0 +1,104 @@
+import { useEffect, useRef, useState } from 'react'
+import Icon from './Icon'
+
+interface Msg { role: 'user' | 'assistant'; content: string }
+const KEY = 'jj_chat_v1'
+const GREETING: Msg = { role: 'assistant', content: "Hi! I'm the Junk Junkies AI assistant. Ask me how bidding works, what the plans cost, or how to get started." }
+const QUICK = ['How does bidding work?', 'What do the plans cost?', 'Do you verify haulers?', 'How do I get featured?']
+
+const load = (): Msg[] => {
+  try {
+    const v = JSON.parse(sessionStorage.getItem(KEY) ?? 'null')
+    if (Array.isArray(v) && v.length) return v.slice(-30)
+  } catch {
+    /* ignore */
+  }
+  return [GREETING]
+}
+
+export default function ChatWidget() {
+  const [enabled, setEnabled] = useState(false)
+  const [open, setOpen] = useState(false)
+  const [msgs, setMsgs] = useState<Msg[]>(load)
+  const [text, setText] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const end = useRef<HTMLDivElement>(null)
+  const input = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    fetch('/api/chat').then((r) => (r.ok ? r.json() : null)).then((j) => setEnabled(!!j?.enabled)).catch(() => setEnabled(false))
+  }, [])
+
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(KEY, JSON.stringify(msgs))
+    } catch {
+      /* ignore */
+    }
+    end.current?.scrollIntoView({ block: 'end' })
+  }, [msgs, busy, open])
+
+  useEffect(() => {
+    if (!open) return
+    input.current?.focus()
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    window.addEventListener('keydown', k)
+    return () => window.removeEventListener('keydown', k)
+  }, [open])
+
+  const send = async (raw: string) => {
+    const t = raw.trim().slice(0, 600)
+    if (!t || busy) return
+    const next = [...msgs, { role: 'user', content: t } as Msg]
+    setMsgs(next)
+    setText('')
+    setErr('')
+    setBusy(true)
+    try {
+      const r = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ messages: next.filter((m) => m !== GREETING).slice(-10) }),
+      })
+      const j = await r.json().catch(() => ({}))
+      if (!r.ok) throw new Error(r.status === 429 ? j.message || 'Please slow down a moment.' : r.status === 503 ? 'Chat is not available right now. Please try again later.' : 'Something went wrong. Please try again.')
+      setMsgs([...next, { role: 'assistant', content: String(j.reply ?? '') }])
+    } catch (e) {
+      setErr(e instanceof TypeError ? 'Could not reach chat. Check your connection and try again.' : (e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (!enabled) return null
+  return (
+    <>
+      {!open && (
+        <button className="chat-fab" onClick={() => setOpen(true)} aria-label="Open chat support">
+          <Icon n="chat" s={22} /> <span>Help</span>
+        </button>
+      )}
+      {open && (
+        <section className="chat" role="dialog" aria-label="Junk Junkies AI assistant">
+          <header className="chat-h">
+            <div><b className="stencil">Junk Junkies Assistant</b> <span className="badge b-pro">AI</span></div>
+            <button className="icon-btn" onClick={() => setOpen(false)} aria-label="Close chat"><Icon n="x" /></button>
+          </header>
+          <div className="chat-b" aria-live="polite">
+            {msgs.map((m, i) => <div key={i} className={`bub ${m.role}`}>{m.content}</div>)}
+            {busy && <div className="bub assistant typing" aria-label="Assistant is typing"><i /><i /><i /></div>}
+            {err && <div className="err" role="alert">{err}</div>}
+            {msgs.length <= 1 && !busy && <div className="row wrap gap">{QUICK.map((q) => <button key={q} className="chip" onClick={() => send(q)}>{q}</button>)}</div>}
+            <div ref={end} />
+          </div>
+          <form className="chat-f" onSubmit={(e) => { e.preventDefault(); send(text) }}>
+            <input ref={input} value={text} onChange={(e) => setText(e.target.value)} placeholder="Ask a question…" maxLength={600} aria-label="Your message" />
+            <button className="btn" type="submit" disabled={busy || !text.trim()}>Send</button>
+          </form>
+          <p className="chat-n">AI assistant. It can make mistakes and can't access accounts. Don't share card numbers or private info. Not legal advice.</p>
+        </section>
+      )}
+    </>
+  )
+}

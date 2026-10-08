@@ -37,6 +37,8 @@ export function Terms() {
       <p>If you opt in, we may send job alerts and account notices by email, and where your plan allows, by text message. Text messages are recurring, message frequency varies, and message and data rates may apply. Reply STOP to cancel or HELP for help. Opting in is optional and is never a condition of using Junk Junkies. See our Privacy Policy for how we handle your contact details.</p>
       <h2 className="stencil">9. Content you post</h2>
       <p>You keep ownership of the photos, videos and text you post, and you give us a worldwide, non-exclusive licence to host, display and use them to run and promote the platform. You promise you have the right to post them.</p>
+      <h2 className="stencil">9A. AI assistant</h2>
+      <p>The chat assistant on Junk Junkies is an automated AI, not a person. It can make mistakes, cannot access your account, and does not give legal, tax, insurance or professional advice or make promises on our behalf. Do not rely on it for decisions about hiring a hauler. Check important details yourself and with the hauler.</p>
       <h2 className="stencil">10. Disclaimers</h2>
       <p>The platform is provided "as is" and "as available". We do not guarantee that it will be uninterrupted or error-free, that any job will receive bids, or that any bid will be honoured.</p>
       <h2 className="stencil">11. Limitation of liability</h2>
@@ -62,6 +64,8 @@ export function Privacy() {
       <h2 className="stencil">3. Text message and email notifications</h2>
       <p>We only send job-alert text messages and alert emails if you opt in on your account settings. We keep a record of when and how you agreed. You can withdraw consent at any time: reply STOP to any text, use the unsubscribe link in any email, or switch the channel off in your account. Message frequency varies, and message and data rates may apply. Reply HELP for help.</p>
       <p><b>{SMS_FINE_PRINT}</b> No mobile opt-in data or consent is shared with third parties for their marketing purposes. We do share it with service providers, such as our messaging provider, only as needed to deliver the messages you asked for.</p>
+      <h2 className="stencil">3A. Chat assistant</h2>
+      <p>Messages you type into our AI chat assistant are sent to an AI service provider that processes them on our behalf only to generate a reply. Please do not enter card numbers, passwords or other sensitive details in the chat. The assistant is an automated AI, not a person.</p>
       <h2 className="stencil">4. Who we share with</h2>
       <p>We do not sell your personal information. We share it with: customers and haulers as needed for a job (for example your name, rating and bid); service providers who work for us under contract (hosting, payments, messaging, email, analytics); and authorities when the law requires it or to protect safety and rights. If we are part of a merger or sale, data may transfer to the new owner.</p>
       <h2 className="stencil">5. Cookies and local storage</h2>

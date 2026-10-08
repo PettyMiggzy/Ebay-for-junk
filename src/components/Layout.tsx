@@ -5,6 +5,7 @@ import { DISCLAIMER, LEGAL_VERSION } from '../lib/legal'
 import { METROS, metroSlug } from '../lib/data'
 import { TierBadge, Stripe } from './ui'
 import Icon from './Icon'
+import ChatWidget from './ChatWidget'
 
 const OFF = 'jj_splash_off'
 const get = (k: string) => {
@@ -80,6 +81,7 @@ export function Splash() {
 
 export function NoticeBar() {
   const [ok, setOk] = useState(() => get('jj_notice_ok') === '1')
+  useEffect(() => { document.body.classList.toggle('has-notice', !ok); return () => document.body.classList.remove('has-notice') }, [ok])
   if (ok) return null
   return (
     <div className="notice" role="region" aria-label="Notice">
@@ -204,6 +206,7 @@ export default function Layout() {
           </NavLink>
         ))}
       </nav>
+      <ChatWidget />
       <NoticeBar />
       <TermsGate />
       <Toasts />
