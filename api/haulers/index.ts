@@ -1,6 +1,6 @@
-import { getDb } from '../_lib/db'
-import { handle, json } from '../_lib/http'
-import { listHaulers } from '../_lib/service'
+import { getDb } from '../_lib/db.js'
+import { handle, json } from '../_lib/http.js'
+import { listHaulers } from '../_lib/service.js'
 
 export const GET = (req: Request) =>
   handle(async () => {

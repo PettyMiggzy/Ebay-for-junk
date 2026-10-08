@@ -1,6 +1,6 @@
-import { ApiError } from './_lib/errors'
-import { body, handle, json } from './_lib/http'
-import { chat, checkRate, cleanMessages } from './_lib/chat'
+import { ApiError } from './_lib/errors.js'
+import { body, handle, json } from './_lib/http.js'
+import { chat, checkRate, cleanMessages } from './_lib/chat.js'
 
 /** The site asks this first so the Help button only appears when chat is really switched on. */
 export const GET = () => json({ enabled: !!process.env.VENICE_API_KEY && process.env.CHAT_ENABLED !== '0' })

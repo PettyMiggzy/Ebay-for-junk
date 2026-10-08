@@ -1,7 +1,7 @@
-import { requireAccount } from '../_lib/auth'
-import { getDb } from '../_lib/db'
-import { body, handle, json } from '../_lib/http'
-import { setChannel } from '../_lib/service'
+import { requireAccount } from '../_lib/auth.js'
+import { getDb } from '../_lib/db.js'
+import { body, handle, json } from '../_lib/http.js'
+import { setChannel } from '../_lib/service.js'
 
 export const PUT = (req: Request) =>
   handle(async () => {

@@ -1,6 +1,6 @@
-import type { Db } from './db'
-import { ApiError } from './errors'
-import { int, str } from './http'
+import type { Db } from './db.js'
+import { ApiError } from './errors.js'
+import { int, str } from './http.js'
 
 const CATEGORIES = ['Furniture', 'Appliances', 'Mattress', 'Yard waste', 'Construction', 'Garage cleanout', 'Commercial cleanout', 'Electronics', 'Other']
 const SIZES = ['A few items', '1/4 truck', '1/2 truck', 'Full truck', 'Multiple loads']

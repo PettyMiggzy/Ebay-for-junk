@@ -1,4 +1,4 @@
-import { ApiError } from './errors'
+import { ApiError } from './errors.js'
 
 export interface ChatMsg { role: 'user' | 'assistant'; content: string }
 

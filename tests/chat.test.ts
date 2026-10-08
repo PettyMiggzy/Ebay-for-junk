@@ -1,7 +1,7 @@
 import { test, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
-import { chat, checkRate, cleanMessages, cleanReply, resetRate, setChatFetch, systemPrompt, FALLBACK_REPLY } from '../api/_lib/chat'
-import * as route from '../api/chat'
+import { chat, checkRate, cleanMessages, cleanReply, resetRate, setChatFetch, systemPrompt, FALLBACK_REPLY } from '../api/_lib/chat.js'
+import * as route from '../api/chat.js'
 
 const post = (b: unknown, ip = '1.1.1.1') => route.POST(new Request('http://x/api/chat', { method: 'POST', headers: { 'content-type': 'application/json', 'x-forwarded-for': ip }, body: JSON.stringify(b) }))
 const ok = (content: string) => async () => new Response(JSON.stringify({ choices: [{ message: { content } }] }), { status: 200 })

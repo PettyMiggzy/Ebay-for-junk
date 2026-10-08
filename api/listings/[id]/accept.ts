@@ -1,8 +1,8 @@
-import { requireAccount } from '../../_lib/auth'
-import { getDb } from '../../_lib/db'
-import { body, handle, idAt, json } from '../../_lib/http'
-import { acceptBid } from '../../_lib/service'
-import { ApiError } from '../../_lib/errors'
+import { requireAccount } from '../../_lib/auth.js'
+import { getDb } from '../../_lib/db.js'
+import { body, handle, idAt, json } from '../../_lib/http.js'
+import { acceptBid } from '../../_lib/service.js'
+import { ApiError } from '../../_lib/errors.js'
 
 export const POST = (req: Request) =>
   handle(async () => {

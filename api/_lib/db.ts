@@ -1,5 +1,5 @@
 import { neon } from '@neondatabase/serverless'
-import { ApiError } from './errors'
+import { ApiError } from './errors.js'
 
 export interface Db {
   query<T = Record<string, any>>(text: string, params?: unknown[]): Promise<T[]>

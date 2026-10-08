@@ -1,7 +1,7 @@
-import { getDb } from '../_lib/db'
-import { ApiError } from '../_lib/errors'
-import { handle, json } from '../_lib/http'
-import { closeExpired } from '../_lib/service'
+import { getDb } from '../_lib/db.js'
+import { ApiError } from '../_lib/errors.js'
+import { handle, json } from '../_lib/http.js'
+import { closeExpired } from '../_lib/service.js'
 
 // Call on a schedule (Vercel Cron on a Pro plan, or any external pinger). Protected by CRON_SECRET.
 export const GET = (req: Request) =>

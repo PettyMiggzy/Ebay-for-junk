@@ -1,5 +1,5 @@
-import type { Db } from './db'
-import { ApiError } from './errors'
+import type { Db } from './db.js'
+import { ApiError } from './errors.js'
 
 /**
  * Authentication is intentionally closed until an auth provider is chosen
