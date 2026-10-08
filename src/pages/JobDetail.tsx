@@ -106,7 +106,7 @@ export default function JobDetail() {
                   <div className="row gap wrap">{suggest.map((v) => <button key={v} className="chip" onClick={() => setAmt(String(v))}>{money(v)}</button>)}</div>
                   {err && <div className="err" role="alert">{err}</div>}
                   <button className="btn lg" onClick={submit}>Place bid</button>
-                  <button className="btn ghost lg" onClick={() => setBuy(true)}>Get It Now {money(l.getItNow)}</button>
+                  {l.bids.length === 0 ? <button className="btn ghost lg" onClick={() => setBuy(true)}>Get It Now {money(l.getItNow)}</button> : <div className="dim sm center">Get It Now ended when bidding started.</div>}
                 </>
               ) : (
                 <div className="gate">

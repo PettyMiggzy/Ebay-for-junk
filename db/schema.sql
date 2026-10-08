@@ -1,0 +1,362 @@
+-- Junk Junkies database schema (PostgreSQL 15+, Neon-compatible).
+-- Everything lives in schema "jj". Money is stored as integer cents.
+-- Auction rules are enforced inside the database functions at the bottom so they are
+-- atomic and race-safe no matter which client calls them.
+
+create schema if not exists jj;
+
+-- ---------- reference data ----------
+create table if not exists jj.metros (
+  id text primary key,
+  city text not null,
+  region text not null,
+  country text not null check (country in ('US','CA')),
+  lat double precision not null,
+  lng double precision not null
+);
+insert into jj.metros (id, city, region, country, lat, lng) values
+  ('dal','Dallas','TX','US',32.7767,-96.7970),('hou','Houston','TX','US',29.7604,-95.3698),
+  ('aus','Austin','TX','US',30.2672,-97.7431),('atl','Atlanta','GA','US',33.7490,-84.3880),
+  ('chi','Chicago','IL','US',41.8781,-87.6298),('den','Denver','CO','US',39.7392,-104.9903),
+  ('phx','Phoenix','AZ','US',33.4484,-112.0740),('ind','Indianapolis','IN','US',39.7684,-86.1581),
+  ('lax','Los Angeles','CA','US',34.0522,-118.2437),('nyc','New York','NY','US',40.7128,-74.0060),
+  ('tor','Toronto','ON','CA',43.6532,-79.3832),('cal','Calgary','AB','CA',51.0447,-114.0719),
+  ('van','Vancouver','BC','CA',49.2827,-123.1207),('mtl','Montreal','QC','CA',45.5017,-73.5673)
+on conflict (id) do nothing;
+
+-- ---------- accounts ----------
+create table if not exists jj.accounts (
+  id uuid primary key default gen_random_uuid(),
+  auth_id text unique,                       -- subject id from the auth provider
+  email text not null,
+  name text not null,
+  role text not null default 'hauler' check (role in ('customer','hauler','commercial')),
+  tier text not null default 'free' check (tier in ('free','hauler','pro','crew')),
+  metro_id text references jj.metros(id),
+  radius_mi int not null default 10 check (radius_mi between 5 and 150),
+  company text,
+  industry text,
+  terms_version text,
+  terms_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create unique index if not exists accounts_email_uq on jj.accounts (lower(email));
+
+create table if not exists jj.hauler_profiles (
+  account_id uuid primary key references jj.accounts(id) on delete cascade,
+  bio text not null default '',
+  services text[] not null default '{}',
+  states text[] not null default '{}',
+  insured boolean not null default false,       -- self-reported, not verified
+  licensed boolean not null default false,      -- self-reported, not verified
+  fleet text not null default '',
+  rating numeric(2,1) not null default 0,
+  review_count int not null default 0,
+  jobs_completed int not null default 0
+);
+
+create table if not exists jj.crew_members (
+  id uuid primary key default gen_random_uuid(),
+  account_id uuid not null references jj.accounts(id) on delete cascade,
+  name text not null,
+  role text not null default 'Hauler',
+  created_at timestamptz not null default now()
+);
+
+create table if not exists jj.saved_haulers (
+  account_id uuid not null references jj.accounts(id) on delete cascade,
+  hauler_id uuid not null references jj.accounts(id) on delete cascade,
+  primary key (account_id, hauler_id)
+);
+
+-- ---------- billing (filled in by the Stripe webhook later) ----------
+create table if not exists jj.subscriptions (
+  account_id uuid primary key references jj.accounts(id) on delete cascade,
+  tier text not null check (tier in ('hauler','pro','crew')),
+  status text not null default 'active',
+  stripe_customer_id text,
+  stripe_subscription_id text,
+  current_period_end timestamptz,
+  updated_at timestamptz not null default now()
+);
+
+-- ---------- notifications & consent ----------
+-- Append-only record of every consent grant/withdrawal (keep for compliance audits).
+create table if not exists jj.consents (
+  id bigserial primary key,
+  account_id uuid not null references jj.accounts(id) on delete cascade,
+  kind text not null check (kind in ('terms','privacy','email','sms')),
+  granted boolean not null,
+  version text not null,
+  text_snapshot text,                     -- the exact wording the person agreed to
+  source text,                            -- e.g. 'signup', 'account-settings', 'sms-stop'
+  at timestamptz not null default now()
+);
+create index if not exists consents_account_idx on jj.consents (account_id, kind, at desc);
+
+create table if not exists jj.channels (
+  account_id uuid not null references jj.accounts(id) on delete cascade,
+  channel text not null check (channel in ('email','sms')),
+  address text not null,
+  enabled boolean not null default false,
+  updated_at timestamptz not null default now(),
+  primary key (account_id, channel)
+);
+
+-- Outbox: a worker (email provider / Twilio) drains this. Nothing is sent from the database.
+create table if not exists jj.notification_queue (
+  id bigserial primary key,
+  account_id uuid not null references jj.accounts(id) on delete cascade,
+  channel text not null check (channel in ('email','sms')),
+  kind text not null,                     -- outbid | new_bid | won | awarded | new_job
+  payload jsonb not null default '{}',
+  status text not null default 'pending' check (status in ('pending','sent','failed')),
+  created_at timestamptz not null default now(),
+  sent_at timestamptz
+);
+create index if not exists notification_queue_pending_idx on jj.notification_queue (status, created_at);
+
+-- ---------- marketplace ----------
+create table if not exists jj.listings (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null references jj.accounts(id),
+  title text not null check (char_length(title) between 4 and 80),
+  description text not null check (char_length(description) between 10 and 1000),
+  category text not null,
+  size text not null,
+  access text not null,
+  metro_id text not null references jj.metros(id),
+  lat double precision not null,
+  lng double precision not null,
+  get_it_now_cents int not null check (get_it_now_cents >= 2000),
+  floor_cents int not null,
+  created_at timestamptz not null default now(),
+  early_until timestamptz not null,       -- Pro and Crew bid first until this time
+  ends_at timestamptz not null,
+  status text not null default 'open' check (status in ('open','awarded','closed','expired')),
+  commercial_company text,
+  recurrence text
+);
+create index if not exists listings_open_idx on jj.listings (status, ends_at);
+create index if not exists listings_metro_idx on jj.listings (metro_id, status);
+
+create table if not exists jj.listing_photos (
+  id uuid primary key default gen_random_uuid(),
+  listing_id uuid not null references jj.listings(id) on delete cascade,
+  url text not null,
+  position int not null default 0
+);
+
+create table if not exists jj.bids (
+  id uuid primary key default gen_random_uuid(),
+  listing_id uuid not null references jj.listings(id) on delete cascade,
+  hauler_id uuid not null references jj.accounts(id),
+  amount_cents int not null check (amount_cents > 0),
+  created_at timestamptz not null default now()
+);
+create index if not exists bids_listing_idx on jj.bids (listing_id, amount_cents, created_at);
+
+create table if not exists jj.awards (
+  listing_id uuid primary key references jj.listings(id) on delete cascade,
+  hauler_id uuid not null references jj.accounts(id),
+  amount_cents int not null,
+  via text not null check (via in ('bid','buy','accepted')),
+  at timestamptz not null default now()
+);
+
+-- ---------- helpers ----------
+create or replace function jj.tier_rank(t text) returns int language sql immutable as $$
+  select case t when 'hauler' then 1 when 'pro' then 2 when 'crew' then 3 else 0 end
+$$;
+
+create or replace function jj.tier_radius(t text) returns int language sql immutable as $$
+  select case t when 'hauler' then 25 when 'pro' then 100 when 'crew' then 150 else 10 end
+$$;
+
+create or replace function jj.miles(lat1 float8, lng1 float8, lat2 float8, lng2 float8) returns float8
+language sql immutable as $$
+  select 2 * 3958.8 * asin(sqrt(
+    power(sin(radians(lat2 - lat1) / 2), 2) +
+    cos(radians(lat1)) * cos(radians(lat2)) * power(sin(radians(lng2 - lng1) / 2), 2)))
+$$;
+
+-- email alerts need Pro or above; text alerts need Crew
+create or replace function jj.channel_allowed(t text, ch text) returns boolean language sql immutable as $$
+  select case ch when 'email' then jj.tier_rank(t) >= 2 when 'sms' then jj.tier_rank(t) >= 3 else false end
+$$;
+
+-- ---------- views ----------
+create or replace view jj.listing_summary as
+select l.*,
+       (select min(b.amount_cents) from jj.bids b where b.listing_id = l.id) as low_cents,
+       (select count(*) from jj.bids b where b.listing_id = l.id)::int as bid_count,
+       (now() < l.early_until) as early_access
+from jj.listings l;
+
+create or replace view jj.hauler_directory as
+select a.id, a.name, a.tier, (a.tier = 'crew') as featured,
+       p.bio, p.services, p.states, p.insured, p.licensed, p.fleet, p.rating, p.review_count, p.jobs_completed
+from jj.accounts a join jj.hauler_profiles p on p.account_id = a.id
+where jj.tier_rank(a.tier) >= 1;
+
+-- ---------- auction functions (errors are raised as short codes the API maps to messages) ----------
+create or replace function jj._bid_gate(l jj.listings, h jj.accounts) returns void language plpgsql as $$
+declare m jj.metros;
+begin
+  if l.status <> 'open' or now() >= l.ends_at then raise exception 'auction_closed'; end if;
+  if l.owner_id = h.id then raise exception 'own_listing'; end if;
+  if jj.tier_rank(h.tier) < 1 then raise exception 'subscription_required'; end if;
+  if now() < l.early_until and jj.tier_rank(h.tier) < 2 then raise exception 'early_access'; end if;
+  select * into m from jj.metros where id = h.metro_id;
+  if not found then raise exception 'home_city_required'; end if;
+  if jj.miles(m.lat, m.lng, l.lat, l.lng) > least(h.radius_mi, jj.tier_radius(h.tier)) then
+    raise exception 'outside_radius';
+  end if;
+end $$;
+
+create or replace function jj.create_listing(
+  p_owner uuid, p_title text, p_desc text, p_category text, p_size text, p_access text,
+  p_metro text, p_price_cents int, p_hours int, p_photos text[],
+  p_company text default null, p_recurrence text default null
+) returns jj.listings language plpgsql as $$
+declare m jj.metros; l jj.listings; i int;
+begin
+  if p_hours not in (24, 48, 72) then raise exception 'bad_duration'; end if;
+  if coalesce(array_length(p_photos, 1), 0) < 1 then raise exception 'photo_required'; end if;
+  select * into m from jj.metros where id = p_metro;
+  if not found then raise exception 'unknown_city'; end if;
+  insert into jj.listings (owner_id, title, description, category, size, access, metro_id, lat, lng,
+                           get_it_now_cents, floor_cents, early_until, ends_at, commercial_company, recurrence)
+  values (p_owner, p_title, p_desc, p_category, p_size, p_access, m.id,
+          m.lat + (random() - 0.5) * 0.08, m.lng + (random() - 0.5) * 0.08,
+          p_price_cents, greatest(2500, round(p_price_cents * 0.35 / 500.0)::int * 500),
+          now() + interval '15 minutes', now() + make_interval(hours => p_hours), p_company, p_recurrence)
+  returning * into l;
+  for i in 1 .. array_length(p_photos, 1) loop
+    insert into jj.listing_photos (listing_id, url, position) values (l.id, p_photos[i], i - 1);
+  end loop;
+  return l;
+end $$;
+
+create or replace function jj.place_bid(p_listing uuid, p_hauler uuid, p_amount int) returns jj.bids
+language plpgsql as $$
+declare l jj.listings; h jj.accounts; low int; b jj.bids;
+begin
+  select * into l from jj.listings where id = p_listing for update;      -- serialises bidders
+  if not found then raise exception 'listing_not_found'; end if;
+  select * into h from jj.accounts where id = p_hauler;
+  if not found then raise exception 'account_not_found'; end if;
+  perform jj._bid_gate(l, h);
+  select min(amount_cents) into low from jj.bids where listing_id = l.id;
+  low := coalesce(low, l.get_it_now_cents);
+  if p_amount >= low then raise exception 'bid_not_lower'; end if;
+  if p_amount < l.floor_cents then raise exception 'below_floor'; end if;
+  insert into jj.bids (listing_id, hauler_id, amount_cents) values (l.id, h.id, p_amount) returning * into b;
+  return b;
+end $$;
+
+-- Get It Now is only available until the first bid lands (like Buy It Now on eBay).
+create or replace function jj.buy_now(p_listing uuid, p_hauler uuid) returns jj.awards language plpgsql as $$
+declare l jj.listings; h jj.accounts; a jj.awards;
+begin
+  select * into l from jj.listings where id = p_listing for update;
+  if not found then raise exception 'listing_not_found'; end if;
+  select * into h from jj.accounts where id = p_hauler;
+  if not found then raise exception 'account_not_found'; end if;
+  perform jj._bid_gate(l, h);
+  if exists (select 1 from jj.bids where listing_id = l.id) then raise exception 'buy_now_unavailable'; end if;
+  insert into jj.bids (listing_id, hauler_id, amount_cents) values (l.id, h.id, l.get_it_now_cents);
+  insert into jj.awards (listing_id, hauler_id, amount_cents, via) values (l.id, h.id, l.get_it_now_cents, 'buy')
+    returning * into a;
+  update jj.listings set status = 'awarded' where id = l.id;
+  return a;
+end $$;
+
+create or replace function jj.accept_bid(p_listing uuid, p_owner uuid, p_bid uuid) returns jj.awards language plpgsql as $$
+declare l jj.listings; b jj.bids; a jj.awards;
+begin
+  select * into l from jj.listings where id = p_listing for update;
+  if not found then raise exception 'listing_not_found'; end if;
+  if l.owner_id <> p_owner then raise exception 'not_owner'; end if;
+  if l.status <> 'open' then raise exception 'auction_closed'; end if;
+  select * into b from jj.bids where id = p_bid and listing_id = l.id;
+  if not found then raise exception 'bid_not_found'; end if;
+  insert into jj.awards (listing_id, hauler_id, amount_cents, via) values (l.id, b.hauler_id, b.amount_cents, 'accepted')
+    returning * into a;
+  update jj.listings set status = 'awarded' where id = l.id;
+  return a;
+end $$;
+
+-- Run every minute (cron) and lazily before reads. Lowest bid wins; ties go to the earliest bid.
+create or replace function jj.close_expired() returns int language plpgsql as $$
+declare r jj.listings; w jj.bids; n int := 0;
+begin
+  for r in select * from jj.listings where status = 'open' and ends_at <= now() order by ends_at for update skip locked loop
+    select * into w from jj.bids where listing_id = r.id order by amount_cents asc, created_at asc limit 1;
+    if found then
+      insert into jj.awards (listing_id, hauler_id, amount_cents, via, at) values (r.id, w.hauler_id, w.amount_cents, 'bid', r.ends_at);
+      update jj.listings set status = 'closed' where id = r.id;
+    else
+      update jj.listings set status = 'expired' where id = r.id;
+    end if;
+    n := n + 1;
+  end loop;
+  return n;
+end $$;
+
+-- Turn a channel on/off. Enforces the plan rules and records the consent wording.
+create or replace function jj.set_channel(
+  p_account uuid, p_channel text, p_enabled boolean, p_address text, p_version text, p_text text
+) returns jj.channels language plpgsql as $$
+declare a jj.accounts; c jj.channels;
+begin
+  select * into a from jj.accounts where id = p_account;
+  if not found then raise exception 'account_not_found'; end if;
+  if p_enabled and not jj.channel_allowed(a.tier, p_channel) then raise exception 'channel_not_in_plan'; end if;
+  if p_enabled and p_channel = 'email' and p_address !~ '^[^\s@]+@[^\s@]+\.[^\s@]+$' then raise exception 'bad_email'; end if;
+  if p_enabled and p_channel = 'sms' and length(regexp_replace(p_address, '\D', '', 'g')) < 10 then raise exception 'bad_phone'; end if;
+  if p_enabled and coalesce(p_text, '') = '' then raise exception 'consent_text_required'; end if;
+  insert into jj.channels (account_id, channel, address, enabled) values (p_account, p_channel, p_address, p_enabled)
+    on conflict (account_id, channel) do update set address = excluded.address, enabled = excluded.enabled, updated_at = now()
+    returning * into c;
+  insert into jj.consents (account_id, kind, granted, version, text_snapshot, source)
+    values (p_account, p_channel, p_enabled, p_version, p_text, 'account-settings');
+  return c;
+end $$;
+
+-- ---------- notification triggers (they only enqueue; a worker sends) ----------
+create or replace function jj._enqueue(p_account uuid, p_kind text, p_payload jsonb) returns void language plpgsql as $$
+declare t text; ch record;
+begin
+  select tier into t from jj.accounts where id = p_account;
+  for ch in select channel from jj.channels where account_id = p_account and enabled loop
+    if jj.channel_allowed(t, ch.channel) then
+      insert into jj.notification_queue (account_id, channel, kind, payload) values (p_account, ch.channel, p_kind, p_payload);
+    end if;
+  end loop;
+end $$;
+
+create or replace function jj._on_bid() returns trigger language plpgsql as $$
+declare prev jj.bids; l jj.listings;
+begin
+  select * into l from jj.listings where id = new.listing_id;
+  select * into prev from jj.bids where listing_id = new.listing_id and id <> new.id order by amount_cents asc, created_at asc limit 1;
+  if found and prev.hauler_id <> new.hauler_id then
+    perform jj._enqueue(prev.hauler_id, 'outbid', jsonb_build_object('listing_id', l.id, 'title', l.title, 'new_low_cents', new.amount_cents));
+  end if;
+  perform jj._enqueue(l.owner_id, 'new_bid', jsonb_build_object('listing_id', l.id, 'title', l.title, 'amount_cents', new.amount_cents));
+  return new;
+end $$;
+drop trigger if exists bids_notify on jj.bids;
+create trigger bids_notify after insert on jj.bids for each row execute function jj._on_bid();
+
+create or replace function jj._on_award() returns trigger language plpgsql as $$
+declare l jj.listings;
+begin
+  select * into l from jj.listings where id = new.listing_id;
+  perform jj._enqueue(new.hauler_id, 'won', jsonb_build_object('listing_id', l.id, 'title', l.title, 'amount_cents', new.amount_cents));
+  perform jj._enqueue(l.owner_id, 'awarded', jsonb_build_object('listing_id', l.id, 'title', l.title, 'amount_cents', new.amount_cents, 'hauler_id', new.hauler_id));
+  return new;
+end $$;
+drop trigger if exists awards_notify on jj.awards;
+create trigger awards_notify after insert on jj.awards for each row execute function jj._on_award();

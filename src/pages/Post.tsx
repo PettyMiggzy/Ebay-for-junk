@@ -99,7 +99,7 @@ export default function Post() {
           <label>Auction length<select value={hours} onChange={(e) => setHours(e.target.value)}><option value="24">24 hours</option><option value="48">48 hours</option><option value="72">72 hours</option></select></label>
           <label>Get It Now price<div className="money"><span>$</span><input inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value.replace(/\D/g, ''))} placeholder="140" /></div>{err.price && <span className="err">{err.price}</span>}</label>
         </div>
-        <p className="dim sm">Get It Now is the most you'll pay. Any hauler can claim it instantly at that price, and bids go lower from there.</p>
+        <p className="dim sm">Get It Now is the most you'll pay. Any hauler can claim it instantly at that price until the first bid comes in. After that, bids go lower and the lowest bid wins.</p>
         <button className="btn lg" type="submit">Post it</button>
       </div>
     </form>

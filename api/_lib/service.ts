@@ -1,0 +1,103 @@
+import type { Db } from './db'
+import { ApiError } from './errors'
+import { int, str } from './http'
+
+const CATEGORIES = ['Furniture', 'Appliances', 'Mattress', 'Yard waste', 'Construction', 'Garage cleanout', 'Commercial cleanout', 'Electronics', 'Other']
+const SIZES = ['A few items', '1/4 truck', '1/2 truck', 'Full truck', 'Multiple loads']
+const ACCESS = ['Curbside', 'Driveway or garage', 'Inside, no stairs', 'Inside, stairs']
+const pick = (v: unknown, name: string, list: string[]) => {
+  if (typeof v !== 'string' || !list.includes(v)) throw new ApiError(400, 'bad_input', `Invalid ${name}.`)
+  return v
+}
+
+export async function closeExpired(db: Db) {
+  const r = await db.query<{ n: number }>('select jj.close_expired() as n')
+  return r[0]?.n ?? 0
+}
+
+export interface ListQuery { metro?: string; radius?: number; category?: string; commercial?: boolean; limit?: number }
+
+export async function listListings(db: Db, q: ListQuery) {
+  await closeExpired(db)
+  const limit = Math.min(Math.max(q.limit ?? 60, 1), 100)
+  return db.query(
+    `select s.id, s.title, s.category, s.size, s.access, s.metro_id, s.lat, s.lng, s.get_it_now_cents, s.floor_cents,
+            s.created_at, s.ends_at, s.early_until, s.early_access, s.status, s.low_cents, s.bid_count,
+            s.commercial_company, s.recurrence,
+            (select url from jj.listing_photos p where p.listing_id = s.id order by position limit 1) as photo,
+            case when $1::text is null then null else round(jj.miles(m.lat, m.lng, s.lat, s.lng))::int end as distance_mi
+       from jj.listing_summary s
+       left join jj.metros m on m.id = $1
+      where s.status = 'open'
+        and ($2::text is null or s.category = $2)
+        and (not $3::boolean or s.commercial_company is not null)
+        and ($1::text is null or $4::int is null or jj.miles(m.lat, m.lng, s.lat, s.lng) <= $4)
+      order by s.ends_at asc
+      limit $5`,
+    [q.metro ?? null, q.category ?? null, q.commercial ?? false, q.radius ?? null, limit],
+  )
+}
+
+export async function getListing(db: Db, id: string) {
+  await closeExpired(db)
+  const rows = await db.query('select * from jj.listing_summary where id = $1', [id])
+  if (!rows[0]) throw new ApiError(404, 'listing_not_found', 'Listing not found.')
+  const [photos, bids, award] = await Promise.all([
+    db.query('select url from jj.listing_photos where listing_id = $1 order by position', [id]),
+    db.query(
+      `select b.id, b.amount_cents, b.created_at, a.id as hauler_id, a.name as hauler_name, a.tier
+         from jj.bids b join jj.accounts a on a.id = b.hauler_id where b.listing_id = $1 order by b.created_at desc`,
+      [id],
+    ),
+    db.query('select hauler_id, amount_cents, via, at from jj.awards where listing_id = $1', [id]),
+  ])
+  return { ...rows[0], photos: photos.map((p) => p.url), bids, award: award[0] ?? null }
+}
+
+export async function createListing(db: Db, ownerId: string, b: Record<string, unknown>) {
+  const photos = Array.isArray(b.photos) ? (b.photos as unknown[]).filter((u): u is string => typeof u === 'string' && /^https:\/\//.test(u)).slice(0, 6) : []
+  const rows = await db.query(
+    'select * from jj.create_listing($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)',
+    [
+      ownerId, str(b.title, 'Title', 4, 80), str(b.description, 'Description', 10, 1000), pick(b.category, 'category', CATEGORIES),
+      pick(b.size, 'size', SIZES), pick(b.access, 'access', ACCESS), str(b.metro_id, 'City', 2, 10),
+      int(b.get_it_now_cents, 'Get It Now price', 2000, 500000), int(b.hours, 'Auction length', 24, 72), photos,
+      typeof b.commercial_company === 'string' ? b.commercial_company.trim().slice(0, 80) || null : null,
+      typeof b.recurrence === 'string' ? b.recurrence.slice(0, 30) : null,
+    ],
+  )
+  return rows[0]
+}
+
+export async function placeBid(db: Db, haulerId: string, listingId: string, amountCents: unknown) {
+  const rows = await db.query('select * from jj.place_bid($1,$2,$3)', [listingId, haulerId, int(amountCents, 'Bid', 1, 500000)])
+  return rows[0]
+}
+export async function buyNow(db: Db, haulerId: string, listingId: string) {
+  return (await db.query('select * from jj.buy_now($1,$2)', [listingId, haulerId]))[0]
+}
+export async function acceptBid(db: Db, ownerId: string, listingId: string, bidId: string) {
+  return (await db.query('select * from jj.accept_bid($1,$2,$3)', [listingId, ownerId, bidId]))[0]
+}
+
+export const CONSENT_VERSION = 'v1-2026-10'
+export async function setChannel(db: Db, accountId: string, b: Record<string, unknown>) {
+  const channel = pick(b.channel, 'channel', ['email', 'sms'])
+  const enabled = b.enabled === true
+  const address = enabled ? str(b.address, 'Address', 5, 120) : typeof b.address === 'string' ? b.address.slice(0, 120) : ''
+  // the wording the person actually saw is stored with the consent record
+  const text = typeof b.consent_text === 'string' ? b.consent_text.slice(0, 2000) : ''
+  return (await db.query('select * from jj.set_channel($1,$2,$3,$4,$5,$6)', [accountId, channel, enabled, address, CONSENT_VERSION, text]))[0]
+}
+
+export interface DirQuery { state?: string; service?: string; minRating?: number; insuredOnly?: boolean }
+export async function listHaulers(db: Db, q: DirQuery) {
+  return db.query(
+    `select * from jj.hauler_directory
+      where ($1::text is null or $1 = any(states))
+        and ($2::text is null or $2 = any(services))
+        and rating >= $3 and (not $4::boolean or insured)
+      order by featured desc, rating desc, review_count desc limit 100`,
+    [q.state ?? null, q.service ?? null, q.minRating ?? 0, q.insuredOnly ?? false],
+  )
+}

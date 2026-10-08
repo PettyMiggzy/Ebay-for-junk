@@ -109,7 +109,7 @@ export function ListingCard({ l }: { l: Listing }) {
               <div className="big">{money(low ?? l.getItNow)}<span className="dim sm"> · {l.bids.length} bid{l.bids.length === 1 ? '' : 's'}</span></div>
             </div>
             {g.ok ? (
-              <Link className="btn" to={`/job/${l.id}?buy=1`}>Get It Now {money(l.getItNow)}</Link>
+              l.bids.length === 0 ? <Link className="btn" to={`/job/${l.id}?buy=1`}>Get It Now {money(l.getItNow)}</Link> : <Link className="btn" to={`/job/${l.id}`}>Place a bid</Link>
             ) : (
               <Link className="btn ghost" to={g.cta === 'pricing' ? '/pricing' : `/job/${l.id}`}><Icon n="lock" s={16} /> {g.cta === 'pricing' ? 'Subscribe to bid' : 'View'}</Link>
             )}

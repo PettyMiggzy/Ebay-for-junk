@@ -288,6 +288,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (!l) return { ok: false, error: 'Listing not found' }
         const g = gate(l, Date.now())
         if (!g.ok) return { ok: false, error: g.reason }
+        if (l.bids.length) return { ok: false, error: 'Get It Now ended when bidding started' }
         dispatch({ t: 'buy', id, at: Date.now() })
         toast(`Job claimed for ${'$' + l.getItNow}`, 'ok')
         return { ok: true }

@@ -20,6 +20,9 @@ All state is local to the browser (`localStorage`) and competing haulers are sim
   - Crew: roster, dispatch calendar, bids-shown-first, leaderboard, job notes
 - Pricing page, account page with alert settings
 
+## Back end
+See `docs/BACKEND.md`. Schema in `db/schema.sql`, API in `api/`, tests with `npm test` (no external services needed).
+
 ## Not built yet (needs your accounts)
 - Real auth and database (Neon Postgres)
 - Payments for subscriptions on the web (Stripe)

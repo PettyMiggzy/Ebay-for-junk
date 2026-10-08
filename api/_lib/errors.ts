@@ -1,0 +1,35 @@
+export class ApiError extends Error {
+  constructor(public status: number, public code: string, message?: string) {
+    super(message ?? code)
+  }
+}
+
+// Short codes raised by the SQL functions in db/schema.sql -> HTTP status and a human message.
+const DB_ERRORS: Record<string, [number, string]> = {
+  auction_closed: [409, 'This auction has ended.'],
+  own_listing: [403, 'You cannot bid on your own listing.'],
+  subscription_required: [402, 'A paid plan is required to bid.'],
+  early_access: [403, 'Early access: Pro and Crew members bid first.'],
+  home_city_required: [400, 'Set your home city first.'],
+  outside_radius: [403, 'This job is outside your service radius.'],
+  listing_not_found: [404, 'Listing not found.'],
+  account_not_found: [404, 'Account not found.'],
+  bid_not_lower: [409, 'Your bid must be lower than the current low bid.'],
+  below_floor: [409, 'That bid is below the lowest allowed amount for this job.'],
+  buy_now_unavailable: [409, 'Get It Now is no longer available because bidding has started.'],
+  not_owner: [403, 'Only the listing owner can do that.'],
+  bid_not_found: [404, 'Bid not found.'],
+  bad_duration: [400, 'Auction length must be 24, 48 or 72 hours.'],
+  photo_required: [400, 'Add at least one photo.'],
+  unknown_city: [400, 'Unknown city.'],
+  channel_not_in_plan: [403, 'That alert channel is not included in your plan.'],
+  bad_email: [400, 'Enter a valid email address.'],
+  bad_phone: [400, 'Enter a valid mobile number.'],
+  consent_text_required: [400, 'Consent wording is required to opt in.'],
+}
+
+export function fromDbError(e: unknown): ApiError | null {
+  const msg = (e as { message?: string })?.message ?? ''
+  const hit = DB_ERRORS[msg]
+  return hit ? new ApiError(hit[0], msg, hit[1]) : null
+}
