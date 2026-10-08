@@ -157,7 +157,7 @@ label{display:grid;gap:6px;font-size:.9rem}
 .szrow{display:grid;grid-template-columns:1fr;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
 @media(min-width:640px){.szrow{grid-template-columns:140px 1fr 1fr 1fr;align-items:end}}
 .picks{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.logo-anim{aspect-ratio:4/3;object-fit:cover}
+.logo-anim{aspect-ratio:3/2;object-fit:cover}
 @media(max-width:380px){.seg button{padding:6px 7px;font-size:.7rem}}
 .welcome.wide{max-width:980px}.welcome.wide>form{max-width:560px;margin:14px auto}
 .home-h1{font:400 1.7rem/1.1 Anton,sans-serif;letter-spacing:.04em;text-transform:uppercase;margin:10px 0 4px}
