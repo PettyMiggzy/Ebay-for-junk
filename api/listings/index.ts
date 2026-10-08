@@ -6,8 +6,8 @@ import { createListing, listListings } from '../_lib/service.js'
 export const GET = (req: Request) =>
   handle(async () => {
     const u = new URL(req.url).searchParams
-    const radius = u.get('radius')
-    return json({ listings: await listListings(getDb(), { metro: u.get('metro') ?? undefined, radius: radius ? Number(radius) : undefined, category: u.get('category') ?? undefined, commercial: u.get('commercial') === '1' }) })
+    const num = (k: string) => (u.get(k) !== null && u.get(k) !== '' && Number.isFinite(Number(u.get(k))) ? Number(u.get(k)) : undefined)
+    return json(await listListings(getDb(), { metro: u.get('metro') ?? undefined, radius: num('radius'), category: u.get('category') ?? undefined, commercial: u.get('commercial') === '1', q: u.get('q') ?? undefined, sort: u.get('sort') ?? undefined, limit: num('limit'), offset: num('offset'), since: u.get('since') ?? undefined }))
   })
 
 export const POST = (req: Request) =>

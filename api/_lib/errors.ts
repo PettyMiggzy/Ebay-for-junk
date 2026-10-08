@@ -25,6 +25,11 @@ const DB_ERRORS: Record<string, [number, string]> = {
   channel_not_in_plan: [403, 'That alert channel is not included in your plan.'],
   bad_email: [400, 'Enter a valid email address.'],
   bad_phone: [400, 'Enter a valid mobile number.'],
+  email_in_use: [409, 'That email already belongs to another account.'],
+  bad_role: [400, 'Choose a valid account type.'],
+  bad_name: [400, 'Name must be 2 to 60 characters.'],
+  too_many_searches: [409, 'You can save up to 10 searches.'],
+  bad_email_claim: [401, 'Your sign-in is missing a valid email address.'],
   consent_text_required: [400, 'Consent wording is required to opt in.'],
 }
 

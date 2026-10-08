@@ -10,7 +10,7 @@ Not wired yet: the React app still runs on local demo data. Auth, payments and m
 1. **Create a new Neon project for this app.** Do not reuse an existing project. (The Neon project connected to the build session belongs to a different live app and has its own `users` and `listings` tables.)
 2. Apply the schema: `psql "$DATABASE_URL" -f db/schema.sql` (safe to re-run).
 3. In Vercel set `DATABASE_URL` (Neon pooled connection string) and `CRON_SECRET` (any long random string).
-4. Pick an auth provider (see below), implement `verifyBearer` in `api/_lib/auth.ts`.
+4. Pick any auth provider that issues signed JWTs (Neon Auth, Clerk, Auth0, Supabase, Cognito). In Vercel set `AUTH_JWKS_URL` (required), and `AUTH_ISSUER` / `AUTH_AUDIENCE` (recommended). Tokens need `sub` and `email`; an account is created on first sign-in. An existing account is linked by email only if the provider marks the email verified.
 5. Call `GET /api/cron/close` every minute with `Authorization: Bearer $CRON_SECRET` (Vercel Pro cron, or any pinger). Listings also close lazily on every read, so this only matters for notifications and awards on idle auctions.
 
 ## Auction rules (enforced in SQL)
@@ -25,7 +25,10 @@ All money is integer cents. Errors are `{error, message}` with proper status cod
 
 | Route | Auth | Purpose |
 |---|---|---|
-| `GET /api/listings?metro=&radius=&category=&commercial=1` | no | open listings |
+| `GET /api/listings?q=&sort=ending\|new\|low\|near&metro=&radius=&category=&commercial=1&since=&limit=&offset=` | no | open listings, returns `{listings,total}` |
+| `GET /api/me`, `PUT /api/me` | yes | profile (name, role, metro, radius, terms). Plan/tier and email can never be set here |
+| `PUT/DELETE /api/watch/:id` | yes | watchlist |
+| `POST /api/me/searches`, `DELETE /api/me/searches/:id` | yes | saved searches (max 10) |
 | `POST /api/listings` | yes | create listing (photos must be https URLs) |
 | `GET /api/listings/:id` | no | detail, photos, bid history, award |
 | `POST /api/listings/:id/bids` `{amount_cents}` | yes | place bid |
@@ -34,6 +37,8 @@ All money is integer cents. Errors are `{error, message}` with proper status cod
 | `PUT /api/me/channels` `{channel,enabled,address,consent_text}` | yes | opt in/out of email or text |
 | `GET /api/haulers?state=&service=&min_rating=&insured=1` | no | directory, Crew featured first |
 | `GET /api/cron/close` | `CRON_SECRET` | close finished auctions |
+
+Plan changes are billing-only (`jj.set_tier`, called by the Stripe webhook later); a downgrade automatically pulls back radius and alert channels, with consent withdrawals logged.
 
 Auth is deliberately closed: until a provider is wired, protected routes return 401/501 instead of trusting any header.
 

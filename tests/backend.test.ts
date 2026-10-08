@@ -170,10 +170,10 @@ test('hauler directory: Crew featured first, filters work', async () => {
 })
 
 test('listing search honours radius and category', async () => {
-  const near = await svc.listListings(db, { metro: 'dal', radius: 50 })
+  const near = (await svc.listListings(db, { metro: 'dal', radius: 50 })).listings
   assert.ok(near.length > 0 && near.every((l) => l.distance_mi <= 50))
-  assert.equal((await svc.listListings(db, { metro: 'nyc', radius: 25 })).length, 0)
-  assert.ok((await svc.listListings(db, { category: 'Furniture' })).every((l) => l.category === 'Furniture'))
+  assert.equal((await svc.listListings(db, { metro: 'nyc', radius: 25 })).listings.length, 0)
+  assert.ok((await svc.listListings(db, { category: 'Furniture' })).listings.every((l) => l.category === 'Furniture'))
 })
 
 test('HTTP: auth is closed by default, errors are mapped, cron is protected', async () => {

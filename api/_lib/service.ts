@@ -15,27 +15,45 @@ export async function closeExpired(db: Db) {
   return r[0]?.n ?? 0
 }
 
-export interface ListQuery { metro?: string; radius?: number; category?: string; commercial?: boolean; limit?: number }
+export type Sort = 'ending' | 'new' | 'low' | 'near'
+export interface ListQuery { metro?: string; radius?: number; category?: string; commercial?: boolean; q?: string; sort?: string; limit?: number; offset?: number; since?: string }
+
+const likeEscape = (v: string) => v.replace(/[\\%_]/g, '\\$&')
 
 export async function listListings(db: Db, q: ListQuery) {
   await closeExpired(db)
-  const limit = Math.min(Math.max(q.limit ?? 60, 1), 100)
-  return db.query(
+  const limit = Math.min(Math.max(Math.floor(q.limit ?? 24), 1), 100)
+  const offset = Math.min(Math.max(Math.floor(q.offset ?? 0), 0), 10000)
+  const term = (q.q ?? '').trim().slice(0, 80)
+  const since = q.since && !Number.isNaN(Date.parse(q.since)) ? new Date(q.since).toISOString() : null
+  const sort: Sort = (['ending', 'new', 'low', 'near'] as const).includes(q.sort as Sort) ? (q.sort as Sort) : 'ending'
+  // ORDER BY comes from this fixed map, never from user input
+  const order: Record<Sort, string> = {
+    ending: 's.ends_at asc',
+    new: 's.created_at desc',
+    low: 'coalesce(s.low_cents, s.get_it_now_cents) asc',
+    near: q.metro ? 'jj.miles(m.lat, m.lng, s.lat, s.lng) asc' : 's.ends_at asc',
+  }
+  const rows = await db.query(
     `select s.id, s.title, s.category, s.size, s.access, s.metro_id, s.lat, s.lng, s.get_it_now_cents, s.floor_cents,
             s.created_at, s.ends_at, s.early_until, s.early_access, s.status, s.low_cents, s.bid_count,
             s.commercial_company, s.recurrence,
             (select url from jj.listing_photos p where p.listing_id = s.id order by position limit 1) as photo,
-            case when $1::text is null then null else round(jj.miles(m.lat, m.lng, s.lat, s.lng))::int end as distance_mi
+            case when $1::text is null then null else round(jj.miles(m.lat, m.lng, s.lat, s.lng))::int end as distance_mi,
+            count(*) over()::int as total
        from jj.listing_summary s
        left join jj.metros m on m.id = $1
       where s.status = 'open'
         and ($2::text is null or s.category = $2)
         and (not $3::boolean or s.commercial_company is not null)
         and ($1::text is null or $4::int is null or jj.miles(m.lat, m.lng, s.lat, s.lng) <= $4)
-      order by s.ends_at asc
-      limit $5`,
-    [q.metro ?? null, q.category ?? null, q.commercial ?? false, q.radius ?? null, limit],
+        and ($7::text is null or s.title ilike $7 or s.description ilike $7 or s.category ilike $7)
+        and ($8::timestamptz is null or s.created_at > $8)
+      order by ${order[sort]}, s.id
+      limit $5 offset $6`,
+    [q.metro ?? null, q.category ?? null, q.commercial ?? false, q.radius ?? null, limit, offset, term ? `%${likeEscape(term)}%` : null, since],
   )
+  return { listings: rows, total: rows[0]?.total ?? 0 }
 }
 
 export async function getListing(db: Db, id: string) {
@@ -100,4 +118,50 @@ export async function listHaulers(db: Db, q: DirQuery) {
       order by featured desc, rating desc, review_count desc limit 100`,
     [q.state ?? null, q.service ?? null, q.minRating ?? 0, q.insuredOnly ?? false],
   )
+}
+
+// ---------- the signed-in person ----------
+export async function getMe(db: Db, id: string) {
+  const [acct, channels, watching, searches, profile] = await Promise.all([
+    db.query('select id, email, name, role, tier, metro_id, radius_mi, company, industry, terms_version, last_visit from jj.accounts where id = $1', [id]),
+    db.query('select channel, address, enabled from jj.channels where account_id = $1', [id]),
+    db.query('select listing_id from jj.watchlist where account_id = $1 order by created_at desc', [id]),
+    db.query('select id, label, q, category, metro_id, radius_mi from jj.saved_searches where account_id = $1 order by created_at', [id]),
+    db.query('select bio, services, states, insured, licensed, fleet from jj.hauler_profiles where account_id = $1', [id]),
+  ])
+  if (!acct[0]) throw new ApiError(404, 'account_not_found', 'Account not found.')
+  return { account: acct[0], channels, watching: watching.map((w) => w.listing_id), searches, hauler_profile: profile[0] ?? null }
+}
+
+export async function updateMe(db: Db, id: string, b: Record<string, unknown>) {
+  // tier is never accepted from the client; only the billing webhook can change a plan
+  const s = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : null)
+  const rows = await db.query('select * from jj.update_profile($1,$2,$3,$4,$5,$6,$7,$8)', [
+    id, s(b.name, 60), s(b.role, 20), s(b.metro_id, 10),
+    typeof b.radius_mi === 'number' && Number.isInteger(b.radius_mi) ? b.radius_mi : null,
+    s(b.company, 80), s(b.industry, 80), s(b.terms_version, 40),
+  ])
+  await db.query('update jj.accounts set last_visit = now() where id = $1', [id])
+  return rows[0]
+}
+
+export async function watch(db: Db, id: string, listingId: string, on: boolean) {
+  if (on) {
+    if (!(await db.query('select 1 from jj.listings where id = $1', [listingId]))[0]) throw new ApiError(404, 'listing_not_found', 'Listing not found.')
+    await db.query('insert into jj.watchlist (account_id, listing_id) values ($1,$2) on conflict do nothing', [id, listingId])
+  } else await db.query('delete from jj.watchlist where account_id = $1 and listing_id = $2', [id, listingId])
+  return { watching: on }
+}
+
+export async function addSearch(db: Db, id: string, b: Record<string, unknown>) {
+  const label = str(b.label, 'Label', 1, 80)
+  const radius = typeof b.radius_mi === 'number' ? b.radius_mi : 25
+  const rows = await db.query('select * from jj.add_search($1,$2,$3,$4,$5,$6)', [
+    id, label, typeof b.q === 'string' ? b.q : '', typeof b.category === 'string' ? b.category : 'All', typeof b.metro_id === 'string' ? b.metro_id : null, int(radius, 'Radius', 5, 150),
+  ])
+  return rows[0]
+}
+export async function removeSearch(db: Db, id: string, searchId: string) {
+  await db.query('delete from jj.saved_searches where id = $1 and account_id = $2', [searchId, id])
+  return { removed: true }
 }

@@ -402,3 +402,102 @@ create table if not exists jj.dumpster_leads (
   created_at timestamptz not null default now()
 );
 create index if not exists dumpster_leads_company_idx on jj.dumpster_leads (company_id, created_at desc);
+
+-- ---------- accounts from the login provider, profile updates, plan changes ----------
+alter table jj.accounts add column if not exists last_visit timestamptz;
+
+-- Creates or finds the account for a verified login. Only link an existing row by email when the provider
+-- says the email is verified, otherwise anyone could claim someone else's account by signing up with their address.
+create or replace function jj.upsert_account(p_auth text, p_email text, p_name text, p_email_verified boolean)
+returns jj.accounts language plpgsql as $$
+declare a jj.accounts;
+begin
+  if coalesce(p_auth, '') = '' then raise exception 'bad_auth_id'; end if;
+  if coalesce(p_email, '') !~ '^[^\s@]+@[^\s@]+\.[^\s@]+$' then raise exception 'bad_email'; end if;
+  select * into a from jj.accounts where auth_id = p_auth;
+  if found then return a; end if;
+  if p_email_verified then
+    select * into a from jj.accounts where lower(email) = lower(p_email) and auth_id is null;
+    if found then
+      update jj.accounts set auth_id = p_auth where id = a.id returning * into a;
+      return a;
+    end if;
+  end if;
+  insert into jj.accounts (auth_id, email, name)
+  values (p_auth, p_email, left(coalesce(nullif(trim(p_name), ''), split_part(p_email, '@', 1)), 60))
+  returning * into a;
+  return a;
+exception when unique_violation then
+  raise exception 'email_in_use';
+end $$;
+
+-- What a user may change about themselves. Plan (tier) is deliberately NOT here: only billing changes it.
+create or replace function jj.update_profile(
+  p_id uuid, p_name text, p_role text, p_metro text, p_radius int, p_company text, p_industry text, p_terms_version text
+) returns jj.accounts language plpgsql as $$
+declare a jj.accounts;
+begin
+  select * into a from jj.accounts where id = p_id for update;
+  if not found then raise exception 'account_not_found'; end if;
+  if p_role is not null and p_role not in ('customer','hauler','commercial','dumpster') then raise exception 'bad_role'; end if;
+  if p_metro is not null and not exists (select 1 from jj.metros where id = p_metro) then raise exception 'unknown_city'; end if;
+  if p_name is not null and char_length(trim(p_name)) not between 2 and 60 then raise exception 'bad_name'; end if;
+  update jj.accounts set
+    name = coalesce(trim(p_name), name),
+    role = coalesce(p_role, role),
+    metro_id = coalesce(p_metro, metro_id),
+    radius_mi = least(coalesce(p_radius, radius_mi), jj.tier_radius(tier)),
+    company = coalesce(left(p_company, 80), company),
+    industry = coalesce(left(p_industry, 80), industry)
+  where id = p_id returning * into a;
+  if p_terms_version is not null and p_terms_version is distinct from a.terms_version then
+    update jj.accounts set terms_version = p_terms_version, terms_at = now() where id = p_id returning * into a;
+    insert into jj.consents (account_id, kind, granted, version, source) values (p_id, 'terms', true, p_terms_version, 'signup'), (p_id, 'privacy', true, p_terms_version, 'signup');
+  end if;
+  return a;
+end $$;
+
+-- Called only by the billing webhook (never exposed as an API route). A downgrade also pulls back what the new plan
+-- does not include: radius, and alert channels (with a consent-withdrawn record).
+create or replace function jj.set_tier(p_id uuid, p_tier text) returns jj.accounts language plpgsql as $$
+declare a jj.accounts; ch record;
+begin
+  if p_tier not in ('free','hauler','pro','crew') then raise exception 'bad_tier'; end if;
+  update jj.accounts set tier = p_tier, radius_mi = least(radius_mi, jj.tier_radius(p_tier)) where id = p_id returning * into a;
+  if not found then raise exception 'account_not_found'; end if;
+  for ch in select channel from jj.channels where account_id = p_id and enabled and not jj.channel_allowed(p_tier, channel) loop
+    update jj.channels set enabled = false, updated_at = now() where account_id = p_id and channel = ch.channel;
+    insert into jj.consents (account_id, kind, granted, version, source) values (p_id, ch.channel, false, 'plan-change', 'plan-change');
+  end loop;
+  return a;
+end $$;
+
+-- ---------- watchlist and saved searches ----------
+create table if not exists jj.watchlist (
+  account_id uuid not null references jj.accounts(id) on delete cascade,
+  listing_id uuid not null references jj.listings(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (account_id, listing_id)
+);
+
+create table if not exists jj.saved_searches (
+  id uuid primary key default gen_random_uuid(),
+  account_id uuid not null references jj.accounts(id) on delete cascade,
+  label text not null check (char_length(label) between 1 and 80),
+  q text not null default '',
+  category text not null default 'All',
+  metro_id text references jj.metros(id),
+  radius_mi int not null default 25 check (radius_mi between 5 and 150),
+  created_at timestamptz not null default now()
+);
+create index if not exists saved_searches_account_idx on jj.saved_searches (account_id);
+
+create or replace function jj.add_search(p_account uuid, p_label text, p_q text, p_cat text, p_metro text, p_radius int)
+returns jj.saved_searches language plpgsql as $$
+declare s jj.saved_searches;
+begin
+  if (select count(*) from jj.saved_searches where account_id = p_account) >= 10 then raise exception 'too_many_searches'; end if;
+  insert into jj.saved_searches (account_id, label, q, category, metro_id, radius_mi)
+  values (p_account, left(p_label, 80), left(coalesce(p_q, ''), 80), coalesce(p_cat, 'All'), p_metro, coalesce(p_radius, 25)) returning * into s;
+  return s;
+end $$;
