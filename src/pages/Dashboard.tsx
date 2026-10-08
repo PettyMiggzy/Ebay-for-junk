@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ANYWHERE, DUMPSTER_YARDS, METROS, REGIONS, TIERS, metroById, tierRank } from '../lib/data'
+import type { Listing } from '../lib/types'
 import { buildDirectory } from '../lib/directory'
 import { HaulerCard } from './Haulers'
 import { isEarly, lowBid, earlyLeft, useApp } from '../lib/store'
@@ -10,6 +11,7 @@ import { Countdown, Locked, Ring, Stripe, TierBadge } from '../components/ui'
 import { lazy, Suspense } from 'react'
 const MapView = lazy(() => import('../components/MapView'))
 import Icon from '../components/Icon'
+import { CustomerDashboard, NewNearYou, PickupSchedule } from './dashParts'
 import { Stars } from '../components/ui'
 
 function DumpsterDash() {
@@ -106,30 +108,6 @@ function BusinessDash() {
           ))}</div>
         )}
       </section>
-    </div>
-  )
-}
-
-function CustomerDash() {
-  const { state, profile, now } = useApp()
-  const mine = state.listings.filter((l) => l.ownerId === profile!.id)
-  return (
-    <div>
-      <div className="row between wrap"><h1 className="stencil title">My jobs</h1><Link className="btn" to="/post">Post new junk</Link></div>
-      {mine.length === 0 ? (
-        <div className="card empty"><h3 className="stencil">Nothing posted yet</h3><p className="dim">Snap a few photos and set your Get It Now price. Bids start rolling in fast.</p><Link className="btn lg" to="/post">Post your junk</Link></div>
-      ) : (
-        <div className="stack">
-          {mine.map((l) => (
-            <Link key={l.id} to={`/my/${l.id}`} className="card bidcard">
-              <img className="mini" src={l.photos[0]} alt="" />
-              <div className="grow"><b>{l.title}</b><div className="dim sm">{l.bids.length} bids · {l.bids.length ? `low ${money(lowBid(l)!)}` : 'waiting for bids'}</div></div>
-              {l.status === 'open' ? <Countdown to={l.endsAt} /> : <span className="badge b-pro">{l.status.toUpperCase()}</span>}
-              <Icon n="chevron" />
-            </Link>
-          ))}
-        </div>
-      )}
     </div>
   )
 }
@@ -257,7 +235,7 @@ function CrewBlock() {
   const wins = state.listings.filter((l) => l.winner?.haulerId === profile!.id)
   const today = dayOf(now)
   const days = Array.from({ length: 7 }, (_, i) => today + i * 86400000)
-  const sched = wins.map((l) => ({ l, d: scheduledFor(l) }))
+  const sched = wins.map((l) => ({ l, d: scheduledFor(l) })).filter((x): x is { l: Listing; d: number } => x.d !== null)
   return (
     <>
       <section>
@@ -283,7 +261,7 @@ function CrewBlock() {
             return <div key={d} className="card day"><div className="dim xs stencil">{new Date(d).toLocaleDateString(undefined, { weekday: 'short' }).toUpperCase()}</div><b>{new Date(d).getDate()}</b>{jobs.length ? jobs.map((j) => <Link key={j.l.id} to={`/job/${j.l.id}`} className="chip good">{j.l.title.slice(0, 14)}…</Link>) : <span className="dim">—</span>}</div>
           })}
         </div>
-        {wins.length === 0 && <p className="dim sm">Win a job and it drops onto the calendar here.</p>}
+        {wins.length === 0 ? <p className="dim sm">Win a job and it drops onto the calendar here.</p> : sched.length < wins.length && <p className="dim sm">Jobs where the customer said any day are listed under Your pickups.</p>}
       </section>
       <section className="two-up">
         <div className="card"><div className="dim xs stencil">YOUR BIDS SHOWN FIRST</div><div className="huge num">{31 + profile!.featuredShown}</div><div className="dim">times this week</div></div>
@@ -306,12 +284,14 @@ export default function Dashboard() {
   const t = profile!.tier
   if (profile!.role === 'dumpster' && profile!.dumpster) return <DumpsterDash />
   if (profile!.role === 'commercial') return <BusinessDash />
-  if (profile!.role === 'customer') return <CustomerDash />
+  if (profile!.role === 'customer') return <CustomerDashboard />
   if (t === 'free') return <LookieLoo />
   return (
     <div className="dash">
       <div className="row between wrap"><h1 className="stencil title">Dashboard</h1><TierBadge tier={t} /></div>
+      <NewNearYou />
       <ActiveBids />
+      <PickupSchedule />
       <Stats />
       {tierRank(t) >= tierRank('pro') ? <ProBlock /> : (
         <section><h3 className="stencil">Level up</h3><div className="stack">

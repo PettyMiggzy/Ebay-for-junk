@@ -274,6 +274,18 @@ export function makeDemo(base: Listing[], now: number): { listings: Listing[]; l
     desc: 'Two-car garage full of boxes, bins and old furniture. About a full truck. Priced low, flexible if someone can take it this week.',
     offers: [offerFrom(bidders[0], 320, 'Full truck plus dump fees. I can be there tomorrow morning.', 95), offerFrom(bidders[2], 380, 'Two-person crew, stairs are fine. Can do it today.', 40)],
   })
+  // sample hired and won jobs so the "Hired" tab and "Your pickups" are not empty in a demo
+  const done = (tpl: number, over: Partial<Listing>): Listing => ({ ...makeListing(r, now, dal, { tpl }), createdAt: now - 20 * 3600000, endsAt: now - 3600000, ...over })
+  const hauler1 = bidders[1]
+  mine.push(done(1, {
+    ownerId: me.id, ownerName: me.name, status: 'awarded', getItNow: 140, floor: floorFor(140), pickupOn: dayStr(1), autoAccept: undefined,
+    bids: [{ id: uid(), haulerId: hauler1.id, haulerName: hauler1.name, rating: hauler1.rating, tier: hauler1.tier, amount: 95, at: now - 5 * 3600000 }],
+    winner: { haulerId: hauler1.id, haulerName: hauler1.name, amount: 95, at: now - 3 * 3600000, via: 'accepted' },
+  }))
+  const wonBid = (amount: number, ago: number): Bid => ({ id: uid(), haulerId: me.id, haulerName: me.name, rating: 4.7, tier: 'pro', amount, at: now - ago * 60000 })
+  mine.push(done(0, { status: 'closed', getItNow: 150, floor: floorFor(150), pickupOn: dayStr(0), autoAccept: undefined, bids: [wonBid(115, 400)], winner: { haulerId: me.id, haulerName: me.name, amount: 115, at: now - 2 * 3600000, via: 'bid' } }))
+  mine.push(done(3, { status: 'closed', getItNow: 160, floor: floorFor(160), pickupOn: dayStr(2), autoAccept: undefined, bids: [wonBid(120, 600)], winner: { haulerId: me.id, haulerName: me.name, amount: 120, at: now - 26 * 3600000, via: 'bid' } }))
+  mine.push(done(2, { status: 'closed', getItNow: 420, floor: floorFor(420), pickupOn: undefined, autoAccept: undefined, bids: [wonBid(360, 900)], winner: { haulerId: me.id, haulerName: me.name, amount: 360, at: now - 30 * 3600000, via: 'bid' } }))
   const leads: Lead[] = [
     { id: uid(), dumpsterId: 'me', name: 'Marcus T.', phone: '(214) 555-0147', email: '', metroId: 'dal', size: 20, start: '', message: 'Kitchen remodel, need it dropped Friday.', at: now - 40 * 60000 },
     { id: uid(), dumpsterId: 'me', name: 'Dana R.', phone: '(214) 555-0182', email: 'dana@example.com', metroId: 'dal', size: 30, start: '', message: 'Roof tear-off, about a week.', at: now - 5 * 3600000 },
