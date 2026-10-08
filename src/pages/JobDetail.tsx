@@ -1,4 +1,4 @@
-import { maxNextBid } from '../lib/data'
+import { maxNextBid, specialLabel } from '../lib/data'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { currentPrice, earlyLeft, isEarly, lowBid, useApp } from '../lib/store'
@@ -78,6 +78,13 @@ export default function JobDetail() {
             {l.commercial && <span className="pill biz-pill">{l.commercial.company} · {l.commercial.recurring}</span>}<span className="pill">{l.category}</span><span className="pill">{l.size}</span><span className="pill">{l.access}</span>
           </div>
           <p className="desc">{l.desc}</p>
+          {!!l.special?.length && (
+            <div className="card specialcard">
+              <b>Dump may charge extra for:</b>
+              <div className="row gap wrap">{l.special.map((id) => <span key={id} className="badge">{specialLabel(id)}</span>)}</div>
+              <span className="dim sm">Price these in your bid. Dump fees for these items vary by location.</span>
+            </div>
+          )}
           <Stripe />
           <h3 className="stencil">Bid history</h3>
           {bids.length === 0 ? <p className="dim">No bids yet. Be the first and set the pace.</p> : (

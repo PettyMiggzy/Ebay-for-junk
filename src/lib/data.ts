@@ -30,13 +30,36 @@ export const OFFER_MIN_OVER = 5
 export const OFFER_MAX_MULT = 3
 export const RAISE_MAX_MULT = 5
 
-const SIZE_BASE: Record<string, number> = { 'A few items': 75, '1/4 truck': 125, '1/2 truck': 220, 'Full truck': 380, 'Multiple loads': 650 }
-const CAT_MULT: Record<string, number> = { Construction: 1.3, 'Commercial cleanout': 1.3, 'Garage cleanout': 1.1, Appliances: 1.1, Mattress: 0.9, 'Yard waste': 0.9, Electronics: 0.9 }
-/** What a job like this usually costs to haul. A rough guide to warn customers whose price is too low for anyone to bid. */
-export function suggestedPrice(size: string, category: string, access: string) {
-  const stairs = access === 'Inside, stairs' ? 1.25 : access === 'Inside, no stairs' ? 1.1 : 1
-  return Math.round(((SIZE_BASE[size] ?? 150) * (CAT_MULT[category] ?? 1) * stairs) / 5) * 5
+/**
+ * Going rates. Full truck $650 and half truck $400 are the owner's baseline (16 ft trailer or truck).
+ * Quarter ($250) is the middle of the $150-$350 range in published 2026 guides (Hire a Helper, Dropcurb, Calcpro, QuoteIQ).
+ * A few items ($125) is the middle of QuoteIQ's $100-$175 small-load minimum.
+ * Multiple loads is two full loads, the least that label can mean.
+ */
+const SIZE_BASE: Record<string, number> = { 'A few items': 125, '1/4 truck': 250, '1/2 truck': 400, 'Full truck': 650, 'Multiple loads': 1300 }
+/** Stairs add roughly $40 on average ($20-$200 range) per one 2026 cost guide. No source was found for other access levels, so they add nothing. */
+const STAIRS_ADD = 40
+/** What a job like this usually costs to haul. A guide to warn customers whose price is too low for anyone to bid. */
+export function suggestedPrice(size: string, _category: string, access: string) {
+  return Math.round(((SIZE_BASE[size] ?? 400) + (access === 'Inside, stairs' ? STAIRS_ADD : 0)) / 5) * 5
 }
+
+/**
+ * Items the dump or transfer station often charges extra for. The ranges are examples from published fee lists
+ * (municipal transfer stations in NH, NY, ME, CT and a Georgia hauler's price list). Every dump sets its own fees.
+ */
+export const SPECIAL_ITEMS: { id: string; label: string; fee: string }[] = [
+  { id: 'freon', label: 'Fridge, freezer or A/C unit', fee: 'dumps often charge about $5 to $30 each because the refrigerant has to be removed' },
+  { id: 'tires', label: 'Tires', fee: 'often $2 to $50 each, more for truck tires or tires on rims' },
+  { id: 'mattress', label: 'Mattress or box spring', fee: 'often $8 to $25 each' },
+  { id: 'electronics', label: 'TV or other electronics', fee: 'often $10 to $25 each, a few places take them free' },
+  { id: 'paint', label: 'Paint, chemicals or aerosol cans', fee: 'often $1 to $5 each, and many places refuse liquid paint' },
+  { id: 'propane', label: 'Propane tank', fee: 'often $5 to $10 each' },
+  { id: 'heavy', label: 'Concrete, dirt, brick, roofing or tile', fee: 'dumps charge by weight, about $30 to $120 per ton, so a small pile can cost a lot' },
+  { id: 'bulky', label: 'Piano, hot tub or safe', fee: 'priced per item because of the weight' },
+]
+export const specialLabel = (id: string) => SPECIAL_ITEMS.find((x) => x.id === id)?.label ?? id
+
 export type PriceVerdict = 'good' | 'low' | 'tooLow'
 export const priceVerdict = (price: number, suggested: number): PriceVerdict => (price >= suggested * 0.85 ? 'good' : price >= suggested * 0.6 ? 'low' : 'tooLow')
 
@@ -143,11 +166,12 @@ export function makeListing(r: () => number, now: number, metro: Metro, opts: { 
     const h = hauler[Math.floor(r() * hauler.length)]
     bids.push({ id: uid(), haulerId: h.id, haulerName: h.name, rating: h.rating, tier: h.tier, amount: amt, at: createdAt + (k + 1) * (10 + r() * 90) * 60000 })
   }
+  const special = t.photo === 'fridge-broken' ? ['freon'] : t.photo === 'mattress-pile' ? ['mattress'] : []
   return {
     id: uid(), title: t.title, desc: t.desc, category: t.category, size: t.size, access: t.access,
     photos: [`/photos/${t.photo}.jpg`], area, city: metro.city, region: metro.region, country: metro.country,
     lat: metro.lat + jitter() * 0.5, lng: metro.lng + jitter() * 0.5,
-    createdAt, endsAt, getItNow: price, floor, bids, status: 'open', ownerId: 'cust-' + uid(), ownerName: 'Neighbor',
+    createdAt, endsAt, getItNow: price, floor, bids, status: 'open', ownerId: 'cust-' + uid(), ownerName: 'Neighbor', special,
   }
 }
 

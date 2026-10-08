@@ -58,6 +58,12 @@ test('schema loads and creates listings with a 15 minute early window and a pric
   assert.equal(await err(svc.createListing(db, ids.owner, { title: 'Valid title', description: 'valid description here', category: 'Furniture', size: 'A few items', access: 'Curbside', metro_id: 'dal', get_it_now_cents: 5000, hours: 48, photos: ['http://insecure.com/a.jpg'] })), 'photo_required')
 })
 
+test('special items are kept only when they are on the allowed list', async () => {
+  const l = await svc.createListing(db, ids.owner, { title: 'Old fridge and tires', description: 'Fridge and four tires in the driveway.', category: 'Appliances', size: 'A few items', access: 'Curbside', metro_id: 'dal', get_it_now_cents: 8000, hours: 48, photos: ['https://e.com/a.jpg'], special: ['freon', 'tires', 'freon', 'bogus', 7] })
+  assert.deepEqual([...l.special].sort(), ['freon', 'tires'])
+  assert.deepEqual((await svc.createListing(db, ids.owner, { title: 'Plain couch', description: 'Just a couch at the curb.', category: 'Furniture', size: 'A few items', access: 'Curbside', metro_id: 'dal', get_it_now_cents: 8000, hours: 48, photos: ['https://e.com/a.jpg'] })).special, [])
+})
+
 test('bid gates: plan, early access, radius, own listing', async () => {
   const id = await newListing()
   assert.equal(await err(svc.placeBid(db, ids.free, id, 15000)), 'subscription_required')

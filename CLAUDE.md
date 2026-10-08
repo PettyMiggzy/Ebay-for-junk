@@ -1,0 +1,24 @@
+# Junk Junkies: rules for Claude
+
+## Hard rule: never assume, never guess. Look it up.
+- If you do not know something, research it (web search, official docs, the code, the database). Do not fill the gap with a plausible guess.
+- This applies to prices, fees, laws, vendor limits, API behavior, model names, anything a user or customer will rely on.
+- Write the source next to the number in a code comment or doc. If a value is derived (for example "two full loads"), say so.
+- If research still does not answer it, stop and tell the owner what is missing. They will find it. Do not ship a guess.
+- Never state a guess to the owner as fact. Say "I could not confirm this".
+
+## Owner's standing rules
+- All art and video come from the Venice API only. Never make art yourself or use stock.
+- Do not spend Venice credits without asking first. If credits or a tool fail, tell the owner instead of working around it.
+- Double-check your work before saying it is done, on a phone-size screen too. Autoplay and animations have failed on the owner's phone before.
+- The support chatbot must never reveal what vendor or model powers it, and must say it is an AI. Keep it declining yes/no questions about what powers it.
+- Never commit secrets. Keys live in Vercel environment variables.
+- Do not create a pull request unless asked. Do not buy domains or take paid actions without the owner's explicit yes.
+- Login is not required in the preview until the dev (Aaron) has approved it. Neon, auth, Stripe and Twilio come after that.
+- Demo data is behind `VITE_DEMO` (src/lib/demo.ts). Do not remove it until the owner says so. The data is saved in /demo-data.
+
+## Project facts
+- Brand: neon green (#39FF14), white, black, graffiti "Junk Junkies". Serves the USA and Canada.
+- Reverse auction: customer sets a Get It Now ceiling, haulers bid down by at least 2% (minimum $5), lowest bid wins. Only Crew works outside its home state or province.
+- Prices the app suggests are in src/lib/data.ts with their sources. Fix them there, not in the UI.
+- Verify with `npm run verify` (typecheck, tests, API route load check) and `npm run build` before pushing. Use `.js` extensions on relative imports in /api.

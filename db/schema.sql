@@ -136,7 +136,8 @@ create table if not exists jj.listings (
   status text not null default 'open' check (status in ('open','awarded','closed','expired')),
   commercial_company text,
   recurrence text,
-  nudged_at timestamptz                  -- when the owner was told 'no bids yet'
+  nudged_at timestamptz,                 -- when the owner was told 'no bids yet'
+  special text[] not null default '{}'   -- items dumps often surcharge (freon, tires, ...), shown to haulers
 );
 create index if not exists listings_open_idx on jj.listings (status, ends_at);
 create index if not exists listings_metro_idx on jj.listings (metro_id, status);
@@ -239,7 +240,7 @@ end $$;
 create or replace function jj.create_listing(
   p_owner uuid, p_title text, p_desc text, p_category text, p_size text, p_access text,
   p_metro text, p_price_cents int, p_hours int, p_photos text[],
-  p_company text default null, p_recurrence text default null
+  p_company text default null, p_recurrence text default null, p_special text[] default '{}'
 ) returns jj.listings language plpgsql as $$
 declare m jj.metros; l jj.listings; i int;
 begin
@@ -248,11 +249,11 @@ begin
   select * into m from jj.metros where id = p_metro;
   if not found then raise exception 'unknown_city'; end if;
   insert into jj.listings (owner_id, title, description, category, size, access, metro_id, lat, lng,
-                           get_it_now_cents, floor_cents, early_until, ends_at, commercial_company, recurrence)
+                           get_it_now_cents, floor_cents, early_until, ends_at, commercial_company, recurrence, special)
   values (p_owner, p_title, p_desc, p_category, p_size, p_access, m.id,
           m.lat + (random() - 0.5) * 0.08, m.lng + (random() - 0.5) * 0.08,
           p_price_cents, greatest(2500, round(p_price_cents * 0.35 / 500.0)::int * 500),
-          now() + interval '15 minutes', now() + make_interval(hours => p_hours), p_company, p_recurrence)
+          now() + interval '15 minutes', now() + make_interval(hours => p_hours), p_company, p_recurrence, coalesce(p_special, '{}'))
   returning * into l;
   for i in 1 .. array_length(p_photos, 1) loop
     insert into jj.listing_photos (listing_id, url, position) values (l.id, p_photos[i], i - 1);

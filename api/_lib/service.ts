@@ -4,6 +4,7 @@ import { int, str } from './http.js'
 
 const CATEGORIES = ['Furniture', 'Appliances', 'Mattress', 'Yard waste', 'Construction', 'Garage cleanout', 'Commercial cleanout', 'Electronics', 'Other']
 const SIZES = ['A few items', '1/4 truck', '1/2 truck', 'Full truck', 'Multiple loads']
+export const SPECIAL = ['freon', 'tires', 'mattress', 'electronics', 'paint', 'propane', 'heavy', 'bulky']
 const ACCESS = ['Curbside', 'Driveway or garage', 'Inside, no stairs', 'Inside, stairs']
 const pick = (v: unknown, name: string, list: string[]) => {
   if (typeof v !== 'string' || !list.includes(v)) throw new ApiError(400, 'bad_input', `Invalid ${name}.`)
@@ -37,7 +38,7 @@ export async function listListings(db: Db, q: ListQuery) {
   const rows = await db.query(
     `select s.id, s.title, s.category, s.size, s.access, s.metro_id, s.lat, s.lng, s.get_it_now_cents, s.floor_cents,
             s.created_at, s.ends_at, s.early_until, s.early_access, s.status, s.low_cents, s.bid_count,
-            s.commercial_company, s.recurrence,
+            s.commercial_company, s.recurrence, s.special,
             (select url from jj.listing_photos p where p.listing_id = s.id order by position limit 1) as photo,
             case when $1::text is null then null else round(jj.miles(m.lat, m.lng, s.lat, s.lng))::int end as distance_mi,
             count(*) over()::int as total
@@ -76,13 +77,14 @@ export async function getListing(db: Db, id: string) {
 export async function createListing(db: Db, ownerId: string, b: Record<string, unknown>) {
   const photos = Array.isArray(b.photos) ? (b.photos as unknown[]).filter((u): u is string => typeof u === 'string' && /^https:\/\//.test(u)).slice(0, 6) : []
   const rows = await db.query(
-    'select * from jj.create_listing($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)',
+    'select * from jj.create_listing($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)',
     [
       ownerId, str(b.title, 'Title', 4, 80), str(b.description, 'Description', 10, 1000), pick(b.category, 'category', CATEGORIES),
       pick(b.size, 'size', SIZES), pick(b.access, 'access', ACCESS), str(b.metro_id, 'City', 2, 10),
       int(b.get_it_now_cents, 'Get It Now price', 2000, 500000), int(b.hours, 'Auction length', 24, 72), photos,
       typeof b.commercial_company === 'string' ? b.commercial_company.trim().slice(0, 80) || null : null,
       typeof b.recurrence === 'string' ? b.recurrence.slice(0, 30) : null,
+      Array.isArray(b.special) ? [...new Set((b.special as unknown[]).filter((x): x is string => typeof x === 'string' && SPECIAL.includes(x)))] : [],
     ],
   )
   return rows[0]

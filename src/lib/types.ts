@@ -53,6 +53,8 @@ export interface Listing {
   floor: number
   bids: Bid[]
   offers?: Offer[]
+  /** ids from SPECIAL_ITEMS the customer said are in the pile */
+  special?: string[]
   status: 'open' | 'awarded' | 'closed' | 'expired'
   winner?: Winner
   ownerId: string

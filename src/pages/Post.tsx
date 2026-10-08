@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ACCESS, CATEGORIES, METROS, PROJECT_TYPES, REPEATS, SIZES, priceVerdict, suggestedPrice } from '../lib/data'
+import { ACCESS, CATEGORIES, METROS, PROJECT_TYPES, REPEATS, SIZES, SPECIAL_ITEMS, priceVerdict, suggestedPrice } from '../lib/data'
 import { money } from '../lib/util'
 import { useApp } from '../lib/store'
 import Icon from '../components/Icon'
@@ -39,6 +39,7 @@ export default function Post() {
   const [metroId, setMetroId] = useState(profile!.metroId)
   const [price, setPrice] = useState('')
   const [hours, setHours] = useState('48')
+  const [special, setSpecial] = useState<string[]>([])
   const [project, setProject] = useState(PROJECT_TYPES[0])
   const [repeat, setRepeat] = useState(REPEATS[0])
   const biz = profile!.role === 'commercial'
@@ -63,7 +64,7 @@ export default function Post() {
     if (!Number.isFinite(n) || n < 20) er.price = 'Get It Now price must be $20 or more.'
     setErr(er)
     if (Object.keys(er).length) return
-    const id = postListing({ title: title.trim(), desc: desc.trim(), category: biz ? (project.startsWith('Post') || project.startsWith('Demo') ? 'Construction' : 'Commercial cleanout') : category, size, access, photos, getItNow: Math.round(n), endsAt: Date.now() + Number(hours) * 3600000, metroId, commercial: biz ? { company: profile!.company || profile!.name, recurring: repeat } : undefined })
+    const id = postListing({ title: title.trim(), desc: desc.trim(), category: biz ? (project.startsWith('Post') || project.startsWith('Demo') ? 'Construction' : 'Commercial cleanout') : category, size, access, photos, special, getItNow: Math.round(n), endsAt: Date.now() + Number(hours) * 3600000, metroId, commercial: biz ? { company: profile!.company || profile!.name, recurring: repeat } : undefined })
     nav(`/my/${id}`)
   }
 
@@ -96,6 +97,18 @@ export default function Post() {
           <label>Access<select value={access} onChange={(e) => setAccess(e.target.value)}>{ACCESS.map((c) => <option key={c}>{c}</option>)}</select></label>
         </div>
         {biz && <label>Does this repeat?<select value={repeat} onChange={(e) => setRepeat(e.target.value)}>{REPEATS.map((c) => <option key={c}>{c}</option>)}</select></label>}
+        <fieldset className="special">
+          <legend>Is any of this in the pile?</legend>
+          <div className="row gap wrap">
+            {SPECIAL_ITEMS.map((it) => (
+              <label key={it.id} className={`chip ${special.includes(it.id) ? 'on' : ''}`}>
+                <input type="checkbox" hidden checked={special.includes(it.id)} onChange={() => setSpecial((v) => (v.includes(it.id) ? v.filter((x) => x !== it.id) : [...v, it.id]))} />
+                {it.label}
+              </label>
+            ))}
+          </div>
+          <p className="dim sm">Heads up: the dump sometimes charges extra for these. {special.length ? special.map((id) => SPECIAL_ITEMS.find((x) => x.id === id)!).map((it) => `${it.label}: ${it.fee}.`).join(' ') : 'Tick any that apply so haulers can price it right. Fees vary by location.'} Haulers set their own prices, so you may see higher bids if these are included.</p>
+        </fieldset>
         <div className="three">
           <label>Location<select value={metroId} onChange={(e) => setMetroId(e.target.value)}>{METROS.map((m) => <option key={m.id} value={m.id}>{m.city}, {m.region}</option>)}</select></label>
           <label>Auction length<select value={hours} onChange={(e) => setHours(e.target.value)}><option value="24">24 hours</option><option value="48">48 hours</option><option value="72">72 hours</option></select></label>
@@ -107,7 +120,7 @@ export default function Post() {
           return (
             <div className={`pricecheck ${v}`} role="status">
               <b>{v === 'good' ? 'Competitive price' : v === 'low' ? 'On the low side' : 'Probably too low'}</b>
-              <span>{v === 'good' ? ` Jobs like this usually run ${money(Math.round(want * 0.85))} to ${money(Math.round(want * 1.25))}, so you should get bids.` : ` Jobs like this usually run ${money(Math.round(want * 0.85))} to ${money(Math.round(want * 1.25))}. ${v === 'low' ? 'Haulers may pass.' : 'Most haulers will skip it, because there is no profit after dump fees and fuel.'} If nobody bids, haulers can send you an offer, and you can raise your price any time.`}</span>
+              <span>{v === 'good' ? ` Haulers typically charge about ${money(want)} for a job like this, so you should get bids.` : ` Haulers typically charge about ${money(want)} for a job like this. ${v === 'low' ? 'Haulers may pass.' : 'Most haulers will skip it, because there is no profit after dump fees and fuel.'} If nobody bids, haulers can send you an offer, and you can raise your price any time.`}</span>
               {v !== 'good' && <button type="button" className="btn ghost sm-btn" onClick={() => setPrice(String(want))}>Use {money(want)}</button>}
             </div>
           )
