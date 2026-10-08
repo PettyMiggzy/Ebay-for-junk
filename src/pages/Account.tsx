@@ -9,7 +9,7 @@ const when = (ms?: number) => (ms ? new Date(ms).toLocaleDateString(undefined, {
 const goodEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)
 
 export default function Account() {
-  const { profile, updatePrefs, setMetro, logout, resetDemo, setTier, saveChannel, savePub, toast } = useApp()
+  const { profile, updatePrefs, setMetro, setRole, logout, resetDemo, setTier, saveChannel, savePub, toast } = useApp()
   const nav = useNavigate()
   const p = profile!
   const rank = tierRank(p.tier)
@@ -47,6 +47,9 @@ export default function Account() {
       <div className="card form">
         <div className="row between"><b>{p.name}</b><TierBadge tier={p.tier} /></div>
         <label>Home city<select value={p.metroId} onChange={(e) => setMetro(e.target.value)}>{METROS.map((m) => <option key={m.id} value={m.id}>{m.city}, {m.region} ({m.country})</option>)}</select></label>
+        <label>Account type<select value={p.role} onChange={(e) => { setRole(e.target.value as never); toast('Account type updated', 'ok') }}>
+          <option value="hauler">Hauler</option><option value="customer">Homeowner / customer</option><option value="commercial">Business (builder, property manager)</option><option value="dumpster">Dumpster rental company</option>
+        </select></label>
         <div className="dim xs">Terms accepted {when(p.terms?.at)}</div>
       </div>
 

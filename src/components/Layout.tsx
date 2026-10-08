@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useApp } from '../lib/store'
-import { LEGAL_VERSION } from '../lib/legal'
+import { DISCLAIMER, LEGAL_VERSION } from '../lib/legal'
+import { METROS, metroSlug } from '../lib/data'
 import { TierBadge, Stripe } from './ui'
 import Icon from './Icon'
 
@@ -28,6 +29,7 @@ export function Splash() {
   const [blocked, setBlocked] = useState(false)
   const [never, setNever] = useState(false)
   const ref = useRef<HTMLVideoElement>(null)
+  const portrait = useRef(typeof window !== 'undefined' && window.matchMedia('(orientation: portrait)').matches).current
   const neverRef = useRef(false)
   neverRef.current = never
 
@@ -64,9 +66,9 @@ export function Splash() {
   if (!show) return null
   return (
     <div className="splash" role="dialog" aria-label="Junk Junkies intro">
-      <video ref={ref} autoPlay playsInline preload="auto" poster="/img/hero.jpg" onEnded={done} onClick={() => muted && toggle()}>
-        <source src="/video/splash.mp4" type="video/mp4" />
-        <source src="/video/splash.webm" type="video/webm" />
+      <video ref={ref} autoPlay playsInline preload="auto" poster={portrait ? '/img/splash-portrait.jpg' : '/img/hero.jpg'} onEnded={done} onClick={() => muted && toggle()}>
+        <source src={portrait ? '/video/splash-portrait.mp4' : '/video/splash.mp4'} type="video/mp4" />
+        <source src={portrait ? '/video/splash-portrait.webm' : '/video/splash.webm'} type="video/webm" />
       </video>
       <button className="sbtn left" onClick={toggle} aria-pressed={!muted}>{muted ? 'Unmute' : 'Mute'}</button>
       <button className="sbtn right" onClick={done}>Skip</button>
@@ -116,24 +118,33 @@ export default function Layout() {
   const { profile, setRole } = useApp()
   const loc = useLocation()
   useEffect(() => window.scrollTo(0, 0), [loc.pathname])
+  useEffect(() => {
+    if (/^\/(dashboard|account|post|my|job)(\/|$)/.test(loc.pathname)) {
+      document.title = 'Junk Junkies'
+      let m = document.head.querySelector<HTMLMetaElement>('meta[name="robots"]')
+      if (!m) { m = document.createElement('meta'); m.name = 'robots'; document.head.appendChild(m) }
+      m.content = 'noindex,nofollow'
+    }
+  }, [loc.pathname])
   const hauler = profile?.role === 'hauler'
+  const dump = profile?.role === 'dumpster'
   const nav = profile
     ? [
-        ...(hauler ? [{ to: '/', label: 'Browse', icon: 'home', end: true }] : [{ to: '/post', label: 'Post', icon: 'plus' }]),
-        { to: '/dashboard', label: hauler ? 'Dashboard' : 'My Jobs', icon: hauler ? 'dash' : 'gavel' },
+        ...(dump ? [] : hauler ? [{ to: '/', label: 'Browse', icon: 'home', end: true }] : [{ to: '/post', label: 'Post', icon: 'plus' }]),
+        { to: '/dashboard', label: hauler ? 'Dashboard' : dump ? 'My Page' : 'My Jobs', icon: hauler ? 'dash' : 'gavel' },
         { to: '/haulers', label: 'Haulers', icon: 'truck' },
-        { to: '/pricing', label: 'Plans', icon: 'tag' },
-        { to: '/account', label: 'Account', icon: 'user' },
+        { to: '/dumpsters', label: 'Dumpsters', icon: 'tag' },
+        { to: '/pricing', label: 'Plans', icon: 'cal' },
       ]
     : [
         { to: '/', label: 'Join', icon: 'home', end: true },
         { to: '/haulers', label: 'Haulers', icon: 'truck' },
-        { to: '/pricing', label: 'Plans', icon: 'tag' },
-        { to: '/terms', label: 'Terms', icon: 'check' },
-        { to: '/privacy', label: 'Privacy', icon: 'lock' },
+        { to: '/dumpsters', label: 'Dumpsters', icon: 'tag' },
+        { to: '/pricing', label: 'Plans', icon: 'cal' },
       ]
   return (
     <>
+      <a className="skip" href="#main">Skip to content</a>
       <header className="top">
         <div className="wrap-in row between">
           <Link to="/" className="brand" aria-label="Junk Junkies home"><img src="/img/logo-sm.png" alt="Junk Junkies" /></Link>
@@ -144,12 +155,13 @@ export default function Layout() {
           </nav>
           {profile ? (
             <div className="row gap">
-              <div className="seg" role="group" aria-label="Mode">
+              {dump ? <span className="badge b-pro">DUMPSTER PARTNER</span> : <div className="seg" role="group" aria-label="Mode">
                 <button className={profile.role === 'hauler' ? 'on' : ''} onClick={() => setRole('hauler')}>Hauling</button>
                 <button className={profile.role === 'customer' ? 'on' : ''} onClick={() => setRole('customer')}>Posting</button>
                 <button className={profile.role === 'commercial' ? 'on' : ''} onClick={() => setRole('commercial')}>Business</button>
-              </div>
-              <span className="hide-s"><TierBadge tier={profile.tier} /></span>
+              </div>}
+              <span className="hide-s">{!dump && <TierBadge tier={profile.tier} />}</span>
+              <NavLink to="/account" className="icon-btn acct-btn" aria-label="Account"><Icon n="user" s={18} /></NavLink>
             </div>
           ) : (
             <Link to="/" className="btn">Sign up</Link>
@@ -157,12 +169,16 @@ export default function Layout() {
         </div>
         <Stripe />
       </header>
-      <main className="wrap-in page"><Outlet /></main>
+      <main id="main" className="wrap-in page"><Suspense fallback={<div className="dim center">Loading…</div>}><Outlet /></Suspense></main>
       <footer className="foot wrap-in">
         <Stripe />
         <p className="dim sm">Junk Junkies · Junk pickup auctions across the USA &amp; Canada</p>
+        <p className="dim xs">{DISCLAIMER}</p>
+        <nav className="dim sm flinks" aria-label="Junk removal by city">
+          {METROS.map((m) => <Link key={m.id} to={`/junk-removal/${metroSlug(m)}`}>{m.city}</Link>)}
+        </nav>
         <p className="dim sm">
-          <Link to="/terms">Terms of Service</Link> · <Link to="/privacy">Privacy Policy</Link> ·{' '}
+          <Link to="/terms">Terms of Service</Link> · <Link to="/privacy">Privacy Policy</Link> · <Link to="/dumpsters">Dumpster rentals</Link> ·{' '}
           <button className="link" onClick={() => { set(OFF, null); location.reload() }}>Replay intro</button>
         </p>
       </footer>

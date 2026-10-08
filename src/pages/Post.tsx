@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { ACCESS, CATEGORIES, METROS, PROJECT_TYPES, REPEATS, SIZES } from '../lib/data'
 import { useApp } from '../lib/store'
 import Icon from '../components/Icon'
+import { DISCLAIMER } from '../lib/legal'
 
 function shrink(file: File): Promise<string> {
   return new Promise((res, rej) => {
@@ -101,6 +102,7 @@ export default function Post() {
         </div>
         <p className="dim sm">Get It Now is the most you'll pay. Any hauler can claim it instantly at that price until the first bid comes in. After that, bids go lower and the lowest bid wins.</p>
         <button className="btn lg" type="submit">Post it</button>
+        <p className="dim xs">{DISCLAIMER}</p>
       </div>
     </form>
   )

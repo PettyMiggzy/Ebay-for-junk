@@ -360,3 +360,45 @@ begin
 end $$;
 drop trigger if exists awards_notify on jj.awards;
 create trigger awards_notify after insert on jj.awards for each row execute function jj._on_award();
+
+-- ---------- dumpster rental partners ($99.99/mo listing page) ----------
+alter table jj.accounts drop constraint if exists accounts_role_check;
+alter table jj.accounts add constraint accounts_role_check check (role in ('customer','hauler','commercial','dumpster'));
+
+create table if not exists jj.dumpster_companies (
+  account_id uuid primary key references jj.accounts(id) on delete cascade,
+  company text not null,
+  tagline text not null default '',
+  about text not null default '',
+  phone text not null default '',
+  website text not null default '',
+  metro_ids text[] not null default '{}',
+  delivery_cents int not null default 0,
+  extra_day_cents int not null default 0,
+  published boolean not null default false,        -- may only be true while the partner subscription is active
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists jj.dumpster_sizes (
+  account_id uuid not null references jj.dumpster_companies(account_id) on delete cascade,
+  yards int not null check (yards in (10, 15, 20, 30, 40)),
+  price_cents int not null check (price_cents > 0),
+  rental_days int not null default 7,
+  included_tons int not null default 1,
+  primary key (account_id, yards)
+);
+
+-- Quote requests from customers. The company is notified; the rest happens off-platform.
+create table if not exists jj.dumpster_leads (
+  id uuid primary key default gen_random_uuid(),
+  company_id uuid not null references jj.dumpster_companies(account_id) on delete cascade,
+  name text not null,
+  phone text not null,
+  email text,
+  metro_id text references jj.metros(id),
+  yards int,
+  needed_by date,
+  message text,
+  created_at timestamptz not null default now()
+);
+create index if not exists dumpster_leads_company_idx on jj.dumpster_leads (company_id, created_at desc);

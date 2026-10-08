@@ -37,6 +37,12 @@ All money is integer cents. Errors are `{error, message}` with proper status cod
 
 Auth is deliberately closed: until a provider is wired, protected routes return 401/501 instead of trusting any header.
 
+## Dumpster partners
+Tables exist (`jj.dumpster_companies`, `dumpster_sizes`, `dumpster_leads`) for the $99.99/mo partner page, but there are no API routes yet. The React preview already has the directory, company pages, editor and quote requests on local data. A page may only be `published` while the partner subscription is active (enforce this in the Stripe webhook).
+
+## SEO
+`npm run build` runs `scripts/prerender.ts`, which writes a real HTML file per public route (home, haulers, dumpsters, pricing, terms, privacy and one page per city under `/junk-removal/<city>`) with its own title, description, canonical, Open Graph tags and JSON-LD, plus `sitemap.xml` and `robots.txt`. Set `SITE_URL` in Vercel to the real domain so canonicals, social images and the sitemap use it. Sample haulers and dumpster companies are demo data and are deliberately left out of the sitemap.
+
 ## Still to build
 - **Auth** (needs a decision): Neon Auth, Clerk, or Auth.js. Create `jj.accounts` on first sign-in (`auth_id`).
 - **Photo storage:** upload to Vercel Blob (or Neon storage) and store the https URL. The API rejects non-https URLs and does not accept raw uploads.

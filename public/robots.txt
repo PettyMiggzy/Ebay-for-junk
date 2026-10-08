@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /dashboard
+Disallow: /account
+Disallow: /post
+Disallow: /my/
+Disallow: /job/
+Disallow: /api/

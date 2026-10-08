@@ -4,6 +4,7 @@ import { currentPrice, earlyLeft, isEarly, lowBid, useApp } from '../lib/store'
 import { ago, dur, money } from '../lib/util'
 import { Countdown, Modal, Stars, Stripe, TierBadge } from '../components/ui'
 import Icon from '../components/Icon'
+import { DISCLAIMER } from '../lib/legal'
 
 export default function JobDetail() {
   const { id } = useParams()
@@ -121,6 +122,7 @@ export default function JobDetail() {
           )}
         </aside>
       </div>
+      <p className="dim xs">{DISCLAIMER}</p>
       <Modal open={buy} onClose={() => setBuy(false)} title="Claim this job?">
         <p>You're locking in <b>{l.title}</b> for <b>{money(l.getItNow)}</b> right now. The auction ends and the customer is notified.</p>
         <div className="row gap"><button className="btn" onClick={confirmBuy}>Claim for {money(l.getItNow)}</button><button className="btn ghost" onClick={() => setBuy(false)}>Cancel</button></div>

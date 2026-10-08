@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { useApp } from '../lib/store'
 import { ago, money } from '../lib/util'
 import { Countdown, Modal, Stars, Stripe, TierBadge } from '../components/ui'
+import { DISCLAIMER } from '../lib/legal'
 
 export default function MyListing() {
   const { id } = useParams()
@@ -40,6 +41,7 @@ export default function MyListing() {
           ))}
         </div>
       )}
+      <p className="dim xs">{DISCLAIMER}</p>
       <Modal open={!!chosen} onClose={() => setPick(null)} title="Accept this bid?">
         {chosen && <p>Hire <b>{chosen.haulerName}</b> for <b>{money(chosen.amount)}</b>? The auction ends immediately.</p>}
         <div className="row gap"><button className="btn" onClick={() => { acceptBid(l.id, pick!); setPick(null) }}>Accept bid</button><button className="btn ghost" onClick={() => setPick(null)}>Cancel</button></div>

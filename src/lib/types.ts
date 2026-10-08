@@ -1,5 +1,5 @@
 export type Tier = 'free' | 'hauler' | 'pro' | 'crew'
-export type Role = 'customer' | 'hauler' | 'commercial'
+export type Role = 'customer' | 'hauler' | 'commercial' | 'dumpster'
 export type Country = 'US' | 'CA'
 
 export interface Bid {
@@ -94,6 +94,7 @@ export interface Profile {
   industry?: string
   pub: PublicProfile
   saved: string[]
+  dumpster?: DumpsterPage
   terms?: Consent
   channels: { email: boolean; sms: boolean }
   consent: { email?: Consent; sms?: Consent }
@@ -127,4 +128,38 @@ export interface Toast {
   id: string
   text: string
   tone: 'ok' | 'warn' | 'info'
+}
+
+export interface DumpsterSize {
+  yd: number
+  price: number
+  days: number
+  tons: number
+}
+
+export interface DumpsterPage {
+  id: string
+  company: string
+  tagline: string
+  about: string
+  phone: string
+  website: string
+  metros: string[]
+  sizes: DumpsterSize[]
+  delivery: number
+  extraDay: number
+  published: boolean
+}
+
+export interface Lead {
+  id: string
+  dumpsterId: string
+  name: string
+  phone: string
+  email: string
+  metroId: string
+  size: number
+  start: string
+  message: string
+  at: number
 }

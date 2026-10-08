@@ -1,4 +1,4 @@
-import type { Bid, Listing, Metro, Tier } from './types'
+import type { Bid, DumpsterPage, Listing, Metro, Tier } from './types'
 import { uid } from './util'
 
 export const METROS: Metro[] = [
@@ -160,3 +160,24 @@ export function makeSeed(now: number): Listing[] {
   })
   return out
 }
+
+export const DUMPSTER_YARDS = [10, 15, 20, 30, 40]
+export const defaultSizes = () => DUMPSTER_YARDS.map((yd) => ({ yd, price: 300 + yd * 8, days: 7, tons: Math.max(1, Math.round(yd / 8)) }))
+
+const dsz = (base: number) => [10, 20, 30, 40].map((yd, i) => ({ yd, price: base + i * 100, days: 7, tons: [1, 2, 3, 4][i] }))
+// Sample partner pages for the preview. Names and prices are placeholders.
+export const DUMPSTERS: DumpsterPage[] = [
+  { id: 'd1', company: 'Lone Star Roll-Offs', tagline: 'Same-day delivery across DFW', about: 'Locally owned roll-off dumpster rentals for homeowners, remodelers and job sites. Flat pricing, driver calls before drop-off.', phone: '(555) 010-1001', website: 'example.com', metros: ['dal'], sizes: dsz(325), delivery: 0, extraDay: 15, published: true },
+  { id: 'd2', company: 'Bayou City Dumpsters', tagline: 'Houston roll-offs, no hidden fees', about: 'Residential cleanouts, roofing and construction debris. Heavy-material containers available.', phone: '(555) 010-1002', website: 'example.com', metros: ['hou', 'aus'], sizes: dsz(335), delivery: 25, extraDay: 15, published: true },
+  { id: 'd3', company: 'Peach State Containers', tagline: 'Atlanta metro dumpster rental', about: 'Container rental for remodels, estate cleanouts and builders. Weekly service for job sites.', phone: '(555) 010-1003', website: 'example.com', metros: ['atl'], sizes: dsz(340), delivery: 0, extraDay: 12, published: true },
+  { id: 'd4', company: 'Windy City Bin Rental', tagline: 'Chicago and NW Indiana', about: 'Roll-off dumpsters for contractors, property managers and homeowners. Permit help available.', phone: '(555) 010-1004', website: 'example.com', metros: ['chi', 'ind'], sizes: dsz(375), delivery: 35, extraDay: 20, published: true },
+  { id: 'd5', company: 'Mile High Roll-Off', tagline: 'Front Range dumpsters', about: 'Dumpsters for construction, landscaping and cleanouts from Denver to Boulder.', phone: '(555) 010-1005', website: 'example.com', metros: ['den'], sizes: dsz(350), delivery: 0, extraDay: 15, published: true },
+  { id: 'd6', company: 'Desert Dumpster Co', tagline: 'Phoenix valley roll-offs', about: 'Fast delivery, honest weights, and drivers who show up on time.', phone: '(555) 010-1006', website: 'example.com', metros: ['phx'], sizes: dsz(330), delivery: 0, extraDay: 10, published: true },
+  { id: 'd7', company: 'Golden Coast Containers', tagline: 'Southern California bins', about: 'Roll-off rentals for remodels, demolition and big cleanouts across the LA area.', phone: '(555) 010-1007', website: 'example.com', metros: ['lax'], sizes: dsz(395), delivery: 40, extraDay: 25, published: true },
+  { id: 'd8', company: 'Maple Bin Rentals', tagline: 'Greater Toronto Area', about: 'Bin rentals for renovations and cleanouts. Bilingual service. Prices in CAD.', phone: '(555) 010-1008', website: 'example.com', metros: ['tor', 'mtl'], sizes: dsz(420), delivery: 0, extraDay: 20, published: true },
+  { id: 'd9', company: 'Prairie Roll-Offs', tagline: 'Calgary and area', about: 'Dumpster rentals for acreages, builders and renovations. Prices in CAD.', phone: '(555) 010-1009', website: 'example.com', metros: ['cal'], sizes: dsz(410), delivery: 30, extraDay: 18, published: true },
+  { id: 'd10', company: 'Pacific Bin Co', tagline: 'Vancouver bins and haul-away', about: 'Renovation bins and cleanouts across Metro Vancouver. Prices in CAD.', phone: '(555) 010-1010', website: 'example.com', metros: ['van'], sizes: dsz(440), delivery: 0, extraDay: 22, published: true },
+]
+
+export const metroSlug = (m: Metro) => `${m.city.toLowerCase().replace(/\s+/g, '-')}-${m.region.toLowerCase()}`
+export const metroBySlug = (slug?: string) => METROS.find((m) => metroSlug(m) === slug)

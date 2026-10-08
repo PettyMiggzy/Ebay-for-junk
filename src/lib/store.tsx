@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react'
-import type { Bid, CrewMember, Listing, Notice, Prefs, Profile, Role, Tier, Toast } from './types'
-import { EARLY_MS, FAKE_HAULERS, METROS, TIERS, floorFor, makeListing, makeSeed, metroById, tierRank } from './data'
+import type { Bid, CrewMember, DumpsterPage, Lead, Listing, Notice, Prefs, Profile, Role, Tier, Toast } from './types'
+import { EARLY_MS, FAKE_HAULERS, METROS, TIERS, defaultSizes, floorFor, makeListing, makeSeed, metroById, tierRank } from './data'
 import { miles, uid } from './util'
 import { LEGAL_VERSION } from './legal'
 
@@ -10,6 +10,7 @@ interface State {
   profile: Profile | null
   listings: Listing[]
   notices: Notice[]
+  leads: Lead[]
 }
 
 type Action =
@@ -23,6 +24,7 @@ type Action =
   | { t: 'spawn'; listing: Listing; notice?: Notice }
   | { t: 'tick'; now: number }
   | { t: 'note'; id: string; note: string }
+  | { t: 'lead'; lead: Lead }
   | { t: 'reset'; now: number }
 
 const me = (s: State) => s.profile!
@@ -81,8 +83,10 @@ function reducer(s: State, a: Action): State {
     }
     case 'note':
       return { ...s, listings: s.listings.map((l) => (l.id === a.id ? { ...l, note: a.note } : l)) }
+    case 'lead':
+      return { ...s, leads: [a.lead, ...s.leads].slice(0, 200) }
     case 'reset':
-      return { profile: s.profile, listings: makeSeed(a.now), notices: [] }
+      return { profile: s.profile, listings: makeSeed(a.now), notices: [], leads: s.leads }
   }
 }
 
@@ -93,13 +97,13 @@ function load(): State {
       const s = JSON.parse(raw) as State
       if (s && Array.isArray(s.listings) && s.listings.length) {
         const pr = s.profile ? ({ email: '', channels: { email: false, sms: false }, consent: {}, saved: [], pub: { bio: '', services: [], states: [], insured: false, licensed: false, fleet: '' }, ...(s.profile as Partial<Profile>) } as Profile) : null
-        return { profile: pr, listings: s.listings, notices: s.notices ?? [] }
+        return { profile: pr, listings: s.listings, notices: s.notices ?? [], leads: s.leads ?? [] }
       }
     }
   } catch {
     /* ignore */
   }
-  return { profile: null, listings: makeSeed(Date.now()), notices: [] }
+  return { profile: null, listings: makeSeed(Date.now()), notices: [], leads: [] }
 }
 
 export const lowBid = (l: Listing) => (l.bids.length ? Math.min(...l.bids.map((b) => b.amount)) : null)
@@ -123,6 +127,8 @@ interface Ctx {
   gate: (l: Listing, now: number) => Gate
   login: (name: string, role: Role, metroId: string, email: string, biz?: { company: string; industry: string }) => void
   toggleSaved: (id: string) => void
+  saveDumpster: (d: DumpsterPage) => void
+  submitLead: (l: Omit<Lead, 'id' | 'at'>) => void
   savePub: (pub: Profile['pub']) => void
   acceptTerms: () => void
   saveChannel: (ch: 'email' | 'sms', on: boolean, value: string) => void
@@ -249,6 +255,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
         else delete consent[ch]
         dispatch({ t: 'profile', patch: { channels: { ...p.channels, [ch]: on }, consent, ...(ch === 'sms' ? { phone: value } : { email: value }) } })
       },
+      saveDumpster: (d) => {
+        dispatch({ t: 'profile', patch: { dumpster: d } })
+        toast(d.published ? 'Your page is live in the preview' : 'Page saved as a draft', 'ok')
+      },
+      submitLead: (l) => {
+        dispatch({ t: 'lead', lead: { ...l, id: uid(), at: Date.now() } })
+        toast('Request sent. The company will contact you.', 'ok')
+      },
       toggleSaved: (id) => {
         const sv = sref.current.profile!.saved
         dispatch({ t: 'profile', patch: { saved: sv.includes(id) ? sv.filter((x) => x !== id) : [...sv, id] } })
@@ -260,10 +274,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
       login: (name, role, metroId, email, biz) =>
         dispatch({
           t: 'login',
-          profile: { id: 'me', name: name.trim() || 'Hauler', email, company: biz?.company, industry: biz?.industry, saved: [], pub: { bio: '', services: [], states: [], insured: false, licensed: false, fleet: '' }, terms: { at: Date.now(), v: LEGAL_VERSION }, channels: { email: false, sms: false }, consent: {}, role, tier: 'free', metroId, radius: 10, phone: '', prefs: { newListings: true, outbid: true, early: true, wins: true }, crew: [], featuredShown: 0 },
+          profile: { id: 'me', name: name.trim() || 'Hauler', email, company: biz?.company, industry: biz?.industry, dumpster: role === 'dumpster' ? { id: 'me', company: biz?.company || name.trim() || 'My Dumpsters', tagline: '', about: '', phone: '', website: '', metros: [metroId], sizes: defaultSizes(), delivery: 0, extraDay: 15, published: false } : undefined, saved: [], pub: { bio: '', services: [], states: [], insured: false, licensed: false, fleet: '' }, terms: { at: Date.now(), v: LEGAL_VERSION }, channels: { email: false, sms: false }, consent: {}, role, tier: 'free', metroId, radius: 10, phone: '', prefs: { newListings: true, outbid: true, early: true, wins: true }, crew: [], featuredShown: 0 },
         }),
       logout: () => dispatch({ t: 'logout' }),
-      setRole: (role) => dispatch({ t: 'profile', patch: { role } }),
+      setRole: (role) => {
+        const p = sref.current.profile!
+        dispatch({ t: 'profile', patch: { role, ...(role === 'dumpster' && !p.dumpster ? { dumpster: { id: 'me', company: p.company || p.name, tagline: '', about: '', phone: '', website: '', metros: [p.metroId], sizes: defaultSizes(), delivery: 0, extraDay: 15, published: false } } : {}) } })
+      },
       setTier: (tier) => dispatch({ t: 'profile', patch: { tier, radius: TIERS[tier].radius } }),
       setMetro: (metroId) => dispatch({ t: 'profile', patch: { metroId } }),
       setRadius: (radius) => dispatch({ t: 'profile', patch: { radius } }),

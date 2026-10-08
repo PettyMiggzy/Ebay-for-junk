@@ -10,3 +10,9 @@ export const SMS_FINE_PRINT = 'Mobile information is not shared with third parti
 
 export const EMAIL_CONSENT =
   'I agree to receive email alerts from Junk Junkies about new jobs and my bids. I can unsubscribe at any time using the link in any email or in my account settings.'
+
+export const DISCLAIMER =
+  'Junk Junkies only connects people who need things hauled with independent haulers. We do not verify licenses, insurance, identity or background, and we do not employ, supervise or guarantee any hauler. It is up to you to confirm credentials and agree on price and details before work starts.'
+
+export const DUMPSTER_DISCLAIMER =
+  'Dumpster rental companies are independent businesses. Junk Junkies does not verify their licenses, permits or insurance and is not a party to any rental. Rental terms, prices, delivery and placement permits are between you and the company.'

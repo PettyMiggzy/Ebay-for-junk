@@ -1,15 +1,73 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { REGIONS, TIERS, metroById, tierRank } from '../lib/data'
+import { DUMPSTER_YARDS, METROS, REGIONS, TIERS, metroById, tierRank } from '../lib/data'
 import { buildDirectory } from '../lib/directory'
 import { HaulerCard } from './Haulers'
 import { isEarly, lowBid, earlyLeft, useApp } from '../lib/store'
 import { dayOf, hauleStats, leaderboard, scheduledFor } from '../lib/stats'
 import { ago, dur, money } from '../lib/util'
 import { Countdown, Locked, Ring, Stripe, TierBadge } from '../components/ui'
-import MapView from '../components/MapView'
+import { lazy, Suspense } from 'react'
+const MapView = lazy(() => import('../components/MapView'))
 import Icon from '../components/Icon'
 import { Stars } from '../components/ui'
+
+function DumpsterDash() {
+  const { state, profile, now, saveDumpster } = useApp()
+  const [d, setD] = useState(profile!.dumpster!)
+  const leads = state.leads.filter((l) => l.dumpsterId === 'me')
+  const setSize = (yd: number, on: boolean, patch: Partial<{ price: number; days: number; tons: number }> = {}) =>
+    setD((x) => ({ ...x, sizes: on ? (x.sizes.some((s) => s.yd === yd) ? x.sizes.map((s) => (s.yd === yd ? { ...s, ...patch } : s)) : [...x.sizes, { yd, price: 300 + yd * 8, days: 7, tons: 2, ...patch }].sort((a, b) => a.yd - b.yd)) : x.sizes.filter((s) => s.yd !== yd) }))
+  const flip = (m: string) => setD((x) => ({ ...x, metros: x.metros.includes(m) ? x.metros.filter((y) => y !== m) : [...x.metros, m] }))
+  return (
+    <div className="dash">
+      <div className="row between wrap"><div><h1 className="stencil title">{d.company}</h1><div className="dim">Dumpster partner page</div></div><Link className="btn ghost" to="/dumpsters/me">Preview my page</Link></div>
+      <div className="card"><b className="stencil">Partner listing · $99.99/mo</b><p className="dim sm">Your own page on Junk Junkies with your service areas, sizes, prices and quote requests. Billing opens at launch. For now you can build and publish your page in the preview.</p></div>
+      <section className="stats">
+        <div className="card"><div className="dim xs stencil">STATUS</div><div className="huge num">{d.published ? 'LIVE' : 'DRAFT'}</div></div>
+        <div className="card"><div className="dim xs stencil">QUOTE REQUESTS</div><div className="huge num">{leads.length}</div></div>
+        <div className="card"><div className="dim xs stencil">CITIES</div><div className="huge num">{d.metros.length}</div></div>
+        <div className="card"><div className="dim xs stencil">SIZES</div><div className="huge num">{d.sizes.length}</div></div>
+      </section>
+      <section>
+        <h3 className="stencil">Quote requests</h3>
+        {leads.length === 0 ? <div className="card empty"><p className="dim">No requests yet. Publish your page and customers can contact you.</p></div> : (
+          <div className="stack">{leads.map((l) => (
+            <div key={l.id} className="card"><div className="row between wrap"><b>{l.name}</b><span className="dim sm">{ago(now - l.at)}</span></div>
+              <div className="dim sm">{l.phone}{l.email ? ` · ${l.email}` : ''} · {metroById(l.metroId).city} · {l.size} yard{l.start ? ` · needed by ${l.start}` : ''}</div>{l.message && <p>{l.message}</p>}</div>
+          ))}</div>
+        )}
+      </section>
+      <section className="card form">
+        <h3 className="stencil">Edit your page</h3>
+        <label>Company name<input value={d.company} maxLength={60} onChange={(e) => setD({ ...d, company: e.target.value })} /></label>
+        <label>One-line pitch<input value={d.tagline} maxLength={80} onChange={(e) => setD({ ...d, tagline: e.target.value })} placeholder="e.g. Same-day delivery across the metro" /></label>
+        <label>About<textarea rows={4} maxLength={500} value={d.about} onChange={(e) => setD({ ...d, about: e.target.value })} /></label>
+        <div className="two"><label>Phone<input inputMode="tel" value={d.phone} onChange={(e) => setD({ ...d, phone: e.target.value })} /></label><label>Website<input value={d.website} onChange={(e) => setD({ ...d, website: e.target.value })} /></label></div>
+        <div><div className="stencil xs">CITIES YOU SERVE</div><div className="row wrap gap">{METROS.map((m) => <button type="button" key={m.id} className={`chip ${d.metros.includes(m.id) ? 'on' : ''}`} aria-pressed={d.metros.includes(m.id)} onClick={() => flip(m.id)}>{m.city}</button>)}</div></div>
+        <div>
+          <div className="stencil xs">SIZES AND PRICES</div>
+          {DUMPSTER_YARDS.map((yd) => {
+            const s = d.sizes.find((x) => x.yd === yd)
+            return (
+              <div key={yd} className="szrow">
+                <label className="agree"><input type="checkbox" checked={!!s} onChange={(e) => setSize(yd, e.target.checked)} /> <b>{yd} yard</b></label>
+                {s && <>
+                  <label>Price $<input inputMode="numeric" value={s.price} onChange={(e) => setSize(yd, true, { price: Number(e.target.value.replace(/\D/g, '')) })} /></label>
+                  <label>Days<input inputMode="numeric" value={s.days} onChange={(e) => setSize(yd, true, { days: Number(e.target.value.replace(/\D/g, '')) })} /></label>
+                  <label>Tons<input inputMode="numeric" value={s.tons} onChange={(e) => setSize(yd, true, { tons: Number(e.target.value.replace(/\D/g, '')) })} /></label>
+                </>}
+              </div>
+            )
+          })}
+        </div>
+        <div className="two"><label>Delivery fee $ (0 = included)<input inputMode="numeric" value={d.delivery} onChange={(e) => setD({ ...d, delivery: Number(e.target.value.replace(/\D/g, '')) })} /></label><label>Extra day $<input inputMode="numeric" value={d.extraDay} onChange={(e) => setD({ ...d, extraDay: Number(e.target.value.replace(/\D/g, '')) })} /></label></div>
+        <label className="agree"><input type="checkbox" checked={d.published} onChange={(e) => setD({ ...d, published: e.target.checked })} /> <span>Publish my page so customers can find it</span></label>
+        <button className="btn lg" onClick={() => saveDumpster(d)}>Save page</button>
+      </section>
+    </div>
+  )
+}
 
 function BusinessDash() {
   const { state, profile, now } = useApp()
@@ -164,7 +222,7 @@ function ProBlock() {
       <section>
         <h3 className="stencil">Coverage area</h3>
         <div className="card">
-          <MapView lat={m.lat} lng={m.lng} radiusMi={radius} listings={near} />
+          <Suspense fallback={<div className="map" />}><MapView lat={m.lat} lng={m.lng} radiusMi={radius} listings={near} /></Suspense>
           <label className="fl">Radius: <b>{radius} mi</b> (max {maxRadius})
             <input type="range" min={10} max={maxRadius} step={5} value={radius} onChange={(e) => setRadius(Number(e.target.value))} />
           </label>
@@ -242,6 +300,7 @@ function CrewBlock() {
 export default function Dashboard() {
   const { profile } = useApp()
   const t = profile!.tier
+  if (profile!.role === 'dumpster' && profile!.dumpster) return <DumpsterDash />
   if (profile!.role === 'commercial') return <BusinessDash />
   if (profile!.role === 'customer') return <CustomerDash />
   if (t === 'free') return <LookieLoo />

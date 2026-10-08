@@ -5,6 +5,8 @@ import { buildDirectory, initials } from '../lib/directory'
 import { useApp } from '../lib/store'
 import type { HaulerPublic } from '../lib/types'
 import { Stars, Stripe, TierBadge } from '../components/ui'
+import { useSeo } from '../lib/seo'
+import { DISCLAIMER } from '../lib/legal'
 import Icon from '../components/Icon'
 
 function SaveBtn({ id }: { id: string }) {
@@ -40,6 +42,7 @@ export function HaulerCard({ h }: { h: HaulerPublic }) {
 
 export default function Haulers() {
   const { profile, state, now } = useApp()
+  useSeo('Recommended haulers by state', 'Find junk removal, post-construction cleanup and debris haulers by state or province across the USA and Canada. Featured Crew haulers at the top.')
   const all = useMemo(() => buildDirectory(profile, state.listings, now), [profile, state.listings, now])
   const [region, setRegion] = useState('')
   const [service, setService] = useState('')
@@ -75,7 +78,7 @@ export default function Haulers() {
         </section>
       )}
       {list.length === 0 && <div className="card empty"><h3 className="stencil">No haulers match</h3><p className="dim">Try another state or service.</p></div>}
-      <p className="dim xs">Insurance and license details are self-reported by haulers and are not verified by Junk Junkies. Confirm credentials before hiring.</p>
+      <p className="dim xs">{DISCLAIMER}</p>
     </div>
   )
 }
@@ -106,7 +109,7 @@ export function HaulerProfile() {
         </div>
         <div><div className="dim xs stencil">SERVICES</div><div className="row wrap gap">{h.services.length ? h.services.map((s) => <span key={s} className="chip good">{s}</span>) : <span className="dim">Not listed yet</span>}</div></div>
         <div className="row wrap gap"><span className={`chip ${h.insured ? 'good' : ''}`}>{h.insured ? 'Insured (self-reported)' : 'Insurance not listed'}</span><span className={`chip ${h.licensed ? 'good' : ''}`}>{h.licensed ? 'Licensed (self-reported)' : 'License not listed'}</span></div>
-        <p className="dim xs">Insurance and license details are self-reported by the hauler and are not verified by Junk Junkies. Confirm credentials before hiring.</p>
+        <p className="dim xs">{DISCLAIMER}</p>
         {profile && profile.role !== 'hauler' && <Link className="btn lg" to="/post">Post a job for bids</Link>}
       </div>
     </div>

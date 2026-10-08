@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
-import { CONTACT, LEGAL_VERSION, SMS_FINE_PRINT } from '../lib/legal'
+import { useSeo } from '../lib/seo'
+import { CONTACT, DISCLAIMER, DUMPSTER_DISCLAIMER, LEGAL_VERSION, SMS_FINE_PRINT } from '../lib/legal'
 
 function Doc({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -12,6 +13,7 @@ function Doc({ title, children }: { title: string; children: ReactNode }) {
 }
 
 export function Terms() {
+  useSeo('Terms of Service', 'The terms for using Junk Junkies, the junk removal and dumpster rental marketplace for the USA and Canada.')
   return (
     <Doc title="Terms of Service">
       <h2 className="stencil">1. What Junk Junkies is</h2>
@@ -20,14 +22,17 @@ export function Terms() {
       <p>You must be 18 or older and able to form a binding contract. You are responsible for your account and for everything done under it. Give accurate information and keep it current.</p>
       <h2 className="stencil">3. How auctions work</h2>
       <p>A customer sets a "Get It Now" price and an auction length. Haulers place bids lower than the current low bid. When the timer ends, the lowest bid wins. Until the first bid is placed, a hauler may instead claim the job at the Get It Now price, which ends the auction immediately. A customer may also accept any bid early. Bids and claims are commitments to perform the job as described. Customers must describe the items and access honestly and accurately. If a job differs materially from its description, the hauler and customer should agree on a revised price before work starts.</p>
-      <h2 className="stencil">4. Haulers are independent</h2>
-      <p>Haulers are independent businesses. They are responsible for their own licenses, permits, insurance, taxes, equipment, safety and lawful disposal of what they collect. We do not verify every credential and do not guarantee any hauler's work, conduct or availability. Customers should check a hauler's rating, history and credentials before accepting a bid.</p>
+      <h2 className="stencil">4. We only connect you. We do not verify.</h2>
+      <p><b>{DISCLAIMER}</b></p>
+      <p>Haulers are independent businesses. They are solely responsible for their own licenses, permits, insurance, taxes, equipment, safety and lawful disposal of what they collect. Any license, insurance, fleet or experience details shown on a profile are provided by the hauler, are not checked by us, and may be wrong or out of date. A "Featured" or "Pro" label shows the hauler's subscription plan, not an endorsement, certification or background check. Customers should confirm credentials, ask for proof of insurance where it matters, and agree on the price and scope in writing before work starts.</p>
+      <h2 className="stencil">4A. Dumpster rental partners</h2>
+      <p>{DUMPSTER_DISCLAIMER} Partners pay a flat monthly fee for a listing page. A listing is advertising by the partner and is not a recommendation by us. Quote requests sent through the site are passed to the partner, and the rest of the transaction happens between the customer and the partner.</p>
       <h2 className="stencil">5. Prohibited items and conduct</h2>
       <p>You may not post or haul hazardous or illegal materials, including but not limited to asbestos, chemicals, fuel, paint that is not fully dried, medical waste, explosives or stolen property. You may not use the platform to harass anyone, post false or misleading information, manipulate bids, take transactions off the platform to avoid fees owed, scrape the site or interfere with its operation.</p>
       <h2 className="stencil">6. Payments between customers and haulers</h2>
       <p>Customers and haulers settle the price of a job directly with each other unless we tell you otherwise in the app. We do not take a commission on job prices.</p>
-      <h2 className="stencil">7. Hauler subscriptions</h2>
-      <p>Haulers can choose a paid plan (Hauler, Pro or Crew) for a flat recurring monthly fee shown on the Pricing page. Plans renew automatically until cancelled. Fees are charged in advance for each billing period. You can cancel at any time and keep access until the end of the period you paid for. [Refund and proration policy to be completed.] We may change prices with advance notice before your next renewal.</p>
+      <h2 className="stencil">7. Hauler and partner subscriptions</h2>
+      <p>Haulers can choose a paid plan (Hauler, Pro or Crew), and dumpster rental companies can buy a partner listing, for a flat recurring monthly fee shown on the Pricing page. Plans renew automatically until cancelled. Fees are charged in advance for each billing period. You can cancel at any time and keep access until the end of the period you paid for. [Refund and proration policy to be completed.] We may change prices with advance notice before your next renewal.</p>
       <h2 className="stencil">8. Notifications</h2>
       <p>If you opt in, we may send job alerts and account notices by email, and where your plan allows, by text message. Text messages are recurring, message frequency varies, and message and data rates may apply. Reply STOP to cancel or HELP for help. Opting in is optional and is never a condition of using Junk Junkies. See our Privacy Policy for how we handle your contact details.</p>
       <h2 className="stencil">9. Content you post</h2>
@@ -47,6 +52,7 @@ export function Terms() {
 }
 
 export function Privacy() {
+  useSeo('Privacy Policy', 'How Junk Junkies collects, uses and protects your information, including text and email alert consent.')
   return (
     <Doc title="Privacy Policy">
       <h2 className="stencil">1. What we collect</h2>
