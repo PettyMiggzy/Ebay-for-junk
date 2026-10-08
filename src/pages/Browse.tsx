@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { CATEGORIES, METROS, metroById } from '../lib/data'
+import { ANYWHERE, CATEGORIES, METROS, metroById } from '../lib/data'
 import { currentPrice, isEarly, useApp } from '../lib/store'
 import { money } from '../lib/util'
 import { CompactCard, ListingCard, ListingRow } from '../components/ui'
@@ -20,7 +20,7 @@ const TILES: { cat: string; label: string; photo: string }[] = [
 const PAGE = 12
 
 export default function Browse() {
-  const { state, profile, now, distance, maxRadius, setMetro, setRadius, saveSearch, removeSearch, markVisit } = useApp()
+  const { state, profile, now, distance, inReach, maxRadius, setMetro, setRadius, saveSearch, removeSearch, markVisit } = useApp()
   useSeo('Browse junk removal jobs', 'Browse open junk removal and cleanup jobs near you and bid.', { noindex: true })
   const p = profile!
   const radius = Math.min(p.radius, maxRadius)
@@ -54,8 +54,8 @@ export default function Browse() {
   useEffect(() => setShown(PAGE), [q, cat, sort, watchOnly, newOnly, radius, p.metroId])
 
   const open = useMemo(
-    () => state.listings.filter((l) => l.status === 'open' && l.endsAt > now && distance(l) <= radius),
-    [state.listings, now, distance, radius],
+    () => state.listings.filter((l) => l.status === 'open' && l.endsAt > now && inReach(l)),
+    [state.listings, now, inReach],
   )
   const fresh = open.filter((l) => l.createdAt > prevVisit.current).length
   const byCat = (l: (typeof open)[0]) => cat === 'All' || (cat === 'Commercial' ? !!l.commercial : l.category === cat)
@@ -117,7 +117,7 @@ export default function Browse() {
           </label>
           <label className="fl">Radius
             <select value={radius} onChange={(e) => setRadius(Number(e.target.value))}>
-              {[10, 25, 50, 100, 150].map((r) => <option key={r} value={r} disabled={r > maxRadius}>{r} mi{r > maxRadius ? ' (upgrade)' : ''}</option>)}
+              {[10, 25, 50, 100, 150, ANYWHERE].map((r) => <option key={r} value={r} disabled={r > maxRadius}>{r === ANYWHERE ? 'Any distance' : `${r} mi`}{r > maxRadius ? ' (Crew)' : ''}</option>)}
             </select>
           </label>
         </div>
@@ -189,6 +189,7 @@ export default function Browse() {
         <div className="grid">{list.slice(0, shown).map((l) => <ListingCard key={l.id} l={l} />)}</div>
       )}
       {list.length > shown && <button className="btn ghost lg more" onClick={() => setShown((n) => n + PAGE)}>Show {Math.min(PAGE, list.length - shown)} more ({list.length - shown} left)</button>}
+      {p.tier !== 'crew' && <p className="dim sm"><Icon n="pin" s={14} /> Showing jobs in {metro.region}. <Link to="/pricing">Crew</Link> works every state and province.</p>}
       {p.tier === 'hauler' && <p className="dim sm"><Icon n="bolt" s={14} /> Pro sees every new job 15 minutes early and reaches 100 miles. <Link to="/pricing">See Pro</Link></p>}
     </div>
   )

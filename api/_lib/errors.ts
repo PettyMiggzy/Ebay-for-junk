@@ -14,6 +14,8 @@ const DB_ERRORS: Record<string, [number, string]> = {
   outside_radius: [403, 'This job is outside your service radius.'],
   listing_not_found: [404, 'Listing not found.'],
   account_not_found: [404, 'Account not found.'],
+  outside_state: [403, 'Only Crew members can work outside their home state or province.'],
+  bid_too_close: [409, 'Your bid must beat the current low by at least 2% (minimum $5).'],
   bid_not_lower: [409, 'Your bid must be lower than the current low bid.'],
   below_floor: [409, 'That bid is below the lowest allowed amount for this job.'],
   buy_now_unavailable: [409, 'Get It Now is no longer available because bidding has started.'],

@@ -19,6 +19,12 @@ export const METROS: Metro[] = [
 ]
 export const metroById = (id: string) => METROS.find((m) => m.id === id) ?? METROS[0]
 
+/** Crew can work any state or province, so its radius is effectively unlimited. */
+export const ANYWHERE = 3000
+/** Every bid must beat the current low by at least 2% (minimum $5). Mirrors jj.place_bid in db/schema.sql. */
+export const bidStep = (low: number) => Math.max(5, Math.ceil(low * 0.02))
+export const maxNextBid = (low: number, floor: number) => Math.max(low - bidStep(low), floor)
+
 export const TIER_ORDER: Tier[] = ['free', 'hauler', 'pro', 'crew']
 export const tierRank = (t: Tier) => TIER_ORDER.indexOf(t)
 
@@ -26,7 +32,7 @@ export const TIERS: Record<Tier, { name: string; price: number; radius: number; 
   free: { name: 'Lookie-Loo', price: 0, radius: 10, blurb: 'Window shop the jobs' },
   hauler: { name: 'Hauler', price: 9.99, radius: 25, blurb: 'Bid and win jobs' },
   pro: { name: 'Pro', price: 19.99, radius: 100, blurb: 'Email alerts, early access, bigger range' },
-  crew: { name: 'Crew', price: 39.99, radius: 150, blurb: 'Run a team and get featured to businesses' },
+  crew: { name: 'Crew', price: 39.99, radius: ANYWHERE, blurb: 'Run a team and get featured to businesses' },
 }
 
 export const FEATURES: { label: string; min: Tier; detail?: Partial<Record<Tier, string>> }[] = [
@@ -35,7 +41,8 @@ export const FEATURES: { label: string; min: Tier; detail?: Partial<Record<Tier,
   { label: 'Place bids and Get It Now', min: 'hauler' },
   { label: 'Win-rate dashboard and ratings', min: 'hauler' },
   { label: 'Public business profile', min: 'hauler' },
-  { label: 'Service radius', min: 'free', detail: { free: '10 mi', hauler: '25 mi', pro: '100 mi', crew: '150 mi' } },
+  { label: 'Service radius', min: 'free', detail: { free: '10 mi', hauler: '25 mi', pro: '100 mi', crew: 'Any distance' } },
+  { label: 'Jobs you can see and bid on', min: 'free', detail: { free: 'Your state', hauler: 'Your state', pro: 'Your state', crew: 'Every state and province' } },
   { label: 'Email job alerts (opt in)', min: 'pro' },
   { label: '15-minute early access', min: 'pro' },
   { label: 'Weekly report card and Pro badge', min: 'pro' },

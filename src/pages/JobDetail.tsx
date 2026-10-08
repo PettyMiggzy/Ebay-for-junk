@@ -1,3 +1,4 @@
+import { maxNextBid } from '../lib/data'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { currentPrice, earlyLeft, isEarly, lowBid, useApp } from '../lib/store'
@@ -35,7 +36,8 @@ export default function JobDetail() {
   const youLow = myLow !== null && myLow === low
   const bids = [...l.bids].sort((a, b) => (profile?.tier === 'crew' && b.haulerId === profile.id ? 1 : 0) - (profile?.tier === 'crew' && a.haulerId === profile.id ? 1 : 0) || b.at - a.at)
   const isOwner = profile?.id === l.ownerId
-  const suggest = [5, 10, 25].map((d) => price - d).filter((v) => v >= l.floor)
+  const top = maxNextBid(price, l.floor)
+  const suggest = [...new Set([top, top - 10, top - 25])].filter((v) => v >= l.floor && v < price)
 
   const submit = () => {
     const r = placeBid(l.id, Number(amt))
@@ -93,16 +95,16 @@ export default function JobDetail() {
                 <div><div className="dim xs stencil">{low === null ? 'STARTING AT' : 'LOW BID'}</div><div className="huge num">{money(price)}</div></div>
                 <Countdown to={l.endsAt} label="ends" />
               </div>
-              <div className="dim sm">{l.bids.length} bid{l.bids.length === 1 ? '' : 's'} · lowest bid wins when the timer hits zero</div>
+              <div className="dim sm">{l.bids.length} bid{l.bids.length === 1 ? '' : 's'} · lowest bid wins when the timer hits zero · each bid beats the low by 2% (min $5)</div>
               {myLow !== null && <div className={`status ${youLow ? 'ok' : 'bad'}`}>{youLow ? "You're low" : `Outbid. Your best is ${money(myLow)}`}</div>}
               <Stripe />
               {g.ok ? (
                 <>
-                  <label className="stencil xs">YOUR BID (UNDER {money(price)})</label>
+                  <label className="stencil xs">YOUR BID ({money(top)} OR LESS)</label>
                   <div className="row gap">
-                    <button className="icon-btn sq" onClick={() => setAmt(String((Number(amt) || price) - 5))} aria-label="Down $5">−</button>
-                    <input className="bid-in" inputMode="numeric" value={amt} onChange={(e) => { setAmt(e.target.value.replace(/\D/g, '')); setErr('') }} placeholder={String(price - 5)} aria-label="Bid amount" />
-                    <button className="icon-btn sq" onClick={() => setAmt(String(Math.min(price - 1, (Number(amt) || price - 10) + 5)))} aria-label="Up $5">+</button>
+                    <button className="icon-btn sq" onClick={() => setAmt(String(Math.max(l.floor, (Number(amt) || top + 5) - 5)))} aria-label="Down $5">−</button>
+                    <input className="bid-in" inputMode="numeric" value={amt} onChange={(e) => { setAmt(e.target.value.replace(/\D/g, '')); setErr('') }} placeholder={String(top)} aria-label="Bid amount" />
+                    <button className="icon-btn sq" onClick={() => setAmt(String(Math.min(top, (Number(amt) || top - 5) + 5)))} aria-label="Up $5">+</button>
                   </div>
                   <div className="row gap wrap">{suggest.map((v) => <button key={v} className="chip" onClick={() => setAmt(String(v))}>{money(v)}</button>)}</div>
                   {err && <div className="err" role="alert">{err}</div>}

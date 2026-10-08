@@ -10,6 +10,7 @@
     "test": "tsx --test tests/*.test.ts",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.api.json",
     "postbuild": "tsx scripts/prerender.ts",
+    "demo:export": "tsx scripts/export-demo.ts",
     "check:api": "node scripts/check-api-load.mjs",
     "verify": "npm run typecheck && npm test && npm run check:api"
   },

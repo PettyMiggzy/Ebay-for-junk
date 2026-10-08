@@ -44,6 +44,7 @@ before(async () => {
   await acct('pro', 'pro', 'dal', 'hauler', 100)
   await acct('crew', 'crew', 'dal', 'hauler', 150)
   await acct('far', 'pro', 'nyc', 'hauler', 100)
+  await acct('fleet', 'crew', 'nyc', 'hauler', 3000)
 })
 
 test('schema loads and creates listings with a 15 minute early window and a price floor', async () => {
@@ -62,7 +63,7 @@ test('bid gates: plan, early access, radius, own listing', async () => {
   assert.equal(await err(svc.placeBid(db, ids.free, id, 15000)), 'subscription_required')
   assert.equal(await err(svc.placeBid(db, ids.hauler, id, 15000)), 'early_access')
   assert.equal(await err(svc.placeBid(db, ids.owner, id, 15000)), 'own_listing') // owner check comes first
-  assert.equal(await err(svc.placeBid(db, ids.far, id, 15000)), 'outside_radius')
+  assert.equal(await err(svc.placeBid(db, ids.far, id, 15000)), 'outside_state') // another state: Crew only
   assert.equal(await err(svc.placeBid(db, ids.pro, id, 15000)), 'NO_ERROR') // Pro bids during early access
   await openEarly(id)
   assert.equal(await err(svc.placeBid(db, ids.hauler, id, 14000)), 'NO_ERROR') // plain Hauler once public
@@ -80,6 +81,20 @@ test('bid rules: must beat the low bid, respect the floor', async () => {
   assert.equal(await err(svc.placeBid(db, ids.hauler2, id, 12000)), 'bid_not_lower') // equal is not lower
   assert.equal(await err(svc.placeBid(db, ids.hauler2, id, 11500)), 'NO_ERROR')
   assert.match(await err(svc.placeBid(db, ids.hauler, id, 11.5 as unknown as number)), /whole number/)
+})
+
+test('bid step: must beat the low by 2% (min $5); Crew can work any state', async () => {
+  const id = await newListing(20000)
+  await openEarly(id)
+  assert.equal(await err(svc.placeBid(db, ids.hauler, id, 19900)), 'bid_too_close') // $1 under the ceiling is not enough
+  assert.equal(await err(svc.placeBid(db, ids.hauler, id, 19500)), 'NO_ERROR')      // $5 step on $200 (2% = $4)
+  assert.equal(await err(svc.placeBid(db, ids.hauler2, id, 19400)), 'bid_too_close')
+  assert.equal(await err(svc.placeBid(db, ids.hauler2, id, 18000)), 'NO_ERROR')     // $360 step wins over $5? 2% of $195 = $3.90 -> $5 min
+  assert.equal(await err(svc.placeBid(db, ids.fleet, id, 17000)), 'NO_ERROR')       // New York crew bids on a Dallas job
+  assert.equal(await err(svc.placeBid(db, ids.far, id, 16000)), 'outside_state')
+  assert.equal(await err(svc.placeBid(db, ids.hauler, id, 6000)), 'below_floor')
+  const floor = await newListing(5000); await openEarly(floor)                      // floor is $25: the last bid may land exactly on it
+  assert.equal(await err(svc.placeBid(db, ids.hauler, floor, 2500)), 'NO_ERROR')
 })
 
 test('Get It Now: instant award only before the first bid', async () => {

@@ -6,6 +6,7 @@ import { METROS, metroSlug } from '../lib/data'
 import { TierBadge, Stripe } from './ui'
 import Icon from './Icon'
 import ChatWidget from './ChatWidget'
+import Ticker from './Ticker'
 
 const get = (k: string) => {
   try {
@@ -128,6 +129,7 @@ export default function Layout() {
         </div>
         <Stripe />
       </header>
+      <Ticker />
       <PreviewBar />
       <main id="main" className="wrap-in page"><Suspense fallback={<div className="dim center">Loading…</div>}><Outlet /></Suspense></main>
       <footer className="foot wrap-in">

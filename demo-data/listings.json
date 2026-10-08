@@ -1,0 +1,4524 @@
+[
+  {
+    "id": "kktni87g",
+    "title": "Old couch at the curb",
+    "desc": "Three-seat fabric couch, worn but intact. Already sitting at the curb, no stairs.",
+    "category": "Furniture",
+    "size": "A few items",
+    "access": "Curbside",
+    "photos": [
+      "/photos/couch-curb.jpg"
+    ],
+    "area": "East",
+    "city": "Dallas",
+    "region": "TX",
+    "country": "US",
+    "lat": 32.81257190041318,
+    "lng": -96.75485366528201,
+    "createdAt": 1791450000000,
+    "endsAt": 1791536400000,
+    "getItNow": 160,
+    "floor": 55,
+    "bids": [
+      {
+        "id": "zesnvdl8",
+        "haulerId": "h2",
+        "haulerName": "CleanSweep Crew",
+        "rating": 4.9,
+        "tier": "crew",
+        "amount": 145,
+        "at": 1791451800000
+      },
+      {
+        "id": "0jafm0of",
+        "haulerId": "h4",
+        "haulerName": "Rusty's Junk Runs",
+        "rating": 4.4,
+        "tier": "hauler",
+        "amount": 125,
+        "at": 1791454200000
+      },
+      {
+        "id": "kpipfikt",
+        "haulerId": "h6",
+        "haulerName": "Dump Dawgs",
+        "rating": 4.5,
+        "tier": "hauler",
+        "amount": 110,
+        "at": 1791456600000
+      }
+    ],
+    "status": "open",
+    "ownerId": "me",
+    "ownerName": "Guest"
+  },
+  {
+    "id": "64jnw9e9",
+    "title": "Mattress, box spring and 2 chairs",
+    "desc": "Queen mattress and box spring plus two kitchen chairs leaning on the side of the house.",
+    "category": "Mattress",
+    "size": "A few items",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/mattress-pile.jpg"
+    ],
+    "area": "Midtown",
+    "city": "Dallas",
+    "region": "TX",
+    "country": "US",
+    "lat": 32.76752422091858,
+    "lng": -96.79627542732563,
+    "createdAt": 1791450000000,
+    "endsAt": 1791536400000,
+    "getItNow": 150,
+    "floor": 55,
+    "bids": [
+      {
+        "id": "tn4yx1fl",
+        "haulerId": "h2",
+        "haulerName": "CleanSweep Crew",
+        "rating": 4.9,
+        "tier": "crew",
+        "amount": 135,
+        "at": 1791451800000
+      },
+      {
+        "id": "kgr1w5f9",
+        "haulerId": "h4",
+        "haulerName": "Rusty's Junk Runs",
+        "rating": 4.4,
+        "tier": "hauler",
+        "amount": 120,
+        "at": 1791454200000
+      }
+    ],
+    "status": "open",
+    "ownerId": "me",
+    "ownerName": "Guest"
+  },
+  {
+    "id": "9n5z9u5p",
+    "title": "Post-construction cleanup, new build",
+    "desc": "Final cleanup on a finished build: drywall scrap, packaging, pallets and lumber offcuts. Dumpster access on site. Looking for a crew that can start this week.",
+    "category": "Commercial cleanout",
+    "size": "Multiple loads",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/construction-debris.jpg"
+    ],
+    "area": "South",
+    "city": "Dallas",
+    "region": "TX",
+    "country": "US",
+    "lat": 32.744562319687844,
+    "lng": -96.82801928788936,
+    "createdAt": 1791450000000,
+    "endsAt": 1791536400000,
+    "getItNow": 900,
+    "floor": 315,
+    "bids": [
+      {
+        "id": "sut7kklb",
+        "haulerId": "h2",
+        "haulerName": "CleanSweep Crew",
+        "rating": 4.9,
+        "tier": "crew",
+        "amount": 820,
+        "at": 1791451800000
+      },
+      {
+        "id": "zbiyk2mp",
+        "haulerId": "h4",
+        "haulerName": "Rusty's Junk Runs",
+        "rating": 4.4,
+        "tier": "hauler",
+        "amount": 740,
+        "at": 1791454200000
+      }
+    ],
+    "status": "open",
+    "ownerId": "me",
+    "ownerName": "Guest",
+    "commercial": {
+      "company": "Your business",
+      "recurring": "Monthly"
+    }
+  },
+  {
+    "id": "z1o9ca8w",
+    "title": "Bathroom remodel debris",
+    "desc": "Drywall scraps, broken tile and framing lumber. Bagged where possible. Heavy.",
+    "category": "Construction",
+    "size": "1/2 truck",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/construction-debris.jpg"
+    ],
+    "area": "South",
+    "city": "Dallas",
+    "region": "TX",
+    "country": "US",
+    "lat": 32.73616143808774,
+    "lng": -96.81654500268446,
+    "createdAt": 1791411639076.4773,
+    "endsAt": 1791474468733.4893,
+    "getItNow": 400,
+    "floor": 140,
+    "bids": [
+      {
+        "id": "09yq0sxt",
+        "haulerId": "h5",
+        "haulerName": "NorthStar Haul",
+        "rating": 4.7,
+        "tier": "pro",
+        "amount": 330,
+        "at": 1791414221652.795
+      },
+      {
+        "id": "erehhmg7",
+        "haulerId": "h16",
+        "haulerName": "Sonoran Haul Co",
+        "rating": 4.6,
+        "tier": "hauler",
+        "amount": 300,
+        "at": 1791416117401.338
+      },
+      {
+        "id": "0nn91s6h",
+        "haulerId": "h11",
+        "haulerName": "Windy City Cleanouts",
+        "rating": 4.8,
+        "tier": "crew",
+        "amount": 255,
+        "at": 1791426262862.895
+      },
+      {
+        "id": "qvw01f5a",
+        "haulerId": "me",
+        "haulerName": "Guest",
+        "rating": 4.7,
+        "tier": "pro",
+        "amount": 250,
+        "at": 1791459600000
+      }
+    ],
+    "status": "open",
+    "ownerId": "cust-20ulvlms",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "7jd2m0aq",
+    "title": "Old couch at the curb",
+    "desc": "Three-seat fabric couch, worn but intact. Already sitting at the curb, no stairs.",
+    "category": "Furniture",
+    "size": "A few items",
+    "access": "Curbside",
+    "photos": [
+      "/photos/couch-curb.jpg"
+    ],
+    "area": "Downtown",
+    "city": "Dallas",
+    "region": "TX",
+    "country": "US",
+    "lat": 32.745204830482415,
+    "lng": -96.78827579474356,
+    "createdAt": 1791404739708.437,
+    "endsAt": 1791576909636.6506,
+    "getItNow": 145,
+    "floor": 50,
+    "bids": [],
+    "status": "open",
+    "ownerId": "cust-p3xw82tm",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "nwzu41jj",
+    "title": "Mattress, box spring and 2 chairs",
+    "desc": "Queen mattress and box spring plus two kitchen chairs leaning on the side of the house.",
+    "category": "Mattress",
+    "size": "A few items",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/mattress-pile.jpg"
+    ],
+    "area": "Downtown",
+    "city": "Dallas",
+    "region": "TX",
+    "country": "US",
+    "lat": 32.76947689683018,
+    "lng": -96.79825005202834,
+    "createdAt": 1791399466711.0876,
+    "endsAt": 1791531805364.1726,
+    "getItNow": 155,
+    "floor": 55,
+    "bids": [
+      {
+        "id": "ra5g3bs3",
+        "haulerId": "h9",
+        "haulerName": "Summit Debris Crew",
+        "rating": 4.9,
+        "tier": "crew",
+        "amount": 135,
+        "at": 1791402866205.1995
+      },
+      {
+        "id": "96447r5y",
+        "haulerId": "me",
+        "haulerName": "Guest",
+        "rating": 4.7,
+        "tier": "pro",
+        "amount": 145,
+        "at": 1791457500000
+      }
+    ],
+    "status": "open",
+    "ownerId": "cust-4wtyjeuz",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "b9o69b70",
+    "title": "Washer, dryer and microwave",
+    "desc": "Washer and dryer stacked by the driveway with a microwave on top. All disconnected.",
+    "category": "Appliances",
+    "size": "1/4 truck",
+    "access": "Curbside",
+    "photos": [
+      "/photos/appliances.jpg"
+    ],
+    "area": "Downtown",
+    "city": "Dallas",
+    "region": "TX",
+    "country": "US",
+    "lat": 32.81371966034481,
+    "lng": -96.81487816957105,
+    "createdAt": 1791427217270.9316,
+    "endsAt": 1791508910940.97,
+    "getItNow": 190,
+    "floor": 65,
+    "bids": [
+      {
+        "id": "if8k2z9z",
+        "haulerId": "h13",
+        "haulerName": "Prairie Dump Runners",
+        "rating": 4.7,
+        "tier": "pro",
+        "amount": 165,
+        "at": 1791429660388.9155
+      },
+      {
+        "id": "utcegfc5",
+        "haulerId": "h9",
+        "haulerName": "Summit Debris Crew",
+        "rating": 4.9,
+        "tier": "crew",
+        "amount": 145,
+        "at": 1791437464082.9607
+      },
+      {
+        "id": "wv0qskja",
+        "haulerId": "h8",
+        "haulerName": "Maple Leaf Haulers",
+        "rating": 4.8,
+        "tier": "crew",
+        "amount": 130,
+        "at": 1791431704306.8774
+      },
+      {
+        "id": "t2gcgwoo",
+        "haulerId": "me",
+        "haulerName": "Guest",
+        "rating": 4.7,
+        "tier": "pro",
+        "amount": 120,
+        "at": 1791455400000
+      }
+    ],
+    "status": "open",
+    "ownerId": "cust-7j8cdk4s",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "uz3yksgu",
+    "title": "Broken fridge in driveway",
+    "desc": "Full-size fridge, door hanging, stopped working. Heavy. Doors can be removed.",
+    "category": "Appliances",
+    "size": "A few items",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/fridge-broken.jpg"
+    ],
+    "area": "North",
+    "city": "Dallas",
+    "region": "TX",
+    "country": "US",
+    "lat": 32.77679274187265,
+    "lng": -96.82039317358797,
+    "createdAt": 1791370947191.0208,
+    "endsAt": 1791591985342.6064,
+    "getItNow": 105,
+    "floor": 35,
+    "bids": [
+      {
+        "id": "2xdzxs84",
+        "haulerId": "h14",
+        "haulerName": "Empire Curb Crew",
+        "rating": 4.5,
+        "tier": "hauler",
+        "amount": 90,
+        "at": 1791374178715.9497
+      },
+      {
+        "id": "7ljq9rej",
+        "haulerId": "h14",
+        "haulerName": "Empire Curb Crew",
+        "rating": 4.5,
+        "tier": "hauler",
+        "amount": 75,
+        "at": 1791381645858.1274
+      },
+      {
+        "id": "3i66oa0y",
+        "haulerId": "h6",
+        "haulerName": "Dump Dawgs",
+        "rating": 4.5,
+        "tier": "hauler",
+        "amount": 70,
+        "at": 1791378817062.8916
+      }
+    ],
+    "status": "open",
+    "ownerId": "cust-n454ubke",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "anvnrn9g",
+    "title": "Garage packed with boxes",
+    "desc": "Two-car garage full of boxes, bins and old furniture. About a full truck. Happy to point out what goes.",
+    "category": "Garage cleanout",
+    "size": "Full truck",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/garage-boxes.jpg"
+    ],
+    "area": "Downtown",
+    "city": "Dallas",
+    "region": "TX",
+    "country": "US",
+    "lat": 32.80346042915322,
+    "lng": -96.81875898367771,
+    "createdAt": 1791460128638.5037,
+    "endsAt": 1791563675744.7258,
+    "getItNow": 555,
+    "floor": 195,
+    "bids": [],
+    "status": "open",
+    "ownerId": "cust-j6b54jh7",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "yfgvpawd",
+    "title": "Office and storage room cleanout",
+    "desc": "Old desks, shelving and boxed files from a 4,000 sq ft office and storage room. Loading dock available.",
+    "category": "Commercial cleanout",
+    "size": "Multiple loads",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/shed-cleanout.jpg"
+    ],
+    "area": "East",
+    "city": "Dallas",
+    "region": "TX",
+    "country": "US",
+    "lat": 32.817076562462184,
+    "lng": -96.82781621287157,
+    "createdAt": 1791456976290.1873,
+    "endsAt": 1791609893920.9387,
+    "getItNow": 1900,
+    "floor": 665,
+    "bids": [],
+    "status": "open",
+    "ownerId": "cust-fhhfowo8",
+    "ownerName": "Cornerstone Developments",
+    "commercial": {
+      "company": "Cornerstone Developments",
+      "recurring": "Weekly"
+    }
+  },
+  {
+    "id": "z8j94mpt",
+    "title": "Post-construction cleanup, new build",
+    "desc": "Final cleanup on a finished build: drywall scrap, packaging, pallets and lumber offcuts. Dumpster access on site. Looking for a crew that can start this week.",
+    "category": "Commercial cleanout",
+    "size": "Multiple loads",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/construction-debris.jpg"
+    ],
+    "area": "East",
+    "city": "Dallas",
+    "region": "TX",
+    "country": "US",
+    "lat": 32.791295245206726,
+    "lng": -96.82113268875563,
+    "createdAt": 1791444768343.216,
+    "endsAt": 1791566138568.8613,
+    "getItNow": 1000,
+    "floor": 350,
+    "bids": [],
+    "status": "open",
+    "ownerId": "cust-1977e4ow",
+    "ownerName": "Ironline Builders",
+    "commercial": {
+      "company": "Ironline Builders",
+      "recurring": "Weekly"
+    }
+  },
+  {
+    "id": "vcy1bbmi",
+    "title": "Old couch at the curb",
+    "desc": "Three-seat fabric couch, worn but intact. Already sitting at the curb, no stairs.",
+    "category": "Furniture",
+    "size": "A few items",
+    "access": "Curbside",
+    "photos": [
+      "/photos/couch-curb.jpg"
+    ],
+    "area": "West",
+    "city": "Houston",
+    "region": "TX",
+    "country": "US",
+    "lat": 29.729386380700955,
+    "lng": -95.38813752566716,
+    "createdAt": 1791400519344.7307,
+    "endsAt": 1791515172685.8213,
+    "getItNow": 130,
+    "floor": 45,
+    "bids": [
+      {
+        "id": "bv44ge07",
+        "haulerId": "h16",
+        "haulerName": "Sonoran Haul Co",
+        "rating": 4.6,
+        "tier": "hauler",
+        "amount": 110,
+        "at": 1791404419014.416
+      }
+    ],
+    "status": "open",
+    "ownerId": "cust-78whb962",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "c9nk2hie",
+    "title": "Mattress, box spring and 2 chairs",
+    "desc": "Queen mattress and box spring plus two kitchen chairs leaning on the side of the house.",
+    "category": "Mattress",
+    "size": "A few items",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/mattress-pile.jpg"
+    ],
+    "area": "East",
+    "city": "Houston",
+    "region": "TX",
+    "country": "US",
+    "lat": 29.741790132338274,
+    "lng": -95.31949892291352,
+    "createdAt": 1791409530844.255,
+    "endsAt": 1791583772848.653,
+    "getItNow": 160,
+    "floor": 55,
+    "bids": [
+      {
+        "id": "lptaw4rb",
+        "haulerId": "h16",
+        "haulerName": "Sonoran Haul Co",
+        "rating": 4.6,
+        "tier": "hauler",
+        "amount": 145,
+        "at": 1791413002069.767
+      },
+      {
+        "id": "4981bb8e",
+        "haulerId": "h11",
+        "haulerName": "Windy City Cleanouts",
+        "rating": 4.8,
+        "tier": "crew",
+        "amount": 130,
+        "at": 1791415818736.2766
+      },
+      {
+        "id": "xkhb5jmj",
+        "haulerId": "h2",
+        "haulerName": "CleanSweep Crew",
+        "rating": 4.9,
+        "tier": "crew",
+        "amount": 110,
+        "at": 1791419404776.5854
+      },
+      {
+        "id": "sf1xvfdk",
+        "haulerId": "h16",
+        "haulerName": "Sonoran Haul Co",
+        "rating": 4.6,
+        "tier": "hauler",
+        "amount": 100,
+        "at": 1791423671351.812
+      }
+    ],
+    "status": "open",
+    "ownerId": "cust-olo6926b",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "odtjdkg2",
+    "title": "Washer, dryer and microwave",
+    "desc": "Washer and dryer stacked by the driveway with a microwave on top. All disconnected.",
+    "category": "Appliances",
+    "size": "1/4 truck",
+    "access": "Curbside",
+    "photos": [
+      "/photos/appliances.jpg"
+    ],
+    "area": "Downtown",
+    "city": "Houston",
+    "region": "TX",
+    "country": "US",
+    "lat": 29.755184560073168,
+    "lng": -95.4123491572474,
+    "createdAt": 1791368537512.256,
+    "endsAt": 1791600543685.2068,
+    "getItNow": 165,
+    "floor": 60,
+    "bids": [
+      {
+        "id": "mlua3166",
+        "haulerId": "h16",
+        "haulerName": "Sonoran Haul Co",
+        "rating": 4.6,
+        "tier": "hauler",
+        "amount": 140,
+        "at": 1791371976687.0432
+      },
+      {
+        "id": "sglhmw0u",
+        "haulerId": "h5",
+        "haulerName": "NorthStar Haul",
+        "rating": 4.7,
+        "tier": "pro",
+        "amount": 120,
+        "at": 1791378431949.0188
+      },
+      {
+        "id": "eqg9z8kl",
+        "haulerId": "h10",
+        "haulerName": "Peachtree Haul Pros",
+        "rating": 4.7,
+        "tier": "crew",
+        "amount": 100,
+        "at": 1791382065120.816
+      },
+      {
+        "id": "xv0kj8oi",
+        "haulerId": "h13",
+        "haulerName": "Prairie Dump Runners",
+        "rating": 4.7,
+        "tier": "pro",
+        "amount": 90,
+        "at": 1791384380037.2761
+      }
+    ],
+    "status": "open",
+    "ownerId": "cust-x5xec9g5",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "evl3w2i1",
+    "title": "Broken fridge in driveway",
+    "desc": "Full-size fridge, door hanging, stopped working. Heavy. Doors can be removed.",
+    "category": "Appliances",
+    "size": "A few items",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/fridge-broken.jpg"
+    ],
+    "area": "Downtown",
+    "city": "Houston",
+    "region": "TX",
+    "country": "US",
+    "lat": 29.719221351947265,
+    "lng": -95.39820222274652,
+    "createdAt": 1791392390614.9329,
+    "endsAt": 1791555514363.457,
+    "getItNow": 105,
+    "floor": 35,
+    "bids": [
+      {
+        "id": "p6ufr4qi",
+        "haulerId": "h11",
+        "haulerName": "Windy City Cleanouts",
+        "rating": 4.8,
+        "tier": "crew",
+        "amount": 95,
+        "at": 1791393079417.1204
+      },
+      {
+        "id": "32d0z9bh",
+        "haulerId": "h7",
+        "haulerName": "Lone Star Loaders",
+        "rating": 4.9,
+        "tier": "pro",
+        "amount": 85,
+        "at": 1791397134140.95
+      },
+      {
+        "id": "bzo1rs8a",
+        "haulerId": "h12",
+        "haulerName": "Golden State Junk Squad",
+        "rating": 4.6,
+        "tier": "crew",
+        "amount": 80,
+        "at": 1791396463090.254
+      },
+      {
+        "id": "7qvcq67a",
+        "haulerId": "h10",
+        "haulerName": "Peachtree Haul Pros",
+        "rating": 4.7,
+        "tier": "crew",
+        "amount": 70,
+        "at": 1791396515587.0188
+      }
+    ],
+    "status": "open",
+    "ownerId": "cust-dr6enxtc",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "j7b8t7ij",
+    "title": "Fence panels and tree limbs",
+    "desc": "Broken fence panels, lumber and a big pile of branches in the backyard. Gate is open.",
+    "category": "Yard waste",
+    "size": "1/2 truck",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/yard-debris.jpg"
+    ],
+    "area": "North",
+    "city": "Houston",
+    "region": "TX",
+    "country": "US",
+    "lat": 29.76643569908999,
+    "lng": -95.38392981675705,
+    "createdAt": 1791386851405.9917,
+    "endsAt": 1791636026563.2146,
+    "getItNow": 240,
+    "floor": 85,
+    "bids": [],
+    "status": "open",
+    "ownerId": "cust-djvi8xh6",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "a5hsz9fn",
+    "title": "Washer, dryer and microwave",
+    "desc": "Washer and dryer stacked by the driveway with a microwave on top. All disconnected.",
+    "category": "Appliances",
+    "size": "1/4 truck",
+    "access": "Curbside",
+    "photos": [
+      "/photos/appliances.jpg"
+    ],
+    "area": "West",
+    "city": "Houston",
+    "region": "TX",
+    "country": "US",
+    "lat": 29.787093263615017,
+    "lng": -95.34570549469925,
+    "createdAt": 1791460197709.7961,
+    "endsAt": 1791647900700.294,
+    "getItNow": 150,
+    "floor": 55,
+    "bids": [],
+    "status": "open",
+    "ownerId": "cust-prfqsan9",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "jv3wdsvv",
+    "title": "Post-construction cleanup, new build",
+    "desc": "Final cleanup on a finished build: drywall scrap, packaging, pallets and lumber offcuts. Dumpster access on site. Looking for a crew that can start this week.",
+    "category": "Commercial cleanout",
+    "size": "Multiple loads",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/construction-debris.jpg"
+    ],
+    "area": "Midtown",
+    "city": "Houston",
+    "region": "TX",
+    "country": "US",
+    "lat": 29.745227182884328,
+    "lng": -95.41115698576458,
+    "createdAt": 1791422134383.2373,
+    "endsAt": 1791608358490.7417,
+    "getItNow": 900,
+    "floor": 315,
+    "bids": [],
+    "status": "open",
+    "ownerId": "cust-3ajv4izg",
+    "ownerName": "Harbor Facilities",
+    "commercial": {
+      "company": "Harbor Facilities",
+      "recurring": "Every 2 weeks"
+    }
+  },
+  {
+    "id": "rabfq0sk",
+    "title": "Tenant move-out cleanout, apartments",
+    "desc": "Furniture and household items left behind across several units. Ground-floor access. Ongoing turnover work for the right hauler.",
+    "category": "Commercial cleanout",
+    "size": "Multiple loads",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/garage-boxes.jpg"
+    ],
+    "area": "Downtown",
+    "city": "Houston",
+    "region": "TX",
+    "country": "US",
+    "lat": 29.798693964420448,
+    "lng": -95.40131672207518,
+    "createdAt": 1791416013177.3635,
+    "endsAt": 1791532287413.003,
+    "getItNow": 1650,
+    "floor": 580,
+    "bids": [],
+    "status": "open",
+    "ownerId": "cust-4q6s65lg",
+    "ownerName": "Harbor Facilities",
+    "commercial": {
+      "company": "Harbor Facilities",
+      "recurring": "Monthly"
+    }
+  },
+  {
+    "id": "7n4y92vs",
+    "title": "Mattress, box spring and 2 chairs",
+    "desc": "Queen mattress and box spring plus two kitchen chairs leaning on the side of the house.",
+    "category": "Mattress",
+    "size": "A few items",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/mattress-pile.jpg"
+    ],
+    "area": "East",
+    "city": "Austin",
+    "region": "TX",
+    "country": "US",
+    "lat": 30.299344032674842,
+    "lng": -97.77076522840363,
+    "createdAt": 1791419925670.436,
+    "endsAt": 1791636091282.9568,
+    "getItNow": 140,
+    "floor": 50,
+    "bids": [
+      {
+        "id": "o1y41brp",
+        "haulerId": "h15",
+        "haulerName": "Pacific Rim Hauling",
+        "rating": 4.8,
+        "tier": "pro",
+        "amount": 125,
+        "at": 1791421711897.672
+      },
+      {
+        "id": "zh6yehka",
+        "haulerId": "h4",
+        "haulerName": "Rusty's Junk Runs",
+        "rating": 4.4,
+        "tier": "hauler",
+        "amount": 105,
+        "at": 1791424613471.484
+      }
+    ],
+    "status": "open",
+    "ownerId": "cust-3bsa2f15",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "n13pde0w",
+    "title": "Washer, dryer and microwave",
+    "desc": "Washer and dryer stacked by the driveway with a microwave on top. All disconnected.",
+    "category": "Appliances",
+    "size": "1/4 truck",
+    "access": "Curbside",
+    "photos": [
+      "/photos/appliances.jpg"
+    ],
+    "area": "Midtown",
+    "city": "Austin",
+    "region": "TX",
+    "country": "US",
+    "lat": 30.256251886654923,
+    "lng": -97.79594643459134,
+    "createdAt": 1791405031569.77,
+    "endsAt": 1791525197864.2578,
+    "getItNow": 170,
+    "floor": 60,
+    "bids": [
+      {
+        "id": "g5k6y5wi",
+        "haulerId": "h14",
+        "haulerName": "Empire Curb Crew",
+        "rating": 4.5,
+        "tier": "hauler",
+        "amount": 155,
+        "at": 1791407902129.0547
+      },
+      {
+        "id": "so2uk0a5",
+        "haulerId": "h5",
+        "haulerName": "NorthStar Haul",
+        "rating": 4.7,
+        "tier": "pro",
+        "amount": 135,
+        "at": 1791411478368.5942
+      },
+      {
+        "id": "s4rcpquo",
+        "haulerId": "h3",
+        "haulerName": "Curb Kings",
+        "rating": 4.6,
+        "tier": "hauler",
+        "amount": 115,
+        "at": 1791412085642.2673
+      },
+      {
+        "id": "c0wya2mh",
+        "haulerId": "h16",
+        "haulerName": "Sonoran Haul Co",
+        "rating": 4.6,
+        "tier": "hauler",
+        "amount": 105,
+        "at": 1791422020975.2522
+      }
+    ],
+    "status": "open",
+    "ownerId": "cust-t0uzjo9f",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "qb9eho39",
+    "title": "Broken fridge in driveway",
+    "desc": "Full-size fridge, door hanging, stopped working. Heavy. Doors can be removed.",
+    "category": "Appliances",
+    "size": "A few items",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/fridge-broken.jpg"
+    ],
+    "area": "West",
+    "city": "Austin",
+    "region": "TX",
+    "country": "US",
+    "lat": 30.29678589606918,
+    "lng": -97.77381335199755,
+    "createdAt": 1791448387610.0242,
+    "endsAt": 1791557718988.9915,
+    "getItNow": 130,
+    "floor": 45,
+    "bids": [
+      {
+        "id": "7tq7vp93",
+        "haulerId": "h5",
+        "haulerName": "NorthStar Haul",
+        "rating": 4.7,
+        "tier": "pro",
+        "amount": 110,
+        "at": 1791449780142.4937
+      }
+    ],
+    "status": "open",
+    "ownerId": "cust-mw4loqt9",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "79fozk0t",
+    "title": "Fence panels and tree limbs",
+    "desc": "Broken fence panels, lumber and a big pile of branches in the backyard. Gate is open.",
+    "category": "Yard waste",
+    "size": "1/2 truck",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/yard-debris.jpg"
+    ],
+    "area": "East",
+    "city": "Austin",
+    "region": "TX",
+    "country": "US",
+    "lat": 30.302166829451732,
+    "lng": -97.77734189911456,
+    "createdAt": 1791412445589.9282,
+    "endsAt": 1791611001185.9497,
+    "getItNow": 280,
+    "floor": 100,
+    "bids": [
+      {
+        "id": "myd62gmd",
+        "haulerId": "h12",
+        "haulerName": "Golden State Junk Squad",
+        "rating": 4.6,
+        "tier": "crew",
+        "amount": 255,
+        "at": 1791413937506.7825
+      }
+    ],
+    "status": "open",
+    "ownerId": "cust-aoxg8flx",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "r25inino",
+    "title": "Shed full of old tools and gear",
+    "desc": "Backyard shed packed with old tools and equipment. No hazardous liquids. Easy walk-in.",
+    "category": "Garage cleanout",
+    "size": "1/2 truck",
+    "access": "Inside, no stairs",
+    "photos": [
+      "/photos/shed-cleanout.jpg"
+    ],
+    "area": "South",
+    "city": "Austin",
+    "region": "TX",
+    "country": "US",
+    "lat": 30.283815408360958,
+    "lng": -97.79181936518233,
+    "createdAt": 1791379813283.7922,
+    "endsAt": 1791676425438.0957,
+    "getItNow": 230,
+    "floor": 80,
+    "bids": [
+      {
+        "id": "7e3c0hwh",
+        "haulerId": "h9",
+        "haulerName": "Summit Debris Crew",
+        "rating": 4.9,
+        "tier": "crew",
+        "amount": 195,
+        "at": 1791383533403.5374
+      },
+      {
+        "id": "72vblxnx",
+        "haulerId": "h13",
+        "haulerName": "Prairie Dump Runners",
+        "rating": 4.7,
+        "tier": "pro",
+        "amount": 180,
+        "at": 1791386599119.2961
+      },
+      {
+        "id": "gi1n81wv",
+        "haulerId": "h1",
+        "haulerName": "Big Tex Hauling",
+        "rating": 4.8,
+        "tier": "pro",
+        "amount": 155,
+        "at": 1791383852343.053
+      }
+    ],
+    "status": "open",
+    "ownerId": "cust-4e4l9sxp",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "4n8g1t5u",
+    "title": "Shed full of old tools and gear",
+    "desc": "Backyard shed packed with old tools and equipment. No hazardous liquids. Easy walk-in.",
+    "category": "Garage cleanout",
+    "size": "1/2 truck",
+    "access": "Inside, no stairs",
+    "photos": [
+      "/photos/shed-cleanout.jpg"
+    ],
+    "area": "Downtown",
+    "city": "Austin",
+    "region": "TX",
+    "country": "US",
+    "lat": 30.237117293740436,
+    "lng": -97.77552394472472,
+    "createdAt": 1791460102052.0557,
+    "endsAt": 1791621964835.31,
+    "getItNow": 190,
+    "floor": 65,
+    "bids": [],
+    "status": "open",
+    "ownerId": "cust-j42lbi79",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "vzhwle83",
+    "title": "Tenant move-out cleanout, apartments",
+    "desc": "Furniture and household items left behind across several units. Ground-floor access. Ongoing turnover work for the right hauler.",
+    "category": "Commercial cleanout",
+    "size": "Multiple loads",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/garage-boxes.jpg"
+    ],
+    "area": "West",
+    "city": "Austin",
+    "region": "TX",
+    "country": "US",
+    "lat": 30.285462271878774,
+    "lng": -97.74070664961766,
+    "createdAt": 1791442045989.4001,
+    "endsAt": 1791573586223.32,
+    "getItNow": 1250,
+    "floor": 440,
+    "bids": [],
+    "status": "open",
+    "ownerId": "cust-gqk97xkn",
+    "ownerName": "Harbor Facilities",
+    "commercial": {
+      "company": "Harbor Facilities",
+      "recurring": "One-time"
+    }
+  },
+  {
+    "id": "v8t5bd1o",
+    "title": "Demo debris haul-off, 3 units",
+    "desc": "Interior demo debris from three remodeled units, bagged and stacked outside. Heavy: tile, cabinets and flooring.",
+    "category": "Construction",
+    "size": "Multiple loads",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/yard-debris.jpg"
+    ],
+    "area": "North",
+    "city": "Austin",
+    "region": "TX",
+    "country": "US",
+    "lat": 30.24588568273494,
+    "lng": -97.71031406731056,
+    "createdAt": 1791390419658.391,
+    "endsAt": 1791633538152.4495,
+    "getItNow": 1550,
+    "floor": 545,
+    "bids": [],
+    "status": "open",
+    "ownerId": "cust-ggvt9e8m",
+    "ownerName": "Ironline Builders",
+    "commercial": {
+      "company": "Ironline Builders",
+      "recurring": "Weekly"
+    }
+  },
+  {
+    "id": "ng7f6b0j",
+    "title": "Fence panels and tree limbs",
+    "desc": "Broken fence panels, lumber and a big pile of branches in the backyard. Gate is open.",
+    "category": "Yard waste",
+    "size": "1/2 truck",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/yard-debris.jpg"
+    ],
+    "area": "South",
+    "city": "Atlanta",
+    "region": "GA",
+    "country": "US",
+    "lat": 33.698871348035524,
+    "lng": -84.43249724859558,
+    "createdAt": 1791397252540.7954,
+    "endsAt": 1791647995501.1743,
+    "getItNow": 230,
+    "floor": 80,
+    "bids": [
+      {
+        "id": "jb5hcmhp",
+        "haulerId": "h16",
+        "haulerName": "Sonoran Haul Co",
+        "rating": 4.6,
+        "tier": "hauler",
+        "amount": 195,
+        "at": 1791398103685.079
+      },
+      {
+        "id": "t6ij09u7",
+        "haulerId": "h6",
+        "haulerName": "Dump Dawgs",
+        "rating": 4.5,
+        "tier": "hauler",
+        "amount": 175,
+        "at": 1791403317925.8818
+      }
+    ],
+    "status": "open",
+    "ownerId": "cust-t92ruv4p",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "0qef1tuu",
+    "title": "Shed full of old tools and gear",
+    "desc": "Backyard shed packed with old tools and equipment. No hazardous liquids. Easy walk-in.",
+    "category": "Garage cleanout",
+    "size": "1/2 truck",
+    "access": "Inside, no stairs",
+    "photos": [
+      "/photos/shed-cleanout.jpg"
+    ],
+    "area": "North",
+    "city": "Atlanta",
+    "region": "GA",
+    "country": "US",
+    "lat": 33.700188831448095,
+    "lng": -84.36597688610154,
+    "createdAt": 1791374194299.4282,
+    "endsAt": 1791591245075.048,
+    "getItNow": 220,
+    "floor": 75,
+    "bids": [
+      {
+        "id": "bo5arp5k",
+        "haulerId": "h13",
+        "haulerName": "Prairie Dump Runners",
+        "rating": 4.7,
+        "tier": "pro",
+        "amount": 195,
+        "at": 1791380149386.6829
+      },
+      {
+        "id": "3qzku2gs",
+        "haulerId": "h13",
+        "haulerName": "Prairie Dump Runners",
+        "rating": 4.7,
+        "tier": "pro",
+        "amount": 170,
+        "at": 1791383785612.639
+      }
+    ],
+    "status": "open",
+    "ownerId": "cust-ixya5co2",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "l9w6dtf9",
+    "title": "Garage packed with boxes",
+    "desc": "Two-car garage full of boxes, bins and old furniture. About a full truck. Happy to point out what goes.",
+    "category": "Garage cleanout",
+    "size": "Full truck",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/garage-boxes.jpg"
+    ],
+    "area": "South",
+    "city": "Atlanta",
+    "region": "GA",
+    "country": "US",
+    "lat": 33.734333905469164,
+    "lng": -84.35839137022803,
+    "createdAt": 1791437746954.1118,
+    "endsAt": 1791623979764.3813,
+    "getItNow": 470,
+    "floor": 165,
+    "bids": [
+      {
+        "id": "n9ic1ht9",
+        "haulerId": "h11",
+        "haulerName": "Windy City Cleanouts",
+        "rating": 4.8,
+        "tier": "crew",
+        "amount": 400,
+        "at": 1791442273773.1716
+      },
+      {
+        "id": "ud7fd0ff",
+        "haulerId": "h13",
+        "haulerName": "Prairie Dump Runners",
+        "rating": 4.7,
+        "tier": "pro",
+        "amount": 365,
+        "at": 1791443758855.6497
+      },
+      {
+        "id": "0vi0jaw6",
+        "haulerId": "h6",
+        "haulerName": "Dump Dawgs",
+        "rating": 4.5,
+        "tier": "hauler",
+        "amount": 325,
+        "at": 1791454627357.1785
+      }
+    ],
+    "status": "open",
+    "ownerId": "cust-5sfitaoy",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "sb9djo1q",
+    "title": "Bathroom remodel debris",
+    "desc": "Drywall scraps, broken tile and framing lumber. Bagged where possible. Heavy.",
+    "category": "Construction",
+    "size": "1/2 truck",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/construction-debris.jpg"
+    ],
+    "area": "North",
+    "city": "Atlanta",
+    "region": "GA",
+    "country": "US",
+    "lat": 33.783131798136516,
+    "lng": -84.39818411099213,
+    "createdAt": 1791414584180.0854,
+    "endsAt": 1791666401246.4473,
+    "getItNow": 390,
+    "floor": 135,
+    "bids": [
+      {
+        "id": "n6x5g4zf",
+        "haulerId": "h13",
+        "haulerName": "Prairie Dump Runners",
+        "rating": 4.7,
+        "tier": "pro",
+        "amount": 330,
+        "at": 1791415904109.1895
+      },
+      {
+        "id": "8z4a1uae",
+        "haulerId": "h8",
+        "haulerName": "Maple Leaf Haulers",
+        "rating": 4.8,
+        "tier": "crew",
+        "amount": 290,
+        "at": 1791417353824.3604
+      }
+    ],
+    "status": "open",
+    "ownerId": "cust-3t2z5vlg",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "ef5ag4w0",
+    "title": "Old couch at the curb",
+    "desc": "Three-seat fabric couch, worn but intact. Already sitting at the curb, no stairs.",
+    "category": "Furniture",
+    "size": "A few items",
+    "access": "Curbside",
+    "photos": [
+      "/photos/couch-curb.jpg"
+    ],
+    "area": "Downtown",
+    "city": "Atlanta",
+    "region": "GA",
+    "country": "US",
+    "lat": 33.77106853584387,
+    "lng": -84.40173926842586,
+    "createdAt": 1791422500260.7986,
+    "endsAt": 1791646261969.8008,
+    "getItNow": 170,
+    "floor": 60,
+    "bids": [
+      {
+        "id": "iy81ah8n",
+        "haulerId": "h15",
+        "haulerName": "Pacific Rim Hauling",
+        "rating": 4.8,
+        "tier": "pro",
+        "amount": 150,
+        "at": 1791424989917.4534
+      }
+    ],
+    "status": "open",
+    "ownerId": "cust-mcj73w1h",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "imq9pz8s",
+    "title": "Mattress, box spring and 2 chairs",
+    "desc": "Queen mattress and box spring plus two kitchen chairs leaning on the side of the house.",
+    "category": "Mattress",
+    "size": "A few items",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/mattress-pile.jpg"
+    ],
+    "area": "Downtown",
+    "city": "Atlanta",
+    "region": "GA",
+    "country": "US",
+    "lat": 33.77983337085089,
+    "lng": -84.3671361758113,
+    "createdAt": 1791460310080.4246,
+    "endsAt": 1791638530444.403,
+    "getItNow": 160,
+    "floor": 55,
+    "bids": [],
+    "status": "open",
+    "ownerId": "cust-8ln28p13",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "bmx32r2b",
+    "title": "Post-construction cleanup, new build",
+    "desc": "Final cleanup on a finished build: drywall scrap, packaging, pallets and lumber offcuts. Dumpster access on site. Looking for a crew that can start this week.",
+    "category": "Commercial cleanout",
+    "size": "Multiple loads",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/construction-debris.jpg"
+    ],
+    "area": "West",
+    "city": "Atlanta",
+    "region": "GA",
+    "country": "US",
+    "lat": 33.70837398719136,
+    "lng": -84.40826828946314,
+    "createdAt": 1791414627998.7305,
+    "endsAt": 1791518347899.6104,
+    "getItNow": 1450,
+    "floor": 505,
+    "bids": [],
+    "status": "open",
+    "ownerId": "cust-3tfqax8s",
+    "ownerName": "Bluebird Remodeling",
+    "commercial": {
+      "company": "Bluebird Remodeling",
+      "recurring": "One-time"
+    }
+  },
+  {
+    "id": "cq4yp0o5",
+    "title": "Post-construction cleanup, new build",
+    "desc": "Final cleanup on a finished build: drywall scrap, packaging, pallets and lumber offcuts. Dumpster access on site. Looking for a crew that can start this week.",
+    "category": "Commercial cleanout",
+    "size": "Multiple loads",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/construction-debris.jpg"
+    ],
+    "area": "North",
+    "city": "Atlanta",
+    "region": "GA",
+    "country": "US",
+    "lat": 33.74843718359573,
+    "lng": -84.39990891631413,
+    "createdAt": 1791458923763.1619,
+    "endsAt": 1791554293094.6252,
+    "getItNow": 1050,
+    "floor": 370,
+    "bids": [],
+    "status": "open",
+    "ownerId": "cust-yb2bxwcx",
+    "ownerName": "Summit Ridge Construction",
+    "commercial": {
+      "company": "Summit Ridge Construction",
+      "recurring": "One-time"
+    }
+  },
+  {
+    "id": "4qppu89b",
+    "title": "Bathroom remodel debris",
+    "desc": "Drywall scraps, broken tile and framing lumber. Bagged where possible. Heavy.",
+    "category": "Construction",
+    "size": "1/2 truck",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/construction-debris.jpg"
+    ],
+    "area": "East",
+    "city": "Chicago",
+    "region": "IL",
+    "country": "US",
+    "lat": 41.856584991162556,
+    "lng": -87.62537246866869,
+    "createdAt": 1791430783359.392,
+    "endsAt": 1791514013812.4954,
+    "getItNow": 380,
+    "floor": 135,
+    "bids": [
+      {
+        "id": "8p0iuw6o",
+        "haulerId": "h6",
+        "haulerName": "Dump Dawgs",
+        "rating": 4.5,
+        "tier": "hauler",
+        "amount": 325,
+        "at": 1791434251506.5085
+      },
+      {
+        "id": "ma8sbq4b",
+        "haulerId": "h1",
+        "haulerName": "Big Tex Hauling",
+        "rating": 4.8,
+        "tier": "pro",
+        "amount": 290,
+        "at": 1791435098120.8796
+      }
+    ],
+    "status": "open",
+    "ownerId": "cust-qq6w2awb",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "127akw40",
+    "title": "Old couch at the curb",
+    "desc": "Three-seat fabric couch, worn but intact. Already sitting at the curb, no stairs.",
+    "category": "Furniture",
+    "size": "A few items",
+    "access": "Curbside",
+    "photos": [
+      "/photos/couch-curb.jpg"
+    ],
+    "area": "South",
+    "city": "Chicago",
+    "region": "IL",
+    "country": "US",
+    "lat": 41.856231706658754,
+    "lng": -87.63967676263321,
+    "createdAt": 1791449493510.3938,
+    "endsAt": 1791604748477.467,
+    "getItNow": 140,
+    "floor": 50,
+    "bids": [
+      {
+        "id": "yrfgj50d",
+        "haulerId": "h12",
+        "haulerName": "Golden State Junk Squad",
+        "rating": 4.6,
+        "tier": "crew",
+        "amount": 120,
+        "at": 1791451627477.3904
+      },
+      {
+        "id": "up5y57i4",
+        "haulerId": "h1",
+        "haulerName": "Big Tex Hauling",
+        "rating": 4.8,
+        "tier": "pro",
+        "amount": 105,
+        "at": 1791458557268.8418
+      },
+      {
+        "id": "f9aaasuj",
+        "haulerId": "h2",
+        "haulerName": "CleanSweep Crew",
+        "rating": 4.9,
+        "tier": "crew",
+        "amount": 85,
+        "at": 1791461403464.5679
+      }
+    ],
+    "status": "open",
+    "ownerId": "cust-5dkvf65k",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "e4ui910i",
+    "title": "Mattress, box spring and 2 chairs",
+    "desc": "Queen mattress and box spring plus two kitchen chairs leaning on the side of the house.",
+    "category": "Mattress",
+    "size": "A few items",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/mattress-pile.jpg"
+    ],
+    "area": "South",
+    "city": "Chicago",
+    "region": "IL",
+    "country": "US",
+    "lat": 41.92362362576593,
+    "lng": -87.58032131071454,
+    "createdAt": 1791397511990.2925,
+    "endsAt": 1791497793395.1633,
+    "getItNow": 135,
+    "floor": 45,
+    "bids": [],
+    "status": "open",
+    "ownerId": "cust-n9ae9pu9",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "ltz31ilq",
+    "title": "Washer, dryer and microwave",
+    "desc": "Washer and dryer stacked by the driveway with a microwave on top. All disconnected.",
+    "category": "Appliances",
+    "size": "1/4 truck",
+    "access": "Curbside",
+    "photos": [
+      "/photos/appliances.jpg"
+    ],
+    "area": "North",
+    "city": "Chicago",
+    "region": "IL",
+    "country": "US",
+    "lat": 41.869698501678094,
+    "lng": -87.60524970890508,
+    "createdAt": 1791379003846.1968,
+    "endsAt": 1791659831465.7742,
+    "getItNow": 165,
+    "floor": 60,
+    "bids": [
+      {
+        "id": "yauxv98w",
+        "haulerId": "h4",
+        "haulerName": "Rusty's Junk Runs",
+        "rating": 4.4,
+        "tier": "hauler",
+        "amount": 135,
+        "at": 1791380947688.1497
+      }
+    ],
+    "status": "open",
+    "ownerId": "cust-bqw7lq40",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "g2ryszww",
+    "title": "Broken fridge in driveway",
+    "desc": "Full-size fridge, door hanging, stopped working. Heavy. Doors can be removed.",
+    "category": "Appliances",
+    "size": "A few items",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/fridge-broken.jpg"
+    ],
+    "area": "Downtown",
+    "city": "Chicago",
+    "region": "IL",
+    "country": "US",
+    "lat": 41.93301694473196,
+    "lng": -87.6429863127835,
+    "createdAt": 1791384029587.394,
+    "endsAt": 1791567598785.76,
+    "getItNow": 135,
+    "floor": 45,
+    "bids": [
+      {
+        "id": "j4fo60uu",
+        "haulerId": "h5",
+        "haulerName": "NorthStar Haul",
+        "rating": 4.7,
+        "tier": "pro",
+        "amount": 110,
+        "at": 1791387369018.273
+      },
+      {
+        "id": "094iwmip",
+        "haulerId": "h8",
+        "haulerName": "Maple Leaf Haulers",
+        "rating": 4.8,
+        "tier": "crew",
+        "amount": 95,
+        "at": 1791392126493.0923
+      }
+    ],
+    "status": "open",
+    "ownerId": "cust-ifde9a4n",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "q09w8jbb",
+    "title": "Garage packed with boxes",
+    "desc": "Two-car garage full of boxes, bins and old furniture. About a full truck. Happy to point out what goes.",
+    "category": "Garage cleanout",
+    "size": "Full truck",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/garage-boxes.jpg"
+    ],
+    "area": "West",
+    "city": "Chicago",
+    "region": "IL",
+    "country": "US",
+    "lat": 41.89579842961105,
+    "lng": -87.63635239090091,
+    "createdAt": 1791460168153.8403,
+    "endsAt": 1791649660580.5322,
+    "getItNow": 480,
+    "floor": 170,
+    "bids": [],
+    "status": "open",
+    "ownerId": "cust-3qh670nn",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "a8x4r8h3",
+    "title": "Tenant move-out cleanout, apartments",
+    "desc": "Furniture and household items left behind across several units. Ground-floor access. Ongoing turnover work for the right hauler.",
+    "category": "Commercial cleanout",
+    "size": "Multiple loads",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/garage-boxes.jpg"
+    ],
+    "area": "West",
+    "city": "Chicago",
+    "region": "IL",
+    "country": "US",
+    "lat": 41.82571924300576,
+    "lng": -87.58185742528663,
+    "createdAt": 1791426893372.333,
+    "endsAt": 1791498996228.2488,
+    "getItNow": 750,
+    "floor": 265,
+    "bids": [],
+    "status": "open",
+    "ownerId": "cust-od1jmgik",
+    "ownerName": "Harbor Facilities",
+    "commercial": {
+      "company": "Harbor Facilities",
+      "recurring": "Monthly"
+    }
+  },
+  {
+    "id": "xbxjpzvz",
+    "title": "Demo debris haul-off, 3 units",
+    "desc": "Interior demo debris from three remodeled units, bagged and stacked outside. Heavy: tile, cabinets and flooring.",
+    "category": "Construction",
+    "size": "Multiple loads",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/yard-debris.jpg"
+    ],
+    "area": "North",
+    "city": "Chicago",
+    "region": "IL",
+    "country": "US",
+    "lat": 41.82624703588607,
+    "lng": -87.64794877823927,
+    "createdAt": 1791416148675.0974,
+    "endsAt": 1791486227868.4382,
+    "getItNow": 1550,
+    "floor": 545,
+    "bids": [],
+    "status": "open",
+    "ownerId": "cust-srx3v3oh",
+    "ownerName": "Cornerstone Developments",
+    "commercial": {
+      "company": "Cornerstone Developments",
+      "recurring": "Monthly"
+    }
+  },
+  {
+    "id": "50bac3ts",
+    "title": "Washer, dryer and microwave",
+    "desc": "Washer and dryer stacked by the driveway with a microwave on top. All disconnected.",
+    "category": "Appliances",
+    "size": "1/4 truck",
+    "access": "Curbside",
+    "photos": [
+      "/photos/appliances.jpg"
+    ],
+    "area": "South",
+    "city": "Denver",
+    "region": "CO",
+    "country": "US",
+    "lat": 39.792333126611354,
+    "lng": -105.01552595801158,
+    "createdAt": 1791437461438.0137,
+    "endsAt": 1791490872120.908,
+    "getItNow": 175,
+    "floor": 60,
+    "bids": [
+      {
+        "id": "88vndlly",
+        "haulerId": "h2",
+        "haulerName": "CleanSweep Crew",
+        "rating": 4.9,
+        "tier": "crew",
+        "amount": 160,
+        "at": 1791440249701.558
+      }
+    ],
+    "status": "open",
+    "ownerId": "cust-62l8cw00",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "krpphlsi",
+    "title": "Broken fridge in driveway",
+    "desc": "Full-size fridge, door hanging, stopped working. Heavy. Doors can be removed.",
+    "category": "Appliances",
+    "size": "A few items",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/fridge-broken.jpg"
+    ],
+    "area": "Downtown",
+    "city": "Denver",
+    "region": "CO",
+    "country": "US",
+    "lat": 39.75438066689837,
+    "lng": -105.00574518874261,
+    "createdAt": 1791385730471.4604,
+    "endsAt": 1791656338684.359,
+    "getItNow": 125,
+    "floor": 45,
+    "bids": [
+      {
+        "id": "lfay5euz",
+        "haulerId": "h3",
+        "haulerName": "Curb Kings",
+        "rating": 4.6,
+        "tier": "hauler",
+        "amount": 105,
+        "at": 1791389610531.7244
+      },
+      {
+        "id": "kvsyrjwo",
+        "haulerId": "h8",
+        "haulerName": "Maple Leaf Haulers",
+        "rating": 4.8,
+        "tier": "crew",
+        "amount": 90,
+        "at": 1791396830977.9487
+      },
+      {
+        "id": "o9ndrhil",
+        "haulerId": "h11",
+        "haulerName": "Windy City Cleanouts",
+        "rating": 4.8,
+        "tier": "crew",
+        "amount": 80,
+        "at": 1791391676886.3381
+      }
+    ],
+    "status": "open",
+    "ownerId": "cust-veicvggi",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "s2gcomj9",
+    "title": "Fence panels and tree limbs",
+    "desc": "Broken fence panels, lumber and a big pile of branches in the backyard. Gate is open.",
+    "category": "Yard waste",
+    "size": "1/2 truck",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/yard-debris.jpg"
+    ],
+    "area": "Downtown",
+    "city": "Denver",
+    "region": "CO",
+    "country": "US",
+    "lat": 39.68479912654105,
+    "lng": -104.93724918902592,
+    "createdAt": 1791375966990.365,
+    "endsAt": 1791596658814.3184,
+    "getItNow": 285,
+    "floor": 100,
+    "bids": [
+      {
+        "id": "rthw0uom",
+        "haulerId": "h15",
+        "haulerName": "Pacific Rim Hauling",
+        "rating": 4.8,
+        "tier": "pro",
+        "amount": 250,
+        "at": 1791378442406.7744
+      },
+      {
+        "id": "7i6nrvn4",
+        "haulerId": "h7",
+        "haulerName": "Lone Star Loaders",
+        "rating": 4.9,
+        "tier": "pro",
+        "amount": 210,
+        "at": 1791387021852.467
+      },
+      {
+        "id": "ogqjgz9g",
+        "haulerId": "h8",
+        "haulerName": "Maple Leaf Haulers",
+        "rating": 4.8,
+        "tier": "crew",
+        "amount": 185,
+        "at": 1791382661503.0896
+      }
+    ],
+    "status": "open",
+    "ownerId": "cust-cn1oe7mz",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "mzpndxlt",
+    "title": "Shed full of old tools and gear",
+    "desc": "Backyard shed packed with old tools and equipment. No hazardous liquids. Easy walk-in.",
+    "category": "Garage cleanout",
+    "size": "1/2 truck",
+    "access": "Inside, no stairs",
+    "photos": [
+      "/photos/shed-cleanout.jpg"
+    ],
+    "area": "North",
+    "city": "Denver",
+    "region": "CO",
+    "country": "US",
+    "lat": 39.71877426796434,
+    "lng": -104.99750390639734,
+    "createdAt": 1791411053876.3167,
+    "endsAt": 1791563144441.9094,
+    "getItNow": 195,
+    "floor": 70,
+    "bids": [
+      {
+        "id": "i8sxhrcs",
+        "haulerId": "h8",
+        "haulerName": "Maple Leaf Haulers",
+        "rating": 4.8,
+        "tier": "crew",
+        "amount": 160,
+        "at": 1791414352372.7917
+      }
+    ],
+    "status": "open",
+    "ownerId": "cust-ovcggt28",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "m16bef1w",
+    "title": "Garage packed with boxes",
+    "desc": "Two-car garage full of boxes, bins and old furniture. About a full truck. Happy to point out what goes.",
+    "category": "Garage cleanout",
+    "size": "Full truck",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/garage-boxes.jpg"
+    ],
+    "area": "Downtown",
+    "city": "Denver",
+    "region": "CO",
+    "country": "US",
+    "lat": 39.772439207135044,
+    "lng": -105.02344309903188,
+    "createdAt": 1791397834160.0955,
+    "endsAt": 1791641942192.3765,
+    "getItNow": 500,
+    "floor": 175,
+    "bids": [
+      {
+        "id": "uxmhkn1p",
+        "haulerId": "h10",
+        "haulerName": "Peachtree Haul Pros",
+        "rating": 4.7,
+        "tier": "crew",
+        "amount": 445,
+        "at": 1791401616699.004
+      }
+    ],
+    "status": "open",
+    "ownerId": "cust-88m09hes",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "kfz6ubtq",
+    "title": "Bathroom remodel debris",
+    "desc": "Drywall scraps, broken tile and framing lumber. Bagged where possible. Heavy.",
+    "category": "Construction",
+    "size": "1/2 truck",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/construction-debris.jpg"
+    ],
+    "area": "South",
+    "city": "Denver",
+    "region": "CO",
+    "country": "US",
+    "lat": 39.74882961246958,
+    "lng": -105.00135614582076,
+    "createdAt": 1791460089893.4412,
+    "endsAt": 1791514402277.474,
+    "getItNow": 340,
+    "floor": 120,
+    "bids": [],
+    "status": "open",
+    "ownerId": "cust-jvzxmi0b",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "65ph7nel",
+    "title": "Demo debris haul-off, 3 units",
+    "desc": "Interior demo debris from three remodeled units, bagged and stacked outside. Heavy: tile, cabinets and flooring.",
+    "category": "Construction",
+    "size": "Multiple loads",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/yard-debris.jpg"
+    ],
+    "area": "East",
+    "city": "Denver",
+    "region": "CO",
+    "country": "US",
+    "lat": 39.74884448619633,
+    "lng": -105.01438125297865,
+    "createdAt": 1791390716516.4336,
+    "endsAt": 1791665506961.4888,
+    "getItNow": 1100,
+    "floor": 385,
+    "bids": [],
+    "status": "open",
+    "ownerId": "cust-jyoo4ezr",
+    "ownerName": "Summit Ridge Construction",
+    "commercial": {
+      "company": "Summit Ridge Construction",
+      "recurring": "One-time"
+    }
+  },
+  {
+    "id": "p7m3wh4a",
+    "title": "Tenant move-out cleanout, apartments",
+    "desc": "Furniture and household items left behind across several units. Ground-floor access. Ongoing turnover work for the right hauler.",
+    "category": "Commercial cleanout",
+    "size": "Multiple loads",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/garage-boxes.jpg"
+    ],
+    "area": "South",
+    "city": "Denver",
+    "region": "CO",
+    "country": "US",
+    "lat": 39.6953779532698,
+    "lng": -105.0284435708399,
+    "createdAt": 1791373468919,
+    "endsAt": 1791583594293.347,
+    "getItNow": 1900,
+    "floor": 665,
+    "bids": [],
+    "status": "open",
+    "ownerId": "cust-aba7t5g5",
+    "ownerName": "Cornerstone Developments",
+    "commercial": {
+      "company": "Cornerstone Developments",
+      "recurring": "Monthly"
+    }
+  },
+  {
+    "id": "xarda9jv",
+    "title": "Garage packed with boxes",
+    "desc": "Two-car garage full of boxes, bins and old furniture. About a full truck. Happy to point out what goes.",
+    "category": "Garage cleanout",
+    "size": "Full truck",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/garage-boxes.jpg"
+    ],
+    "area": "South",
+    "city": "Phoenix",
+    "region": "AZ",
+    "country": "US",
+    "lat": 33.44765098974956,
+    "lng": -112.06030453677614,
+    "createdAt": 1791368394717.7515,
+    "endsAt": 1791488452129.0032,
+    "getItNow": 415,
+    "floor": 145,
+    "bids": [
+      {
+        "id": "dcklsmih",
+        "haulerId": "h11",
+        "haulerName": "Windy City Cleanouts",
+        "rating": 4.8,
+        "tier": "crew",
+        "amount": 350,
+        "at": 1791373892208.422
+      },
+      {
+        "id": "91cpuhjk",
+        "haulerId": "h5",
+        "haulerName": "NorthStar Haul",
+        "rating": 4.7,
+        "tier": "pro",
+        "amount": 300,
+        "at": 1791378238744
+      },
+      {
+        "id": "tqte7bch",
+        "haulerId": "h9",
+        "haulerName": "Summit Debris Crew",
+        "rating": 4.9,
+        "tier": "crew",
+        "amount": 245,
+        "at": 1791377535197.8857
+      },
+      {
+        "id": "4uwkegg3",
+        "haulerId": "h3",
+        "haulerName": "Curb Kings",
+        "rating": 4.6,
+        "tier": "hauler",
+        "amount": 210,
+        "at": 1791379686013.8818
+      }
+    ],
+    "status": "open",
+    "ownerId": "cust-jrwd96yx",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "lihtxtku",
+    "title": "Bathroom remodel debris",
+    "desc": "Drywall scraps, broken tile and framing lumber. Bagged where possible. Heavy.",
+    "category": "Construction",
+    "size": "1/2 truck",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/construction-debris.jpg"
+    ],
+    "area": "North",
+    "city": "Phoenix",
+    "region": "AZ",
+    "country": "US",
+    "lat": 33.493821825945375,
+    "lng": -112.05774483421445,
+    "createdAt": 1791429999247.8623,
+    "endsAt": 1791558227592.3281,
+    "getItNow": 400,
+    "floor": 140,
+    "bids": [
+      {
+        "id": "emlac8lp",
+        "haulerId": "h9",
+        "haulerName": "Summit Debris Crew",
+        "rating": 4.9,
+        "tier": "crew",
+        "amount": 350,
+        "at": 1791431185131.7708
+      },
+      {
+        "id": "1f5p5yzd",
+        "haulerId": "h9",
+        "haulerName": "Summit Debris Crew",
+        "rating": 4.9,
+        "tier": "crew",
+        "amount": 295,
+        "at": 1791439259188.939
+      },
+      {
+        "id": "mwfq1wzq",
+        "haulerId": "h16",
+        "haulerName": "Sonoran Haul Co",
+        "rating": 4.6,
+        "tier": "hauler",
+        "amount": 250,
+        "at": 1791442796138.8293
+      }
+    ],
+    "status": "open",
+    "ownerId": "cust-zok086vp",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "apafm8pj",
+    "title": "Old couch at the curb",
+    "desc": "Three-seat fabric couch, worn but intact. Already sitting at the curb, no stairs.",
+    "category": "Furniture",
+    "size": "A few items",
+    "access": "Curbside",
+    "photos": [
+      "/photos/couch-curb.jpg"
+    ],
+    "area": "West",
+    "city": "Phoenix",
+    "region": "AZ",
+    "country": "US",
+    "lat": 33.444861957083084,
+    "lng": -112.11582107899105,
+    "createdAt": 1791374728084.5032,
+    "endsAt": 1791485686116.4028,
+    "getItNow": 135,
+    "floor": 45,
+    "bids": [
+      {
+        "id": "ywpekqrj",
+        "haulerId": "h7",
+        "haulerName": "Lone Star Loaders",
+        "rating": 4.9,
+        "tier": "pro",
+        "amount": 120,
+        "at": 1791380260946.2378
+      },
+      {
+        "id": "mmnnn6b7",
+        "haulerId": "h12",
+        "haulerName": "Golden State Junk Squad",
+        "rating": 4.6,
+        "tier": "crew",
+        "amount": 100,
+        "at": 1791386436051.5317
+      },
+      {
+        "id": "s5p7v8zm",
+        "haulerId": "h6",
+        "haulerName": "Dump Dawgs",
+        "rating": 4.5,
+        "tier": "hauler",
+        "amount": 80,
+        "at": 1791385759373.2373
+      }
+    ],
+    "status": "open",
+    "ownerId": "cust-v8hbctq8",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "ijlbi8pm",
+    "title": "Mattress, box spring and 2 chairs",
+    "desc": "Queen mattress and box spring plus two kitchen chairs leaning on the side of the house.",
+    "category": "Mattress",
+    "size": "A few items",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/mattress-pile.jpg"
+    ],
+    "area": "North",
+    "city": "Phoenix",
+    "region": "AZ",
+    "country": "US",
+    "lat": 33.426844549322595,
+    "lng": -112.09407912979461,
+    "createdAt": 1791386439098.1406,
+    "endsAt": 1791496281092.6958,
+    "getItNow": 160,
+    "floor": 55,
+    "bids": [
+      {
+        "id": "g2ja8jg8",
+        "haulerId": "h8",
+        "haulerName": "Maple Leaf Haulers",
+        "rating": 4.8,
+        "tier": "crew",
+        "amount": 145,
+        "at": 1791391053781.2268
+      },
+      {
+        "id": "6kzqbjmc",
+        "haulerId": "h1",
+        "haulerName": "Big Tex Hauling",
+        "rating": 4.8,
+        "tier": "pro",
+        "amount": 135,
+        "at": 1791393058676.057
+      },
+      {
+        "id": "z7fokrqq",
+        "haulerId": "h2",
+        "haulerName": "CleanSweep Crew",
+        "rating": 4.9,
+        "tier": "crew",
+        "amount": 120,
+        "at": 1791402314487.4973
+      }
+    ],
+    "status": "open",
+    "ownerId": "cust-ow3n7of9",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "i8ds4r5k",
+    "title": "Washer, dryer and microwave",
+    "desc": "Washer and dryer stacked by the driveway with a microwave on top. All disconnected.",
+    "category": "Appliances",
+    "size": "1/4 truck",
+    "access": "Curbside",
+    "photos": [
+      "/photos/appliances.jpg"
+    ],
+    "area": "East",
+    "city": "Phoenix",
+    "region": "AZ",
+    "country": "US",
+    "lat": 33.4421623601174,
+    "lng": -112.11678196450555,
+    "createdAt": 1791378661997.2944,
+    "endsAt": 1791535357873.8296,
+    "getItNow": 190,
+    "floor": 65,
+    "bids": [
+      {
+        "id": "unw7ry7n",
+        "haulerId": "h15",
+        "haulerName": "Pacific Rim Hauling",
+        "rating": 4.8,
+        "tier": "pro",
+        "amount": 165,
+        "at": 1791384104497.9912
+      },
+      {
+        "id": "bqmesxar",
+        "haulerId": "h9",
+        "haulerName": "Summit Debris Crew",
+        "rating": 4.9,
+        "tier": "crew",
+        "amount": 150,
+        "at": 1791380875970.403
+      },
+      {
+        "id": "vn92rbfp",
+        "haulerId": "h4",
+        "haulerName": "Rusty's Junk Runs",
+        "rating": 4.4,
+        "tier": "hauler",
+        "amount": 135,
+        "at": 1791391853015.869
+      },
+      {
+        "id": "0ka66ueg",
+        "haulerId": "h4",
+        "haulerName": "Rusty's Junk Runs",
+        "rating": 4.4,
+        "tier": "hauler",
+        "amount": 120,
+        "at": 1791395380763.9458
+      }
+    ],
+    "status": "open",
+    "ownerId": "cust-0xe9iob6",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "5s4ejyh6",
+    "title": "Old couch at the curb",
+    "desc": "Three-seat fabric couch, worn but intact. Already sitting at the curb, no stairs.",
+    "category": "Furniture",
+    "size": "A few items",
+    "access": "Curbside",
+    "photos": [
+      "/photos/couch-curb.jpg"
+    ],
+    "area": "North",
+    "city": "Phoenix",
+    "region": "AZ",
+    "country": "US",
+    "lat": 33.47721966908695,
+    "lng": -112.04859544242592,
+    "createdAt": 1791460566386.1746,
+    "endsAt": 1791502026116.8118,
+    "getItNow": 155,
+    "floor": 55,
+    "bids": [],
+    "status": "open",
+    "ownerId": "cust-zey8lj3o",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "s8zfuu37",
+    "title": "Post-construction cleanup, new build",
+    "desc": "Final cleanup on a finished build: drywall scrap, packaging, pallets and lumber offcuts. Dumpster access on site. Looking for a crew that can start this week.",
+    "category": "Commercial cleanout",
+    "size": "Multiple loads",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/construction-debris.jpg"
+    ],
+    "area": "Downtown",
+    "city": "Phoenix",
+    "region": "AZ",
+    "country": "US",
+    "lat": 33.456162836276086,
+    "lng": -112.06746337958239,
+    "createdAt": 1791416009533.7615,
+    "endsAt": 1791488518701.9993,
+    "getItNow": 900,
+    "floor": 315,
+    "bids": [],
+    "status": "open",
+    "ownerId": "cust-566a06vd",
+    "ownerName": "Cornerstone Developments",
+    "commercial": {
+      "company": "Cornerstone Developments",
+      "recurring": "Monthly"
+    }
+  },
+  {
+    "id": "e7ndcljo",
+    "title": "Tenant move-out cleanout, apartments",
+    "desc": "Furniture and household items left behind across several units. Ground-floor access. Ongoing turnover work for the right hauler.",
+    "category": "Commercial cleanout",
+    "size": "Multiple loads",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/garage-boxes.jpg"
+    ],
+    "area": "West",
+    "city": "Phoenix",
+    "region": "AZ",
+    "country": "US",
+    "lat": 33.402808428189346,
+    "lng": -112.12201403192337,
+    "createdAt": 1791446017919.5315,
+    "endsAt": 1791482531236.1938,
+    "getItNow": 1500,
+    "floor": 525,
+    "bids": [],
+    "status": "open",
+    "ownerId": "cust-u9t2cj3c",
+    "ownerName": "Bluebird Remodeling",
+    "commercial": {
+      "company": "Bluebird Remodeling",
+      "recurring": "Weekly"
+    }
+  },
+  {
+    "id": "vs16mc0t",
+    "title": "Washer, dryer and microwave",
+    "desc": "Washer and dryer stacked by the driveway with a microwave on top. All disconnected.",
+    "category": "Appliances",
+    "size": "1/4 truck",
+    "access": "Curbside",
+    "photos": [
+      "/photos/appliances.jpg"
+    ],
+    "area": "South",
+    "city": "Indianapolis",
+    "region": "IN",
+    "country": "US",
+    "lat": 39.81217340397565,
+    "lng": -86.19604717086247,
+    "createdAt": 1791429461542.4485,
+    "endsAt": 1791674068543.698,
+    "getItNow": 210,
+    "floor": 75,
+    "bids": [
+      {
+        "id": "3drbwtw0",
+        "haulerId": "h14",
+        "haulerName": "Empire Curb Crew",
+        "rating": 4.5,
+        "tier": "hauler",
+        "amount": 190,
+        "at": 1791432429655.1619
+      },
+      {
+        "id": "g59ot089",
+        "haulerId": "h5",
+        "haulerName": "NorthStar Haul",
+        "rating": 4.7,
+        "tier": "pro",
+        "amount": 160,
+        "at": 1791440766018.616
+      },
+      {
+        "id": "7l0zysym",
+        "haulerId": "h10",
+        "haulerName": "Peachtree Haul Pros",
+        "rating": 4.7,
+        "tier": "crew",
+        "amount": 140,
+        "at": 1791442190672.6033
+      },
+      {
+        "id": "2l3ykgf6",
+        "haulerId": "h16",
+        "haulerName": "Sonoran Haul Co",
+        "rating": 4.6,
+        "tier": "hauler",
+        "amount": 125,
+        "at": 1791446225495.2056
+      }
+    ],
+    "status": "open",
+    "ownerId": "cust-i2b3gq2u",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "6iypdq2o",
+    "title": "Broken fridge in driveway",
+    "desc": "Full-size fridge, door hanging, stopped working. Heavy. Doors can be removed.",
+    "category": "Appliances",
+    "size": "A few items",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/fridge-broken.jpg"
+    ],
+    "area": "East",
+    "city": "Indianapolis",
+    "region": "IN",
+    "country": "US",
+    "lat": 39.81760626192819,
+    "lng": -86.18885136144878,
+    "createdAt": 1791446086056.3577,
+    "endsAt": 1791584392065.8352,
+    "getItNow": 110,
+    "floor": 40,
+    "bids": [
+      {
+        "id": "ixhh4krv",
+        "haulerId": "h11",
+        "haulerName": "Windy City Cleanouts",
+        "rating": 4.8,
+        "tier": "crew",
+        "amount": 90,
+        "at": 1791449860501.2822
+      },
+      {
+        "id": "1mmqwx35",
+        "haulerId": "h11",
+        "haulerName": "Windy City Cleanouts",
+        "rating": 4.8,
+        "tier": "crew",
+        "amount": 80,
+        "at": 1791453630446.015
+      }
+    ],
+    "status": "open",
+    "ownerId": "cust-v573h9vc",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "15ykj41y",
+    "title": "Fence panels and tree limbs",
+    "desc": "Broken fence panels, lumber and a big pile of branches in the backyard. Gate is open.",
+    "category": "Yard waste",
+    "size": "1/2 truck",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/yard-debris.jpg"
+    ],
+    "area": "East",
+    "city": "Indianapolis",
+    "region": "IN",
+    "country": "US",
+    "lat": 39.76324807755332,
+    "lng": -86.10330587874577,
+    "createdAt": 1791422419878.9285,
+    "endsAt": 1791665066112.1047,
+    "getItNow": 305,
+    "floor": 105,
+    "bids": [],
+    "status": "open",
+    "ownerId": "cust-29ed4xx8",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "vg58ug52",
+    "title": "Shed full of old tools and gear",
+    "desc": "Backyard shed packed with old tools and equipment. No hazardous liquids. Easy walk-in.",
+    "category": "Garage cleanout",
+    "size": "1/2 truck",
+    "access": "Inside, no stairs",
+    "photos": [
+      "/photos/shed-cleanout.jpg"
+    ],
+    "area": "North",
+    "city": "Indianapolis",
+    "region": "IN",
+    "country": "US",
+    "lat": 39.788221903221306,
+    "lng": -86.1931724984589,
+    "createdAt": 1791399392347.2673,
+    "endsAt": 1791470862383.844,
+    "getItNow": 215,
+    "floor": 75,
+    "bids": [],
+    "status": "open",
+    "ownerId": "cust-s4i0emsx",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "h2k57eq2",
+    "title": "Garage packed with boxes",
+    "desc": "Two-car garage full of boxes, bins and old furniture. About a full truck. Happy to point out what goes.",
+    "category": "Garage cleanout",
+    "size": "Full truck",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/garage-boxes.jpg"
+    ],
+    "area": "East",
+    "city": "Indianapolis",
+    "region": "IN",
+    "country": "US",
+    "lat": 39.82262279101563,
+    "lng": -86.1787135554309,
+    "createdAt": 1791445788690.7517,
+    "endsAt": 1791511307287.4922,
+    "getItNow": 455,
+    "floor": 160,
+    "bids": [
+      {
+        "id": "15sopxue",
+        "haulerId": "h16",
+        "haulerName": "Sonoran Haul Co",
+        "rating": 4.6,
+        "tier": "hauler",
+        "amount": 395,
+        "at": 1791450720118.0889
+      },
+      {
+        "id": "4gvh4ng4",
+        "haulerId": "h4",
+        "haulerName": "Rusty's Junk Runs",
+        "rating": 4.4,
+        "tier": "hauler",
+        "amount": 335,
+        "at": 1791454109087.332
+      }
+    ],
+    "status": "open",
+    "ownerId": "cust-j6xabwo2",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "ib2jgzxw",
+    "title": "Fence panels and tree limbs",
+    "desc": "Broken fence panels, lumber and a big pile of branches in the backyard. Gate is open.",
+    "category": "Yard waste",
+    "size": "1/2 truck",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/yard-debris.jpg"
+    ],
+    "area": "Midtown",
+    "city": "Indianapolis",
+    "region": "IN",
+    "country": "US",
+    "lat": 39.74042325565275,
+    "lng": -86.17006172163356,
+    "createdAt": 1791460497636.1145,
+    "endsAt": 1791662503041.6208,
+    "getItNow": 280,
+    "floor": 100,
+    "bids": [],
+    "status": "open",
+    "ownerId": "cust-hsuf8dk0",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "fh4t9vb0",
+    "title": "Tenant move-out cleanout, apartments",
+    "desc": "Furniture and household items left behind across several units. Ground-floor access. Ongoing turnover work for the right hauler.",
+    "category": "Commercial cleanout",
+    "size": "Multiple loads",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/garage-boxes.jpg"
+    ],
+    "area": "South",
+    "city": "Indianapolis",
+    "region": "IN",
+    "country": "US",
+    "lat": 39.75183483238946,
+    "lng": -86.15847518232829,
+    "createdAt": 1791374140119.4766,
+    "endsAt": 1791675775595.5786,
+    "getItNow": 700,
+    "floor": 245,
+    "bids": [],
+    "status": "open",
+    "ownerId": "cust-hebhntcf",
+    "ownerName": "Bluebird Remodeling",
+    "commercial": {
+      "company": "Bluebird Remodeling",
+      "recurring": "One-time"
+    }
+  },
+  {
+    "id": "etncch59",
+    "title": "Demo debris haul-off, 3 units",
+    "desc": "Interior demo debris from three remodeled units, bagged and stacked outside. Heavy: tile, cabinets and flooring.",
+    "category": "Construction",
+    "size": "Multiple loads",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/yard-debris.jpg"
+    ],
+    "area": "South",
+    "city": "Indianapolis",
+    "region": "IN",
+    "country": "US",
+    "lat": 39.81251350256763,
+    "lng": -86.17140333582358,
+    "createdAt": 1791423547814.5166,
+    "endsAt": 1791655023575.0852,
+    "getItNow": 1300,
+    "floor": 455,
+    "bids": [],
+    "status": "open",
+    "ownerId": "cust-b8oit1kw",
+    "ownerName": "Bluebird Remodeling",
+    "commercial": {
+      "company": "Bluebird Remodeling",
+      "recurring": "One-time"
+    }
+  },
+  {
+    "id": "zppn34c8",
+    "title": "Washer, dryer and microwave",
+    "desc": "Washer and dryer stacked by the driveway with a microwave on top. All disconnected.",
+    "category": "Appliances",
+    "size": "1/4 truck",
+    "access": "Curbside",
+    "photos": [
+      "/photos/appliances.jpg"
+    ],
+    "area": "Midtown",
+    "city": "Los Angeles",
+    "region": "CA",
+    "country": "US",
+    "lat": 34.07547690549428,
+    "lng": -118.26309565660898,
+    "createdAt": 1791390596390.35,
+    "endsAt": 1791627941851.6533,
+    "getItNow": 190,
+    "floor": 65,
+    "bids": [
+      {
+        "id": "7s9fvq3b",
+        "haulerId": "h3",
+        "haulerName": "Curb Kings",
+        "rating": 4.6,
+        "tier": "hauler",
+        "amount": 165,
+        "at": 1791394680526.227
+      },
+      {
+        "id": "0pqg45ct",
+        "haulerId": "h4",
+        "haulerName": "Rusty's Junk Runs",
+        "rating": 4.4,
+        "tier": "hauler",
+        "amount": 145,
+        "at": 1791397369530.1145
+      },
+      {
+        "id": "ekcnxdd8",
+        "haulerId": "h11",
+        "haulerName": "Windy City Cleanouts",
+        "rating": 4.8,
+        "tier": "crew",
+        "amount": 125,
+        "at": 1791405993399.89
+      }
+    ],
+    "status": "open",
+    "ownerId": "cust-8ixcz1y6",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "wl1giznl",
+    "title": "Broken fridge in driveway",
+    "desc": "Full-size fridge, door hanging, stopped working. Heavy. Doors can be removed.",
+    "category": "Appliances",
+    "size": "A few items",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/fridge-broken.jpg"
+    ],
+    "area": "Downtown",
+    "city": "Los Angeles",
+    "region": "CA",
+    "country": "US",
+    "lat": 33.99962177193519,
+    "lng": -118.23071348899865,
+    "createdAt": 1791417143202.0574,
+    "endsAt": 1791554977782.3604,
+    "getItNow": 100,
+    "floor": 35,
+    "bids": [
+      {
+        "id": "l84mm7hx",
+        "haulerId": "h8",
+        "haulerName": "Maple Leaf Haulers",
+        "rating": 4.8,
+        "tier": "crew",
+        "amount": 90,
+        "at": 1791418188580.722
+      }
+    ],
+    "status": "open",
+    "ownerId": "cust-rcrk001o",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "96zcfd3s",
+    "title": "Fence panels and tree limbs",
+    "desc": "Broken fence panels, lumber and a big pile of branches in the backyard. Gate is open.",
+    "category": "Yard waste",
+    "size": "1/2 truck",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/yard-debris.jpg"
+    ],
+    "area": "Downtown",
+    "city": "Los Angeles",
+    "region": "CA",
+    "country": "US",
+    "lat": 34.09738680937355,
+    "lng": -118.29415992708067,
+    "createdAt": 1791436864486.8047,
+    "endsAt": 1791627999262.951,
+    "getItNow": 230,
+    "floor": 80,
+    "bids": [
+      {
+        "id": "mk59uaxp",
+        "haulerId": "h15",
+        "haulerName": "Pacific Rim Hauling",
+        "rating": 4.8,
+        "tier": "pro",
+        "amount": 195,
+        "at": 1791438377459.5596
+      },
+      {
+        "id": "pltm7y6p",
+        "haulerId": "h11",
+        "haulerName": "Windy City Cleanouts",
+        "rating": 4.8,
+        "tier": "crew",
+        "amount": 175,
+        "at": 1791446693702.6326
+      },
+      {
+        "id": "x8bjah6f",
+        "haulerId": "h8",
+        "haulerName": "Maple Leaf Haulers",
+        "rating": 4.8,
+        "tier": "crew",
+        "amount": 150,
+        "at": 1791443655017.9888
+      }
+    ],
+    "status": "open",
+    "ownerId": "cust-io1jvvp3",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "0rftx7sj",
+    "title": "Shed full of old tools and gear",
+    "desc": "Backyard shed packed with old tools and equipment. No hazardous liquids. Easy walk-in.",
+    "category": "Garage cleanout",
+    "size": "1/2 truck",
+    "access": "Inside, no stairs",
+    "photos": [
+      "/photos/shed-cleanout.jpg"
+    ],
+    "area": "Midtown",
+    "city": "Los Angeles",
+    "region": "CA",
+    "country": "US",
+    "lat": 34.082899992901645,
+    "lng": -118.26969338808796,
+    "createdAt": 1791433302701.5015,
+    "endsAt": 1791472055281.1338,
+    "getItNow": 215,
+    "floor": 75,
+    "bids": [],
+    "status": "open",
+    "ownerId": "cust-evmvqgog",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "qxn1rdun",
+    "title": "Garage packed with boxes",
+    "desc": "Two-car garage full of boxes, bins and old furniture. About a full truck. Happy to point out what goes.",
+    "category": "Garage cleanout",
+    "size": "Full truck",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/garage-boxes.jpg"
+    ],
+    "area": "East",
+    "city": "Los Angeles",
+    "region": "CA",
+    "country": "US",
+    "lat": 34.07715563378325,
+    "lng": -118.26122793453634,
+    "createdAt": 1791385971364.452,
+    "endsAt": 1791561917872.1912,
+    "getItNow": 455,
+    "floor": 160,
+    "bids": [
+      {
+        "id": "upbfm7pm",
+        "haulerId": "h7",
+        "haulerName": "Lone Star Loaders",
+        "rating": 4.9,
+        "tier": "pro",
+        "amount": 405,
+        "at": 1791391731761.4253
+      },
+      {
+        "id": "v8k12xxa",
+        "haulerId": "h11",
+        "haulerName": "Windy City Cleanouts",
+        "rating": 4.8,
+        "tier": "crew",
+        "amount": 355,
+        "at": 1791397385592.9912
+      },
+      {
+        "id": "fdsgruqc",
+        "haulerId": "h5",
+        "haulerName": "NorthStar Haul",
+        "rating": 4.7,
+        "tier": "pro",
+        "amount": 310,
+        "at": 1791398573108.1672
+      }
+    ],
+    "status": "open",
+    "ownerId": "cust-znk3umv4",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "5xvqpv36",
+    "title": "Broken fridge in driveway",
+    "desc": "Full-size fridge, door hanging, stopped working. Heavy. Doors can be removed.",
+    "category": "Appliances",
+    "size": "A few items",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/fridge-broken.jpg"
+    ],
+    "area": "East",
+    "city": "Los Angeles",
+    "region": "CA",
+    "country": "US",
+    "lat": 34.04942865936113,
+    "lng": -118.22401757315389,
+    "createdAt": 1791460404668.6494,
+    "endsAt": 1791502028265.9856,
+    "getItNow": 120,
+    "floor": 40,
+    "bids": [],
+    "status": "open",
+    "ownerId": "cust-br3syvm3",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "050kkb86",
+    "title": "Post-construction cleanup, new build",
+    "desc": "Final cleanup on a finished build: drywall scrap, packaging, pallets and lumber offcuts. Dumpster access on site. Looking for a crew that can start this week.",
+    "category": "Commercial cleanout",
+    "size": "Multiple loads",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/construction-debris.jpg"
+    ],
+    "area": "Downtown",
+    "city": "Los Angeles",
+    "region": "CA",
+    "country": "US",
+    "lat": 34.101026473983936,
+    "lng": -118.23907251329516,
+    "createdAt": 1791410419116.041,
+    "endsAt": 1791496010510.5803,
+    "getItNow": 1000,
+    "floor": 350,
+    "bids": [],
+    "status": "open",
+    "ownerId": "cust-7emglscs",
+    "ownerName": "Harbor Facilities",
+    "commercial": {
+      "company": "Harbor Facilities",
+      "recurring": "One-time"
+    }
+  },
+  {
+    "id": "6rv1nwnx",
+    "title": "Tenant move-out cleanout, apartments",
+    "desc": "Furniture and household items left behind across several units. Ground-floor access. Ongoing turnover work for the right hauler.",
+    "category": "Commercial cleanout",
+    "size": "Multiple loads",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/garage-boxes.jpg"
+    ],
+    "area": "West",
+    "city": "Los Angeles",
+    "region": "CA",
+    "country": "US",
+    "lat": 34.1018119019133,
+    "lng": -118.28236338252556,
+    "createdAt": 1791419332152.9688,
+    "endsAt": 1791588593066.7546,
+    "getItNow": 750,
+    "floor": 265,
+    "bids": [],
+    "status": "open",
+    "ownerId": "cust-g0plhin8",
+    "ownerName": "Ironline Builders",
+    "commercial": {
+      "company": "Ironline Builders",
+      "recurring": "Monthly"
+    }
+  },
+  {
+    "id": "0ixw07ty",
+    "title": "Fence panels and tree limbs",
+    "desc": "Broken fence panels, lumber and a big pile of branches in the backyard. Gate is open.",
+    "category": "Yard waste",
+    "size": "1/2 truck",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/yard-debris.jpg"
+    ],
+    "area": "West",
+    "city": "New York",
+    "region": "NY",
+    "country": "US",
+    "lat": 40.662717582194325,
+    "lng": -74.02623417171091,
+    "createdAt": 1791383735752.827,
+    "endsAt": 1791558172627.7769,
+    "getItNow": 275,
+    "floor": 95,
+    "bids": [
+      {
+        "id": "wtfg9dfg",
+        "haulerId": "h15",
+        "haulerName": "Pacific Rim Hauling",
+        "rating": 4.8,
+        "tier": "pro",
+        "amount": 245,
+        "at": 1791389442100.3223
+      },
+      {
+        "id": "wzwxapon",
+        "haulerId": "h13",
+        "haulerName": "Prairie Dump Runners",
+        "rating": 4.7,
+        "tier": "pro",
+        "amount": 210,
+        "at": 1791388198458.1558
+      },
+      {
+        "id": "z5axxc8d",
+        "haulerId": "h10",
+        "haulerName": "Peachtree Haul Pros",
+        "rating": 4.7,
+        "tier": "crew",
+        "amount": 180,
+        "at": 1791391432290.1597
+      },
+      {
+        "id": "du3r6je3",
+        "haulerId": "h13",
+        "haulerName": "Prairie Dump Runners",
+        "rating": 4.7,
+        "tier": "pro",
+        "amount": 160,
+        "at": 1791402327115.2808
+      }
+    ],
+    "status": "open",
+    "ownerId": "cust-r1pg0rcs",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "srf96zza",
+    "title": "Shed full of old tools and gear",
+    "desc": "Backyard shed packed with old tools and equipment. No hazardous liquids. Easy walk-in.",
+    "category": "Garage cleanout",
+    "size": "1/2 truck",
+    "access": "Inside, no stairs",
+    "photos": [
+      "/photos/shed-cleanout.jpg"
+    ],
+    "area": "North",
+    "city": "New York",
+    "region": "NY",
+    "country": "US",
+    "lat": 40.696336922489294,
+    "lng": -73.96533894410031,
+    "createdAt": 1791422526359.0723,
+    "endsAt": 1791632784653.0444,
+    "getItNow": 190,
+    "floor": 65,
+    "bids": [
+      {
+        "id": "zjg8nqpx",
+        "haulerId": "h15",
+        "haulerName": "Pacific Rim Hauling",
+        "rating": 4.8,
+        "tier": "pro",
+        "amount": 175,
+        "at": 1791426979547.5896
+      },
+      {
+        "id": "d80foe9u",
+        "haulerId": "h11",
+        "haulerName": "Windy City Cleanouts",
+        "rating": 4.8,
+        "tier": "crew",
+        "amount": 145,
+        "at": 1791424187500.106
+      }
+    ],
+    "status": "open",
+    "ownerId": "cust-fbo5zq5a",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "qvlid718",
+    "title": "Garage packed with boxes",
+    "desc": "Two-car garage full of boxes, bins and old furniture. About a full truck. Happy to point out what goes.",
+    "category": "Garage cleanout",
+    "size": "Full truck",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/garage-boxes.jpg"
+    ],
+    "area": "Midtown",
+    "city": "New York",
+    "region": "NY",
+    "country": "US",
+    "lat": 40.73163590959944,
+    "lng": -74.04677510661213,
+    "createdAt": 1791457200548.8335,
+    "endsAt": 1791512252393.8828,
+    "getItNow": 420,
+    "floor": 145,
+    "bids": [
+      {
+        "id": "suwmhffe",
+        "haulerId": "h16",
+        "haulerName": "Sonoran Haul Co",
+        "rating": 4.6,
+        "tier": "hauler",
+        "amount": 360,
+        "at": 1791459481307.114
+      },
+      {
+        "id": "a7wqrkxx",
+        "haulerId": "h9",
+        "haulerName": "Summit Debris Crew",
+        "rating": 4.9,
+        "tier": "crew",
+        "amount": 315,
+        "at": 1791464557193.6055
+      },
+      {
+        "id": "yk9a1yv4",
+        "haulerId": "h9",
+        "haulerName": "Summit Debris Crew",
+        "rating": 4.9,
+        "tier": "crew",
+        "amount": 275,
+        "at": 1791459448198.431
+      }
+    ],
+    "status": "open",
+    "ownerId": "cust-rdidusns",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "bnwjz6ug",
+    "title": "Bathroom remodel debris",
+    "desc": "Drywall scraps, broken tile and framing lumber. Bagged where possible. Heavy.",
+    "category": "Construction",
+    "size": "1/2 truck",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/construction-debris.jpg"
+    ],
+    "area": "Downtown",
+    "city": "New York",
+    "region": "NY",
+    "country": "US",
+    "lat": 40.73915221010307,
+    "lng": -73.9911749118464,
+    "createdAt": 1791404115804.3354,
+    "endsAt": 1791535848496.0193,
+    "getItNow": 290,
+    "floor": 100,
+    "bids": [
+      {
+        "id": "e8sozm7q",
+        "haulerId": "h4",
+        "haulerName": "Rusty's Junk Runs",
+        "rating": 4.4,
+        "tier": "hauler",
+        "amount": 265,
+        "at": 1791404842477.0251
+      }
+    ],
+    "status": "open",
+    "ownerId": "cust-tdz721fr",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "y17z063b",
+    "title": "Old couch at the curb",
+    "desc": "Three-seat fabric couch, worn but intact. Already sitting at the curb, no stairs.",
+    "category": "Furniture",
+    "size": "A few items",
+    "access": "Curbside",
+    "photos": [
+      "/photos/couch-curb.jpg"
+    ],
+    "area": "South",
+    "city": "New York",
+    "region": "NY",
+    "country": "US",
+    "lat": 40.659334015156794,
+    "lng": -74.0195208031768,
+    "createdAt": 1791364257790.348,
+    "endsAt": 1791638365982.5964,
+    "getItNow": 145,
+    "floor": 50,
+    "bids": [
+      {
+        "id": "m30zxsq1",
+        "haulerId": "h9",
+        "haulerName": "Summit Debris Crew",
+        "rating": 4.9,
+        "tier": "crew",
+        "amount": 130,
+        "at": 1791366975243.28
+      },
+      {
+        "id": "fd0vzws2",
+        "haulerId": "h16",
+        "haulerName": "Sonoran Haul Co",
+        "rating": 4.6,
+        "tier": "hauler",
+        "amount": 120,
+        "at": 1791371750285.2957
+      },
+      {
+        "id": "t2ggoo1c",
+        "haulerId": "h11",
+        "haulerName": "Windy City Cleanouts",
+        "rating": 4.8,
+        "tier": "crew",
+        "amount": 110,
+        "at": 1791375367249.5164
+      }
+    ],
+    "status": "open",
+    "ownerId": "cust-kc0kjjjh",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "bjpsavmz",
+    "title": "Bathroom remodel debris",
+    "desc": "Drywall scraps, broken tile and framing lumber. Bagged where possible. Heavy.",
+    "category": "Construction",
+    "size": "1/2 truck",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/construction-debris.jpg"
+    ],
+    "area": "North",
+    "city": "New York",
+    "region": "NY",
+    "country": "US",
+    "lat": 40.75825122920769,
+    "lng": -73.98404234333569,
+    "createdAt": 1791460551969.0366,
+    "endsAt": 1791511327191.6072,
+    "getItNow": 375,
+    "floor": 130,
+    "bids": [],
+    "status": "open",
+    "ownerId": "cust-xus0k8aq",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "ws0zsngy",
+    "title": "Demo debris haul-off, 3 units",
+    "desc": "Interior demo debris from three remodeled units, bagged and stacked outside. Heavy: tile, cabinets and flooring.",
+    "category": "Construction",
+    "size": "Multiple loads",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/yard-debris.jpg"
+    ],
+    "area": "South",
+    "city": "New York",
+    "region": "NY",
+    "country": "US",
+    "lat": 40.75099486360298,
+    "lng": -74.013479841155,
+    "createdAt": 1791374231054.99,
+    "endsAt": 1791620677192.172,
+    "getItNow": 1200,
+    "floor": 420,
+    "bids": [],
+    "status": "open",
+    "ownerId": "cust-de0w8i82",
+    "ownerName": "Cornerstone Developments",
+    "commercial": {
+      "company": "Cornerstone Developments",
+      "recurring": "One-time"
+    }
+  },
+  {
+    "id": "8f5vniij",
+    "title": "Post-construction cleanup, new build",
+    "desc": "Final cleanup on a finished build: drywall scrap, packaging, pallets and lumber offcuts. Dumpster access on site. Looking for a crew that can start this week.",
+    "category": "Commercial cleanout",
+    "size": "Multiple loads",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/construction-debris.jpg"
+    ],
+    "area": "Downtown",
+    "city": "New York",
+    "region": "NY",
+    "country": "US",
+    "lat": 40.75352029502597,
+    "lng": -74.00958893217286,
+    "createdAt": 1791368216329.6626,
+    "endsAt": 1791519526744.4802,
+    "getItNow": 1500,
+    "floor": 525,
+    "bids": [],
+    "status": "open",
+    "ownerId": "cust-nhbcru4a",
+    "ownerName": "Cornerstone Developments",
+    "commercial": {
+      "company": "Cornerstone Developments",
+      "recurring": "Weekly"
+    }
+  },
+  {
+    "id": "m9gs2m42",
+    "title": "Broken fridge in driveway",
+    "desc": "Full-size fridge, door hanging, stopped working. Heavy. Doors can be removed.",
+    "category": "Appliances",
+    "size": "A few items",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/fridge-broken.jpg"
+    ],
+    "area": "North",
+    "city": "Toronto",
+    "region": "ON",
+    "country": "CA",
+    "lat": 43.66438970005307,
+    "lng": -79.35704338793113,
+    "createdAt": 1791438004405.609,
+    "endsAt": 1791481459992.4956,
+    "getItNow": 105,
+    "floor": 35,
+    "bids": [
+      {
+        "id": "6qwzf0sj",
+        "haulerId": "h7",
+        "haulerName": "Lone Star Loaders",
+        "rating": 4.9,
+        "tier": "pro",
+        "amount": 95,
+        "at": 1791439815946.4136
+      },
+      {
+        "id": "1g9doykn",
+        "haulerId": "h11",
+        "haulerName": "Windy City Cleanouts",
+        "rating": 4.8,
+        "tier": "crew",
+        "amount": 80,
+        "at": 1791440461160.6484
+      }
+    ],
+    "status": "open",
+    "ownerId": "cust-b5fey7m6",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "y8ew2vnu",
+    "title": "Fence panels and tree limbs",
+    "desc": "Broken fence panels, lumber and a big pile of branches in the backyard. Gate is open.",
+    "category": "Yard waste",
+    "size": "1/2 truck",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/yard-debris.jpg"
+    ],
+    "area": "Midtown",
+    "city": "Toronto",
+    "region": "ON",
+    "country": "CA",
+    "lat": 43.705619706510845,
+    "lng": -79.35213029592234,
+    "createdAt": 1791381138062.766,
+    "endsAt": 1791487407247.49,
+    "getItNow": 220,
+    "floor": 75,
+    "bids": [
+      {
+        "id": "30z68xzg",
+        "haulerId": "h10",
+        "haulerName": "Peachtree Haul Pros",
+        "rating": 4.7,
+        "tier": "crew",
+        "amount": 185,
+        "at": 1791386124621.9268
+      },
+      {
+        "id": "p147z0a2",
+        "haulerId": "h1",
+        "haulerName": "Big Tex Hauling",
+        "rating": 4.8,
+        "tier": "pro",
+        "amount": 160,
+        "at": 1791382883601.6497
+      },
+      {
+        "id": "e0oxogud",
+        "haulerId": "h11",
+        "haulerName": "Windy City Cleanouts",
+        "rating": 4.8,
+        "tier": "crew",
+        "amount": 140,
+        "at": 1791385625787.9395
+      }
+    ],
+    "status": "open",
+    "ownerId": "cust-7n6u6lc5",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "lbi9exo7",
+    "title": "Shed full of old tools and gear",
+    "desc": "Backyard shed packed with old tools and equipment. No hazardous liquids. Easy walk-in.",
+    "category": "Garage cleanout",
+    "size": "1/2 truck",
+    "access": "Inside, no stairs",
+    "photos": [
+      "/photos/shed-cleanout.jpg"
+    ],
+    "area": "Downtown",
+    "city": "Toronto",
+    "region": "ON",
+    "country": "CA",
+    "lat": 43.60907413513102,
+    "lng": -79.43555819475958,
+    "createdAt": 1791381119876.2268,
+    "endsAt": 1791546982899.7224,
+    "getItNow": 205,
+    "floor": 70,
+    "bids": [
+      {
+        "id": "fjwb5h9e",
+        "haulerId": "h14",
+        "haulerName": "Empire Curb Crew",
+        "rating": 4.5,
+        "tier": "hauler",
+        "amount": 170,
+        "at": 1791382063191.1658
+      },
+      {
+        "id": "4axu4v0g",
+        "haulerId": "h12",
+        "haulerName": "Golden State Junk Squad",
+        "rating": 4.6,
+        "tier": "crew",
+        "amount": 140,
+        "at": 1791388877885.7776
+      },
+      {
+        "id": "xo2cu27l",
+        "haulerId": "h8",
+        "haulerName": "Maple Leaf Haulers",
+        "rating": 4.8,
+        "tier": "crew",
+        "amount": 125,
+        "at": 1791398386032.097
+      },
+      {
+        "id": "uvd0ji9u",
+        "haulerId": "h10",
+        "haulerName": "Peachtree Haul Pros",
+        "rating": 4.7,
+        "tier": "crew",
+        "amount": 110,
+        "at": 1791404916842.7727
+      }
+    ],
+    "status": "open",
+    "ownerId": "cust-ztcwtxyo",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "gol1l5sk",
+    "title": "Garage packed with boxes",
+    "desc": "Two-car garage full of boxes, bins and old furniture. About a full truck. Happy to point out what goes.",
+    "category": "Garage cleanout",
+    "size": "Full truck",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/garage-boxes.jpg"
+    ],
+    "area": "South",
+    "city": "Toronto",
+    "region": "ON",
+    "country": "CA",
+    "lat": 43.68155604744265,
+    "lng": -79.43805420197016,
+    "createdAt": 1791409902028.1865,
+    "endsAt": 1791624183601.6953,
+    "getItNow": 555,
+    "floor": 195,
+    "bids": [
+      {
+        "id": "kn9v9f84",
+        "haulerId": "h5",
+        "haulerName": "NorthStar Haul",
+        "rating": 4.7,
+        "tier": "pro",
+        "amount": 465,
+        "at": 1791415223639.3306
+      },
+      {
+        "id": "mdw86u8r",
+        "haulerId": "h10",
+        "haulerName": "Peachtree Haul Pros",
+        "rating": 4.7,
+        "tier": "crew",
+        "amount": 385,
+        "at": 1791420735661.2832
+      }
+    ],
+    "status": "open",
+    "ownerId": "cust-1sju7t9d",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "e3xta53p",
+    "title": "Bathroom remodel debris",
+    "desc": "Drywall scraps, broken tile and framing lumber. Bagged where possible. Heavy.",
+    "category": "Construction",
+    "size": "1/2 truck",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/construction-debris.jpg"
+    ],
+    "area": "Downtown",
+    "city": "Toronto",
+    "region": "ON",
+    "country": "CA",
+    "lat": 43.60991171664726,
+    "lng": -79.41704797945619,
+    "createdAt": 1791411169109.9167,
+    "endsAt": 1791654475998.239,
+    "getItNow": 320,
+    "floor": 110,
+    "bids": [
+      {
+        "id": "cy2dpais",
+        "haulerId": "h6",
+        "haulerName": "Dump Dawgs",
+        "rating": 4.5,
+        "tier": "hauler",
+        "amount": 270,
+        "at": 1791412685365.7986
+      },
+      {
+        "id": "7tv4afu5",
+        "haulerId": "h5",
+        "haulerName": "NorthStar Haul",
+        "rating": 4.7,
+        "tier": "pro",
+        "amount": 225,
+        "at": 1791414784681.5862
+      }
+    ],
+    "status": "open",
+    "ownerId": "cust-3tl96d0x",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "l17806pl",
+    "title": "Shed full of old tools and gear",
+    "desc": "Backyard shed packed with old tools and equipment. No hazardous liquids. Easy walk-in.",
+    "category": "Garage cleanout",
+    "size": "1/2 truck",
+    "access": "Inside, no stairs",
+    "photos": [
+      "/photos/shed-cleanout.jpg"
+    ],
+    "area": "West",
+    "city": "Toronto",
+    "region": "ON",
+    "country": "CA",
+    "lat": 43.60821257804222,
+    "lng": -79.3525289482291,
+    "createdAt": 1791460387722.668,
+    "endsAt": 1791673056039.5574,
+    "getItNow": 245,
+    "floor": 85,
+    "bids": [],
+    "status": "open",
+    "ownerId": "cust-bs7317ez",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "dv0q6hle",
+    "title": "Office and storage room cleanout",
+    "desc": "Old desks, shelving and boxed files from a 4,000 sq ft office and storage room. Loading dock available.",
+    "category": "Commercial cleanout",
+    "size": "Multiple loads",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/shed-cleanout.jpg"
+    ],
+    "area": "Downtown",
+    "city": "Toronto",
+    "region": "ON",
+    "country": "CA",
+    "lat": 43.63985363904554,
+    "lng": -79.34957956348714,
+    "createdAt": 1791436535082.8826,
+    "endsAt": 1791659825690.0647,
+    "getItNow": 1450,
+    "floor": 505,
+    "bids": [],
+    "status": "open",
+    "ownerId": "cust-4xlhjpxj",
+    "ownerName": "Summit Ridge Construction",
+    "commercial": {
+      "company": "Summit Ridge Construction",
+      "recurring": "Every 2 weeks"
+    }
+  },
+  {
+    "id": "5vy73esb",
+    "title": "Demo debris haul-off, 3 units",
+    "desc": "Interior demo debris from three remodeled units, bagged and stacked outside. Heavy: tile, cabinets and flooring.",
+    "category": "Construction",
+    "size": "Multiple loads",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/yard-debris.jpg"
+    ],
+    "area": "North",
+    "city": "Toronto",
+    "region": "ON",
+    "country": "CA",
+    "lat": 43.654379331350135,
+    "lng": -79.34216112994757,
+    "createdAt": 1791391149445.6216,
+    "endsAt": 1791620563715.0952,
+    "getItNow": 1400,
+    "floor": 490,
+    "bids": [],
+    "status": "open",
+    "ownerId": "cust-idvgdwlq",
+    "ownerName": "Summit Ridge Construction",
+    "commercial": {
+      "company": "Summit Ridge Construction",
+      "recurring": "One-time"
+    }
+  },
+  {
+    "id": "89hamqlr",
+    "title": "Bathroom remodel debris",
+    "desc": "Drywall scraps, broken tile and framing lumber. Bagged where possible. Heavy.",
+    "category": "Construction",
+    "size": "1/2 truck",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/construction-debris.jpg"
+    ],
+    "area": "Downtown",
+    "city": "Calgary",
+    "region": "AB",
+    "country": "CA",
+    "lat": 51.008763274005894,
+    "lng": -114.1102504328574,
+    "createdAt": 1791375070206.365,
+    "endsAt": 1791518480750.3633,
+    "getItNow": 360,
+    "floor": 125,
+    "bids": [
+      {
+        "id": "ezak1v23",
+        "haulerId": "h7",
+        "haulerName": "Lone Star Loaders",
+        "rating": 4.9,
+        "tier": "pro",
+        "amount": 310,
+        "at": 1791376750901.059
+      },
+      {
+        "id": "zewql4jy",
+        "haulerId": "h6",
+        "haulerName": "Dump Dawgs",
+        "rating": 4.5,
+        "tier": "hauler",
+        "amount": 260,
+        "at": 1791384504287.5527
+      },
+      {
+        "id": "8f7rjvvn",
+        "haulerId": "h16",
+        "haulerName": "Sonoran Haul Co",
+        "rating": 4.6,
+        "tier": "hauler",
+        "amount": 235,
+        "at": 1791379663158.589
+      }
+    ],
+    "status": "open",
+    "ownerId": "cust-m0cqxguj",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "e8i12auk",
+    "title": "Old couch at the curb",
+    "desc": "Three-seat fabric couch, worn but intact. Already sitting at the curb, no stairs.",
+    "category": "Furniture",
+    "size": "A few items",
+    "access": "Curbside",
+    "photos": [
+      "/photos/couch-curb.jpg"
+    ],
+    "area": "Midtown",
+    "city": "Calgary",
+    "region": "AB",
+    "country": "CA",
+    "lat": 50.99776503731292,
+    "lng": -114.01999198918752,
+    "createdAt": 1791450215479.7898,
+    "endsAt": 1791561397386.0752,
+    "getItNow": 150,
+    "floor": 55,
+    "bids": [
+      {
+        "id": "cwo780lc",
+        "haulerId": "h10",
+        "haulerName": "Peachtree Haul Pros",
+        "rating": 4.7,
+        "tier": "crew",
+        "amount": 130,
+        "at": 1791454938208.2666
+      }
+    ],
+    "status": "open",
+    "ownerId": "cust-5hue0iyh",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "pdxg57jp",
+    "title": "Mattress, box spring and 2 chairs",
+    "desc": "Queen mattress and box spring plus two kitchen chairs leaning on the side of the house.",
+    "category": "Mattress",
+    "size": "A few items",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/mattress-pile.jpg"
+    ],
+    "area": "South",
+    "city": "Calgary",
+    "region": "AB",
+    "country": "CA",
+    "lat": 50.9927549257691,
+    "lng": -114.09308554083398,
+    "createdAt": 1791383728996.007,
+    "endsAt": 1791643265341.7996,
+    "getItNow": 125,
+    "floor": 45,
+    "bids": [
+      {
+        "id": "t4xajx7z",
+        "haulerId": "h2",
+        "haulerName": "CleanSweep Crew",
+        "rating": 4.9,
+        "tier": "crew",
+        "amount": 105,
+        "at": 1791389721707.0554
+      },
+      {
+        "id": "w8v12pnb",
+        "haulerId": "h2",
+        "haulerName": "CleanSweep Crew",
+        "rating": 4.9,
+        "tier": "crew",
+        "amount": 90,
+        "at": 1791393613663.9004
+      },
+      {
+        "id": "ghqachb7",
+        "haulerId": "h7",
+        "haulerName": "Lone Star Loaders",
+        "rating": 4.9,
+        "tier": "pro",
+        "amount": 75,
+        "at": 1791398629397.9846
+      }
+    ],
+    "status": "open",
+    "ownerId": "cust-44qnzo8e",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "vz7mjqgs",
+    "title": "Washer, dryer and microwave",
+    "desc": "Washer and dryer stacked by the driveway with a microwave on top. All disconnected.",
+    "category": "Appliances",
+    "size": "1/4 truck",
+    "access": "Curbside",
+    "photos": [
+      "/photos/appliances.jpg"
+    ],
+    "area": "Midtown",
+    "city": "Calgary",
+    "region": "AB",
+    "country": "CA",
+    "lat": 51.00471484751235,
+    "lng": -114.06529657910866,
+    "createdAt": 1791410268502.2712,
+    "endsAt": 1791656336112.8179,
+    "getItNow": 160,
+    "floor": 55,
+    "bids": [
+      {
+        "id": "09p53vkl",
+        "haulerId": "h3",
+        "haulerName": "Curb Kings",
+        "rating": 4.6,
+        "tier": "hauler",
+        "amount": 130,
+        "at": 1791411635646.194
+      },
+      {
+        "id": "xiy780u4",
+        "haulerId": "h7",
+        "haulerName": "Lone Star Loaders",
+        "rating": 4.9,
+        "tier": "pro",
+        "amount": 115,
+        "at": 1791413670566.5618
+      },
+      {
+        "id": "zvuzyo46",
+        "haulerId": "h7",
+        "haulerName": "Lone Star Loaders",
+        "rating": 4.9,
+        "tier": "pro",
+        "amount": 100,
+        "at": 1791416536260.506
+      }
+    ],
+    "status": "open",
+    "ownerId": "cust-xzbf55vl",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "w9yzujdu",
+    "title": "Broken fridge in driveway",
+    "desc": "Full-size fridge, door hanging, stopped working. Heavy. Doors can be removed.",
+    "category": "Appliances",
+    "size": "A few items",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/fridge-broken.jpg"
+    ],
+    "area": "South",
+    "city": "Calgary",
+    "region": "AB",
+    "country": "CA",
+    "lat": 51.08373754047584,
+    "lng": -114.02787979801707,
+    "createdAt": 1791398594761.795,
+    "endsAt": 1791586962646.1758,
+    "getItNow": 130,
+    "floor": 45,
+    "bids": [
+      {
+        "id": "y75s75wo",
+        "haulerId": "h13",
+        "haulerName": "Prairie Dump Runners",
+        "rating": 4.7,
+        "tier": "pro",
+        "amount": 115,
+        "at": 1791400307599.754
+      },
+      {
+        "id": "hh84205w",
+        "haulerId": "h11",
+        "haulerName": "Windy City Cleanouts",
+        "rating": 4.8,
+        "tier": "crew",
+        "amount": 100,
+        "at": 1791403202555.1597
+      },
+      {
+        "id": "djzs3nd5",
+        "haulerId": "h11",
+        "haulerName": "Windy City Cleanouts",
+        "rating": 4.8,
+        "tier": "crew",
+        "amount": 90,
+        "at": 1791409476178.9822
+      },
+      {
+        "id": "a5za11vv",
+        "haulerId": "h5",
+        "haulerName": "NorthStar Haul",
+        "rating": 4.7,
+        "tier": "pro",
+        "amount": 85,
+        "at": 1791411069173.0732
+      }
+    ],
+    "status": "open",
+    "ownerId": "cust-n53hd9fk",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "m4m77jax",
+    "title": "Washer, dryer and microwave",
+    "desc": "Washer and dryer stacked by the driveway with a microwave on top. All disconnected.",
+    "category": "Appliances",
+    "size": "1/4 truck",
+    "access": "Curbside",
+    "photos": [
+      "/photos/appliances.jpg"
+    ],
+    "area": "West",
+    "city": "Calgary",
+    "region": "AB",
+    "country": "CA",
+    "lat": 51.038197674334796,
+    "lng": -114.03143553570202,
+    "createdAt": 1791460466196.1084,
+    "endsAt": 1791634949436.0757,
+    "getItNow": 160,
+    "floor": 55,
+    "bids": [],
+    "status": "open",
+    "ownerId": "cust-dxqnogc1",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "6f37pzxs",
+    "title": "Office and storage room cleanout",
+    "desc": "Old desks, shelving and boxed files from a 4,000 sq ft office and storage room. Loading dock available.",
+    "category": "Commercial cleanout",
+    "size": "Multiple loads",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/shed-cleanout.jpg"
+    ],
+    "area": "East",
+    "city": "Calgary",
+    "region": "AB",
+    "country": "CA",
+    "lat": 51.01985794007108,
+    "lng": -114.07589605602958,
+    "createdAt": 1791441130325.8003,
+    "endsAt": 1791490388990.3928,
+    "getItNow": 1800,
+    "floor": 630,
+    "bids": [],
+    "status": "open",
+    "ownerId": "cust-j6csiibp",
+    "ownerName": "Bluebird Remodeling",
+    "commercial": {
+      "company": "Bluebird Remodeling",
+      "recurring": "Weekly"
+    }
+  },
+  {
+    "id": "bq6tpw2j",
+    "title": "Demo debris haul-off, 3 units",
+    "desc": "Interior demo debris from three remodeled units, bagged and stacked outside. Heavy: tile, cabinets and flooring.",
+    "category": "Construction",
+    "size": "Multiple loads",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/yard-debris.jpg"
+    ],
+    "area": "South",
+    "city": "Calgary",
+    "region": "AB",
+    "country": "CA",
+    "lat": 51.02021733854692,
+    "lng": -114.0681177587836,
+    "createdAt": 1791381871354.5264,
+    "endsAt": 1791623162045.775,
+    "getItNow": 1550,
+    "floor": 545,
+    "bids": [],
+    "status": "open",
+    "ownerId": "cust-k77u9e9e",
+    "ownerName": "Bluebird Remodeling",
+    "commercial": {
+      "company": "Bluebird Remodeling",
+      "recurring": "One-time"
+    }
+  },
+  {
+    "id": "jlsqto9p",
+    "title": "Old couch at the curb",
+    "desc": "Three-seat fabric couch, worn but intact. Already sitting at the curb, no stairs.",
+    "category": "Furniture",
+    "size": "A few items",
+    "access": "Curbside",
+    "photos": [
+      "/photos/couch-curb.jpg"
+    ],
+    "area": "North",
+    "city": "Vancouver",
+    "region": "BC",
+    "country": "CA",
+    "lat": 49.30931305425688,
+    "lng": -123.1422736084478,
+    "createdAt": 1791418237689.0913,
+    "endsAt": 1791629041872.4402,
+    "getItNow": 170,
+    "floor": 60,
+    "bids": [
+      {
+        "id": "yh83d6r5",
+        "haulerId": "h11",
+        "haulerName": "Windy City Cleanouts",
+        "rating": 4.8,
+        "tier": "crew",
+        "amount": 155,
+        "at": 1791423591281.371
+      },
+      {
+        "id": "3ojjf0gj",
+        "haulerId": "h11",
+        "haulerName": "Windy City Cleanouts",
+        "rating": 4.8,
+        "tier": "crew",
+        "amount": 135,
+        "at": 1791422932651.4336
+      },
+      {
+        "id": "dw61tjkc",
+        "haulerId": "h13",
+        "haulerName": "Prairie Dump Runners",
+        "rating": 4.7,
+        "tier": "pro",
+        "amount": 115,
+        "at": 1791433490127.1875
+      },
+      {
+        "id": "chk75t3l",
+        "haulerId": "h5",
+        "haulerName": "NorthStar Haul",
+        "rating": 4.7,
+        "tier": "pro",
+        "amount": 95,
+        "at": 1791432130705.6501
+      }
+    ],
+    "status": "open",
+    "ownerId": "cust-bd3zietp",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "vrjwwde0",
+    "title": "Mattress, box spring and 2 chairs",
+    "desc": "Queen mattress and box spring plus two kitchen chairs leaning on the side of the house.",
+    "category": "Mattress",
+    "size": "A few items",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/mattress-pile.jpg"
+    ],
+    "area": "West",
+    "city": "Vancouver",
+    "region": "BC",
+    "country": "CA",
+    "lat": 49.2498268759598,
+    "lng": -123.12100701940646,
+    "createdAt": 1791452417002.751,
+    "endsAt": 1791579494155.0686,
+    "getItNow": 165,
+    "floor": 60,
+    "bids": [
+      {
+        "id": "thszvnae",
+        "haulerId": "h13",
+        "haulerName": "Prairie Dump Runners",
+        "rating": 4.7,
+        "tier": "pro",
+        "amount": 150,
+        "at": 1791453693434.3728
+      },
+      {
+        "id": "vttqypub",
+        "haulerId": "h15",
+        "haulerName": "Pacific Rim Hauling",
+        "rating": 4.8,
+        "tier": "pro",
+        "amount": 135,
+        "at": 1791454643510.4978
+      },
+      {
+        "id": "ontl9z0a",
+        "haulerId": "h11",
+        "haulerName": "Windy City Cleanouts",
+        "rating": 4.8,
+        "tier": "crew",
+        "amount": 115,
+        "at": 1791463193916.0542
+      }
+    ],
+    "status": "open",
+    "ownerId": "cust-bbvdmcyb",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "v515930b",
+    "title": "Washer, dryer and microwave",
+    "desc": "Washer and dryer stacked by the driveway with a microwave on top. All disconnected.",
+    "category": "Appliances",
+    "size": "1/4 truck",
+    "access": "Curbside",
+    "photos": [
+      "/photos/appliances.jpg"
+    ],
+    "area": "North",
+    "city": "Vancouver",
+    "region": "BC",
+    "country": "CA",
+    "lat": 49.288723382709826,
+    "lng": -123.10446670850207,
+    "createdAt": 1791402312832.734,
+    "endsAt": 1791502576286.3953,
+    "getItNow": 185,
+    "floor": 65,
+    "bids": [
+      {
+        "id": "qnz0tva3",
+        "haulerId": "h7",
+        "haulerName": "Lone Star Loaders",
+        "rating": 4.9,
+        "tier": "pro",
+        "amount": 160,
+        "at": 1791404570405.149
+      },
+      {
+        "id": "ez2whtvu",
+        "haulerId": "h1",
+        "haulerName": "Big Tex Hauling",
+        "rating": 4.8,
+        "tier": "pro",
+        "amount": 140,
+        "at": 1791403876132.5613
+      }
+    ],
+    "status": "open",
+    "ownerId": "cust-mnccml0b",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "o3nu63ha",
+    "title": "Broken fridge in driveway",
+    "desc": "Full-size fridge, door hanging, stopped working. Heavy. Doors can be removed.",
+    "category": "Appliances",
+    "size": "A few items",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/fridge-broken.jpg"
+    ],
+    "area": "Midtown",
+    "city": "Vancouver",
+    "region": "BC",
+    "country": "CA",
+    "lat": 49.261359578601365,
+    "lng": -123.10823874284448,
+    "createdAt": 1791439677468.3728,
+    "endsAt": 1791507090393.1987,
+    "getItNow": 120,
+    "floor": 40,
+    "bids": [
+      {
+        "id": "kf9m59ec",
+        "haulerId": "h12",
+        "haulerName": "Golden State Junk Squad",
+        "rating": 4.6,
+        "tier": "crew",
+        "amount": 105,
+        "at": 1791442662666.404
+      }
+    ],
+    "status": "open",
+    "ownerId": "cust-xa1an98j",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "ewnnvscz",
+    "title": "Fence panels and tree limbs",
+    "desc": "Broken fence panels, lumber and a big pile of branches in the backyard. Gate is open.",
+    "category": "Yard waste",
+    "size": "1/2 truck",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/yard-debris.jpg"
+    ],
+    "area": "East",
+    "city": "Vancouver",
+    "region": "BC",
+    "country": "CA",
+    "lat": 49.278057225073965,
+    "lng": -123.15499332669592,
+    "createdAt": 1791432855022.8237,
+    "endsAt": 1791476593670.0793,
+    "getItNow": 295,
+    "floor": 105,
+    "bids": [],
+    "status": "open",
+    "ownerId": "cust-9cdguaek",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "v1p1k40c",
+    "title": "Old couch at the curb",
+    "desc": "Three-seat fabric couch, worn but intact. Already sitting at the curb, no stairs.",
+    "category": "Furniture",
+    "size": "A few items",
+    "access": "Curbside",
+    "photos": [
+      "/photos/couch-curb.jpg"
+    ],
+    "area": "Midtown",
+    "city": "Vancouver",
+    "region": "BC",
+    "country": "CA",
+    "lat": 49.2617076347487,
+    "lng": -123.1628214065305,
+    "createdAt": 1791460372277.813,
+    "endsAt": 1791671141874.9734,
+    "getItNow": 130,
+    "floor": 45,
+    "bids": [],
+    "status": "open",
+    "ownerId": "cust-oewajr5b",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "6kyu7ktm",
+    "title": "Post-construction cleanup, new build",
+    "desc": "Final cleanup on a finished build: drywall scrap, packaging, pallets and lumber offcuts. Dumpster access on site. Looking for a crew that can start this week.",
+    "category": "Commercial cleanout",
+    "size": "Multiple loads",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/construction-debris.jpg"
+    ],
+    "area": "East",
+    "city": "Vancouver",
+    "region": "BC",
+    "country": "CA",
+    "lat": 49.32221715286123,
+    "lng": -123.16998742500255,
+    "createdAt": 1791454835234.879,
+    "endsAt": 1791600762101.49,
+    "getItNow": 900,
+    "floor": 315,
+    "bids": [],
+    "status": "open",
+    "ownerId": "cust-q4o9gben",
+    "ownerName": "Harbor Facilities",
+    "commercial": {
+      "company": "Harbor Facilities",
+      "recurring": "One-time"
+    }
+  },
+  {
+    "id": "v1lpw3mh",
+    "title": "Post-construction cleanup, new build",
+    "desc": "Final cleanup on a finished build: drywall scrap, packaging, pallets and lumber offcuts. Dumpster access on site. Looking for a crew that can start this week.",
+    "category": "Commercial cleanout",
+    "size": "Multiple loads",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/construction-debris.jpg"
+    ],
+    "area": "North",
+    "city": "Vancouver",
+    "region": "BC",
+    "country": "CA",
+    "lat": 49.303845478426474,
+    "lng": -123.10483784169824,
+    "createdAt": 1791377808582.714,
+    "endsAt": 1791491865059.829,
+    "getItNow": 1550,
+    "floor": 545,
+    "bids": [],
+    "status": "open",
+    "ownerId": "cust-2zvf62bv",
+    "ownerName": "Harbor Facilities",
+    "commercial": {
+      "company": "Harbor Facilities",
+      "recurring": "Monthly"
+    }
+  },
+  {
+    "id": "oj44jz8h",
+    "title": "Washer, dryer and microwave",
+    "desc": "Washer and dryer stacked by the driveway with a microwave on top. All disconnected.",
+    "category": "Appliances",
+    "size": "1/4 truck",
+    "access": "Curbside",
+    "photos": [
+      "/photos/appliances.jpg"
+    ],
+    "area": "Midtown",
+    "city": "Montreal",
+    "region": "QC",
+    "country": "CA",
+    "lat": 45.46574699910665,
+    "lng": -73.58445331122745,
+    "createdAt": 1791369414448.9824,
+    "endsAt": 1791472209169.5583,
+    "getItNow": 190,
+    "floor": 65,
+    "bids": [],
+    "status": "open",
+    "ownerId": "cust-fv99s6cv",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "3q4j83pw",
+    "title": "Broken fridge in driveway",
+    "desc": "Full-size fridge, door hanging, stopped working. Heavy. Doors can be removed.",
+    "category": "Appliances",
+    "size": "A few items",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/fridge-broken.jpg"
+    ],
+    "area": "South",
+    "city": "Montreal",
+    "region": "QC",
+    "country": "CA",
+    "lat": 45.51486650233697,
+    "lng": -73.61433734119656,
+    "createdAt": 1791414621348.6404,
+    "endsAt": 1791483900637.8186,
+    "getItNow": 130,
+    "floor": 45,
+    "bids": [
+      {
+        "id": "p3i0r9qi",
+        "haulerId": "h14",
+        "haulerName": "Empire Curb Crew",
+        "rating": 4.5,
+        "tier": "hauler",
+        "amount": 110,
+        "at": 1791417770586.997
+      }
+    ],
+    "status": "open",
+    "ownerId": "cust-fvujuujx",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "yyt1fkgg",
+    "title": "Fence panels and tree limbs",
+    "desc": "Broken fence panels, lumber and a big pile of branches in the backyard. Gate is open.",
+    "category": "Yard waste",
+    "size": "1/2 truck",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/yard-debris.jpg"
+    ],
+    "area": "South",
+    "city": "Montreal",
+    "region": "QC",
+    "country": "CA",
+    "lat": 45.46973580906475,
+    "lng": -73.61939291046485,
+    "createdAt": 1791421777365.5488,
+    "endsAt": 1791543281761.885,
+    "getItNow": 310,
+    "floor": 110,
+    "bids": [
+      {
+        "id": "nqcv6uki",
+        "haulerId": "h11",
+        "haulerName": "Windy City Cleanouts",
+        "rating": 4.8,
+        "tier": "crew",
+        "amount": 275,
+        "at": 1791425086899.6992
+      },
+      {
+        "id": "ol5dc9fg",
+        "haulerId": "h13",
+        "haulerName": "Prairie Dump Runners",
+        "rating": 4.7,
+        "tier": "pro",
+        "amount": 245,
+        "at": 1791431658032.5234
+      }
+    ],
+    "status": "open",
+    "ownerId": "cust-k1q4xq8m",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "x7appybj",
+    "title": "Shed full of old tools and gear",
+    "desc": "Backyard shed packed with old tools and equipment. No hazardous liquids. Easy walk-in.",
+    "category": "Garage cleanout",
+    "size": "1/2 truck",
+    "access": "Inside, no stairs",
+    "photos": [
+      "/photos/shed-cleanout.jpg"
+    ],
+    "area": "South",
+    "city": "Montreal",
+    "region": "QC",
+    "country": "CA",
+    "lat": 45.474670626917664,
+    "lng": -73.51462577291085,
+    "createdAt": 1791442420832.2227,
+    "endsAt": 1791490501153.5996,
+    "getItNow": 240,
+    "floor": 85,
+    "bids": [],
+    "status": "open",
+    "ownerId": "cust-37w9hzop",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "f2iexr8l",
+    "title": "Garage packed with boxes",
+    "desc": "Two-car garage full of boxes, bins and old furniture. About a full truck. Happy to point out what goes.",
+    "category": "Garage cleanout",
+    "size": "Full truck",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/garage-boxes.jpg"
+    ],
+    "area": "East",
+    "city": "Montreal",
+    "region": "QC",
+    "country": "CA",
+    "lat": 45.51969238775624,
+    "lng": -73.52616788773118,
+    "createdAt": 1791439975066.8838,
+    "endsAt": 1791664743292.7415,
+    "getItNow": 415,
+    "floor": 145,
+    "bids": [
+      {
+        "id": "vg3inckj",
+        "haulerId": "h1",
+        "haulerName": "Big Tex Hauling",
+        "rating": 4.8,
+        "tier": "pro",
+        "amount": 375,
+        "at": 1791442693458.1885
+      },
+      {
+        "id": "sdc3bdwa",
+        "haulerId": "h12",
+        "haulerName": "Golden State Junk Squad",
+        "rating": 4.6,
+        "tier": "crew",
+        "amount": 325,
+        "at": 1791443843472.9243
+      },
+      {
+        "id": "ykf9zl46",
+        "haulerId": "h10",
+        "haulerName": "Peachtree Haul Pros",
+        "rating": 4.7,
+        "tier": "crew",
+        "amount": 275,
+        "at": 1791454976225.9114
+      },
+      {
+        "id": "7ee87cy1",
+        "haulerId": "h6",
+        "haulerName": "Dump Dawgs",
+        "rating": 4.5,
+        "tier": "hauler",
+        "amount": 235,
+        "at": 1791443179736.795
+      }
+    ],
+    "status": "open",
+    "ownerId": "cust-rw10jbmi",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "xru53he9",
+    "title": "Mattress, box spring and 2 chairs",
+    "desc": "Queen mattress and box spring plus two kitchen chairs leaning on the side of the house.",
+    "category": "Mattress",
+    "size": "A few items",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/mattress-pile.jpg"
+    ],
+    "area": "Midtown",
+    "city": "Montreal",
+    "region": "QC",
+    "country": "CA",
+    "lat": 45.53063979576416,
+    "lng": -73.57648253764044,
+    "createdAt": 1791460341093.4897,
+    "endsAt": 1791666905807.249,
+    "getItNow": 155,
+    "floor": 55,
+    "bids": [],
+    "status": "open",
+    "ownerId": "cust-uuv5d9lc",
+    "ownerName": "Neighbor"
+  },
+  {
+    "id": "4kfrmter",
+    "title": "Office and storage room cleanout",
+    "desc": "Old desks, shelving and boxed files from a 4,000 sq ft office and storage room. Loading dock available.",
+    "category": "Commercial cleanout",
+    "size": "Multiple loads",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/shed-cleanout.jpg"
+    ],
+    "area": "North",
+    "city": "Montreal",
+    "region": "QC",
+    "country": "CA",
+    "lat": 45.549700117035115,
+    "lng": -73.56740001368355,
+    "createdAt": 1791409833908.169,
+    "endsAt": 1791523957825.257,
+    "getItNow": 850,
+    "floor": 300,
+    "bids": [],
+    "status": "open",
+    "ownerId": "cust-40hqqds2",
+    "ownerName": "Summit Ridge Construction",
+    "commercial": {
+      "company": "Summit Ridge Construction",
+      "recurring": "Every 2 weeks"
+    }
+  },
+  {
+    "id": "42q8cay2",
+    "title": "Post-construction cleanup, new build",
+    "desc": "Final cleanup on a finished build: drywall scrap, packaging, pallets and lumber offcuts. Dumpster access on site. Looking for a crew that can start this week.",
+    "category": "Commercial cleanout",
+    "size": "Multiple loads",
+    "access": "Driveway or garage",
+    "photos": [
+      "/photos/construction-debris.jpg"
+    ],
+    "area": "South",
+    "city": "Montreal",
+    "region": "QC",
+    "country": "CA",
+    "lat": 45.53013195099151,
+    "lng": -73.51456687036921,
+    "createdAt": 1791436673864.4897,
+    "endsAt": 1791613295321.979,
+    "getItNow": 1500,
+    "floor": 525,
+    "bids": [],
+    "status": "open",
+    "ownerId": "cust-m69g7htk",
+    "ownerName": "Keystone Property Group",
+    "commercial": {
+      "company": "Keystone Property Group",
+      "recurring": "Monthly"
+    }
+  }
+]

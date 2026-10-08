@@ -33,7 +33,7 @@ create table if not exists jj.accounts (
   role text not null default 'hauler' check (role in ('customer','hauler','commercial')),
   tier text not null default 'free' check (tier in ('free','hauler','pro','crew')),
   metro_id text references jj.metros(id),
-  radius_mi int not null default 10 check (radius_mi between 5 and 150),
+  radius_mi int not null default 10 check (radius_mi between 5 and 3000),
   company text,
   industry text,
   terms_version text,
@@ -170,7 +170,7 @@ create or replace function jj.tier_rank(t text) returns int language sql immutab
 $$;
 
 create or replace function jj.tier_radius(t text) returns int language sql immutable as $$
-  select case t when 'hauler' then 25 when 'pro' then 100 when 'crew' then 150 else 10 end
+  select case t when 'hauler' then 25 when 'pro' then 100 when 'crew' then 3000 else 10 end
 $$;
 
 create or replace function jj.miles(lat1 float8, lng1 float8, lat2 float8, lng2 float8) returns float8
@@ -201,7 +201,7 @@ where jj.tier_rank(a.tier) >= 1;
 
 -- ---------- auction functions (errors are raised as short codes the API maps to messages) ----------
 create or replace function jj._bid_gate(l jj.listings, h jj.accounts) returns void language plpgsql as $$
-declare m jj.metros;
+declare m jj.metros; lm jj.metros;
 begin
   if l.status <> 'open' or now() >= l.ends_at then raise exception 'auction_closed'; end if;
   if l.owner_id = h.id then raise exception 'own_listing'; end if;
@@ -209,6 +209,9 @@ begin
   if now() < l.early_until and jj.tier_rank(h.tier) < 2 then raise exception 'early_access'; end if;
   select * into m from jj.metros where id = h.metro_id;
   if not found then raise exception 'home_city_required'; end if;
+  -- Only Crew (fleets, multiple trucks) works outside its home state or province.
+  select * into lm from jj.metros where id = l.metro_id;
+  if h.tier <> 'crew' and lm.region is distinct from m.region then raise exception 'outside_state'; end if;
   if jj.miles(m.lat, m.lng, l.lat, l.lng) > least(h.radius_mi, jj.tier_radius(h.tier)) then
     raise exception 'outside_radius';
   end if;
@@ -250,6 +253,9 @@ begin
   select min(amount_cents) into low from jj.bids where listing_id = l.id;
   low := coalesce(low, l.get_it_now_cents);
   if p_amount >= low then raise exception 'bid_not_lower'; end if;
+  -- Every bid must beat the current low by at least 2% (minimum $5), so nobody can win by shaving a penny.
+  -- A bid at the floor is always allowed once the low is above it.
+  if p_amount > greatest(low - greatest(500, (ceil(low * 0.02 / 100.0) * 100)::int), l.floor_cents) then raise exception 'bid_too_close'; end if;
   if p_amount < l.floor_cents then raise exception 'below_floor'; end if;
   insert into jj.bids (listing_id, hauler_id, amount_cents) values (l.id, h.id, p_amount) returning * into b;
   return b;
@@ -487,7 +493,7 @@ create table if not exists jj.saved_searches (
   q text not null default '',
   category text not null default 'All',
   metro_id text references jj.metros(id),
-  radius_mi int not null default 25 check (radius_mi between 5 and 150),
+  radius_mi int not null default 25 check (radius_mi between 5 and 3000),
   created_at timestamptz not null default now()
 );
 create index if not exists saved_searches_account_idx on jj.saved_searches (account_id);

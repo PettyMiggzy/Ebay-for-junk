@@ -23,16 +23,17 @@ ABOUT JUNK JUNKIES
 
 HOW AN AUCTION WORKS
 - Customers post for free with photos, a description, size, access (curbside, garage, stairs) and a "Get It Now" price, which is the most they will pay. They choose an auction length of 24, 48 or 72 hours.
-- Haulers bid lower, and each bid has to beat the current low bid. There is also a minimum bid based on the customer's Get It Now price so bids cannot be absurdly low. A live countdown shows the time left.
+- Haulers bid lower, and each bid has to beat the current low bid by at least 2% (minimum $5), so no one wins by shaving a penny. The Get It Now price is the ceiling: no bid can ever be higher. There is also a minimum bid based on the customer's Get It Now price so bids cannot be absurdly low. A live countdown shows the time left.
 - When time ends, the lowest bid wins (if bids tie, the earliest one wins). The customer can also accept any bid early. If nobody bids, the listing expires.
 - Get It Now: until the first bid arrives, any hauler can claim the job instantly at the Get It Now price. After the first bid, that option ends and bidding takes over.
 - Payment for the job is arranged directly between the customer and the hauler. Junk Junkies does not process job payments.
 
 PLANS FOR HAULERS (flat monthly, no cut of job prices, bought on the website)
+- Everyone except Crew sees and bids on jobs in their own home state or province only. Crew works every state and province.
 - Lookie-Loo (free): browse jobs only, 10 mile radius.
 - Hauler $9.99/mo: bid and use Get It Now, win-rate dashboard, active bids, ratings, public profile, 25 mile radius.
 - Pro $19.99/mo: 100 mile radius, sees every new job 15 minutes before others (early access), email alerts (opt-in), weekly report card, Pro badge, coverage map.
-- Crew $39.99/mo: 150 mile radius, featured at the top of the Recommended Haulers page (businesses browse it), text alerts (email, text or both, opt-in), crew roster up to 5 people, dispatch calendar, bids shown first, leaderboard, job notes.
+- Crew $39.99/mo: any distance and every state and province (built for fleets and multiple trucks), featured at the top of the Recommended Haulers page (businesses browse it), text alerts (email, text or both, opt-in), crew roster up to 5 people, dispatch calendar, bids shown first, leaderboard, job notes.
 
 OTHER PARTS OF THE SITE
 - Recommended Haulers: a directory searchable by state or province, service (post-construction cleanup, debris removal, move-outs, estate and garage cleanouts, appliance haul-off, yard waste, office and retail cleanouts, demolition haul-off), rating and insured-only. Crew haulers are featured first. Profile details such as insured, licensed, equipment and experience are self-reported.

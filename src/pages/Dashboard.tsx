@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { DUMPSTER_YARDS, METROS, REGIONS, TIERS, metroById, tierRank } from '../lib/data'
+import { ANYWHERE, DUMPSTER_YARDS, METROS, REGIONS, TIERS, metroById, tierRank } from '../lib/data'
 import { buildDirectory } from '../lib/directory'
 import { HaulerCard } from './Haulers'
 import { isEarly, lowBid, earlyLeft, useApp } from '../lib/store'
@@ -135,9 +135,9 @@ function CustomerDash() {
 }
 
 function LookieLoo() {
-  const { state, profile, now, distance, maxRadius } = useApp()
+  const { state, profile, now, inReach, maxRadius } = useApp()
   const radius = Math.min(profile!.radius, maxRadius)
-  const open = state.listings.filter((l) => l.status === 'open' && !isEarly(l, now) && distance(l) <= radius)
+  const open = state.listings.filter((l) => l.status === 'open' && !isEarly(l, now) && inReach(l))
   const week = open.length
   const total = open.reduce((s, l) => s + l.getItNow, 0)
   const won = state.listings.filter((l) => l.status !== 'open' && l.winner).sort((a, b) => (b.winner!.at - a.winner!.at)).slice(0, 5)
@@ -195,11 +195,11 @@ function Stats() {
 }
 
 function ProBlock() {
-  const { state, profile, now, setRadius, maxRadius, distance } = useApp()
+  const { state, profile, now, setRadius, maxRadius, inReach } = useApp()
   const s = hauleStats(state.listings, profile!, now)
   const m = metroById(profile!.metroId)
   const radius = Math.min(profile!.radius, maxRadius)
-  const near = state.listings.filter((l) => l.status === 'open' && distance(l) <= radius)
+  const near = state.listings.filter((l) => l.status === 'open' && inReach(l))
   const early = near.filter((l) => isEarly(l, now)).sort((a, b) => b.createdAt - a.createdAt)
   const feed = state.notices.slice(0, 5)
   return (
@@ -222,10 +222,14 @@ function ProBlock() {
       <section>
         <h3 className="stencil">Coverage area</h3>
         <div className="card">
-          <Suspense fallback={<div className="map" />}><MapView lat={m.lat} lng={m.lng} radiusMi={radius} listings={near} /></Suspense>
-          <label className="fl">Radius: <b>{radius} mi</b> (max {maxRadius})
-            <input type="range" min={10} max={maxRadius} step={5} value={radius} onChange={(e) => setRadius(Number(e.target.value))} />
-          </label>
+          <Suspense fallback={<div className="map" />}><MapView lat={m.lat} lng={m.lng} radiusMi={Math.min(radius, 400)} listings={near} /></Suspense>
+          {maxRadius >= ANYWHERE ? (
+            <p className="dim sm">Crew works <b>every state and province</b>, any distance.</p>
+          ) : (
+            <label className="fl">Radius: <b>{radius} mi</b> (max {maxRadius}, {m.region} only)
+              <input type="range" min={10} max={maxRadius} step={5} value={radius} onChange={(e) => setRadius(Number(e.target.value))} />
+            </label>
+          )}
         </div>
       </section>
       <section>

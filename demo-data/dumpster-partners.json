@@ -1,0 +1,405 @@
+[
+  {
+    "id": "d1",
+    "company": "Lone Star Roll-Offs",
+    "tagline": "Same-day delivery across DFW",
+    "about": "Locally owned roll-off dumpster rentals for homeowners, remodelers and job sites. Flat pricing, driver calls before drop-off.",
+    "phone": "(555) 010-1001",
+    "website": "example.com",
+    "metros": [
+      "dal"
+    ],
+    "sizes": [
+      {
+        "yd": 10,
+        "price": 325,
+        "days": 7,
+        "tons": 1
+      },
+      {
+        "yd": 20,
+        "price": 425,
+        "days": 7,
+        "tons": 2
+      },
+      {
+        "yd": 30,
+        "price": 525,
+        "days": 7,
+        "tons": 3
+      },
+      {
+        "yd": 40,
+        "price": 625,
+        "days": 7,
+        "tons": 4
+      }
+    ],
+    "delivery": 0,
+    "extraDay": 15,
+    "published": true
+  },
+  {
+    "id": "d2",
+    "company": "Bayou City Dumpsters",
+    "tagline": "Houston roll-offs, no hidden fees",
+    "about": "Residential cleanouts, roofing and construction debris. Heavy-material containers available.",
+    "phone": "(555) 010-1002",
+    "website": "example.com",
+    "metros": [
+      "hou",
+      "aus"
+    ],
+    "sizes": [
+      {
+        "yd": 10,
+        "price": 335,
+        "days": 7,
+        "tons": 1
+      },
+      {
+        "yd": 20,
+        "price": 435,
+        "days": 7,
+        "tons": 2
+      },
+      {
+        "yd": 30,
+        "price": 535,
+        "days": 7,
+        "tons": 3
+      },
+      {
+        "yd": 40,
+        "price": 635,
+        "days": 7,
+        "tons": 4
+      }
+    ],
+    "delivery": 25,
+    "extraDay": 15,
+    "published": true
+  },
+  {
+    "id": "d3",
+    "company": "Peach State Containers",
+    "tagline": "Atlanta metro dumpster rental",
+    "about": "Container rental for remodels, estate cleanouts and builders. Weekly service for job sites.",
+    "phone": "(555) 010-1003",
+    "website": "example.com",
+    "metros": [
+      "atl"
+    ],
+    "sizes": [
+      {
+        "yd": 10,
+        "price": 340,
+        "days": 7,
+        "tons": 1
+      },
+      {
+        "yd": 20,
+        "price": 440,
+        "days": 7,
+        "tons": 2
+      },
+      {
+        "yd": 30,
+        "price": 540,
+        "days": 7,
+        "tons": 3
+      },
+      {
+        "yd": 40,
+        "price": 640,
+        "days": 7,
+        "tons": 4
+      }
+    ],
+    "delivery": 0,
+    "extraDay": 12,
+    "published": true
+  },
+  {
+    "id": "d4",
+    "company": "Windy City Bin Rental",
+    "tagline": "Chicago and NW Indiana",
+    "about": "Roll-off dumpsters for contractors, property managers and homeowners. Permit help available.",
+    "phone": "(555) 010-1004",
+    "website": "example.com",
+    "metros": [
+      "chi",
+      "ind"
+    ],
+    "sizes": [
+      {
+        "yd": 10,
+        "price": 375,
+        "days": 7,
+        "tons": 1
+      },
+      {
+        "yd": 20,
+        "price": 475,
+        "days": 7,
+        "tons": 2
+      },
+      {
+        "yd": 30,
+        "price": 575,
+        "days": 7,
+        "tons": 3
+      },
+      {
+        "yd": 40,
+        "price": 675,
+        "days": 7,
+        "tons": 4
+      }
+    ],
+    "delivery": 35,
+    "extraDay": 20,
+    "published": true
+  },
+  {
+    "id": "d5",
+    "company": "Mile High Roll-Off",
+    "tagline": "Front Range dumpsters",
+    "about": "Dumpsters for construction, landscaping and cleanouts from Denver to Boulder.",
+    "phone": "(555) 010-1005",
+    "website": "example.com",
+    "metros": [
+      "den"
+    ],
+    "sizes": [
+      {
+        "yd": 10,
+        "price": 350,
+        "days": 7,
+        "tons": 1
+      },
+      {
+        "yd": 20,
+        "price": 450,
+        "days": 7,
+        "tons": 2
+      },
+      {
+        "yd": 30,
+        "price": 550,
+        "days": 7,
+        "tons": 3
+      },
+      {
+        "yd": 40,
+        "price": 650,
+        "days": 7,
+        "tons": 4
+      }
+    ],
+    "delivery": 0,
+    "extraDay": 15,
+    "published": true
+  },
+  {
+    "id": "d6",
+    "company": "Desert Dumpster Co",
+    "tagline": "Phoenix valley roll-offs",
+    "about": "Fast delivery, honest weights, and drivers who show up on time.",
+    "phone": "(555) 010-1006",
+    "website": "example.com",
+    "metros": [
+      "phx"
+    ],
+    "sizes": [
+      {
+        "yd": 10,
+        "price": 330,
+        "days": 7,
+        "tons": 1
+      },
+      {
+        "yd": 20,
+        "price": 430,
+        "days": 7,
+        "tons": 2
+      },
+      {
+        "yd": 30,
+        "price": 530,
+        "days": 7,
+        "tons": 3
+      },
+      {
+        "yd": 40,
+        "price": 630,
+        "days": 7,
+        "tons": 4
+      }
+    ],
+    "delivery": 0,
+    "extraDay": 10,
+    "published": true
+  },
+  {
+    "id": "d7",
+    "company": "Golden Coast Containers",
+    "tagline": "Southern California bins",
+    "about": "Roll-off rentals for remodels, demolition and big cleanouts across the LA area.",
+    "phone": "(555) 010-1007",
+    "website": "example.com",
+    "metros": [
+      "lax"
+    ],
+    "sizes": [
+      {
+        "yd": 10,
+        "price": 395,
+        "days": 7,
+        "tons": 1
+      },
+      {
+        "yd": 20,
+        "price": 495,
+        "days": 7,
+        "tons": 2
+      },
+      {
+        "yd": 30,
+        "price": 595,
+        "days": 7,
+        "tons": 3
+      },
+      {
+        "yd": 40,
+        "price": 695,
+        "days": 7,
+        "tons": 4
+      }
+    ],
+    "delivery": 40,
+    "extraDay": 25,
+    "published": true
+  },
+  {
+    "id": "d8",
+    "company": "Maple Bin Rentals",
+    "tagline": "Greater Toronto Area",
+    "about": "Bin rentals for renovations and cleanouts. Bilingual service. Prices in CAD.",
+    "phone": "(555) 010-1008",
+    "website": "example.com",
+    "metros": [
+      "tor",
+      "mtl"
+    ],
+    "sizes": [
+      {
+        "yd": 10,
+        "price": 420,
+        "days": 7,
+        "tons": 1
+      },
+      {
+        "yd": 20,
+        "price": 520,
+        "days": 7,
+        "tons": 2
+      },
+      {
+        "yd": 30,
+        "price": 620,
+        "days": 7,
+        "tons": 3
+      },
+      {
+        "yd": 40,
+        "price": 720,
+        "days": 7,
+        "tons": 4
+      }
+    ],
+    "delivery": 0,
+    "extraDay": 20,
+    "published": true
+  },
+  {
+    "id": "d9",
+    "company": "Prairie Roll-Offs",
+    "tagline": "Calgary and area",
+    "about": "Dumpster rentals for acreages, builders and renovations. Prices in CAD.",
+    "phone": "(555) 010-1009",
+    "website": "example.com",
+    "metros": [
+      "cal"
+    ],
+    "sizes": [
+      {
+        "yd": 10,
+        "price": 410,
+        "days": 7,
+        "tons": 1
+      },
+      {
+        "yd": 20,
+        "price": 510,
+        "days": 7,
+        "tons": 2
+      },
+      {
+        "yd": 30,
+        "price": 610,
+        "days": 7,
+        "tons": 3
+      },
+      {
+        "yd": 40,
+        "price": 710,
+        "days": 7,
+        "tons": 4
+      }
+    ],
+    "delivery": 30,
+    "extraDay": 18,
+    "published": true
+  },
+  {
+    "id": "d10",
+    "company": "Pacific Bin Co",
+    "tagline": "Vancouver bins and haul-away",
+    "about": "Renovation bins and cleanouts across Metro Vancouver. Prices in CAD.",
+    "phone": "(555) 010-1010",
+    "website": "example.com",
+    "metros": [
+      "van"
+    ],
+    "sizes": [
+      {
+        "yd": 10,
+        "price": 440,
+        "days": 7,
+        "tons": 1
+      },
+      {
+        "yd": 20,
+        "price": 540,
+        "days": 7,
+        "tons": 2
+      },
+      {
+        "yd": 30,
+        "price": 640,
+        "days": 7,
+        "tons": 3
+      },
+      {
+        "yd": 40,
+        "price": 740,
+        "days": 7,
+        "tons": 4
+      }
+    ],
+    "delivery": 0,
+    "extraDay": 22,
+    "published": true
+  }
+]

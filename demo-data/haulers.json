@@ -1,0 +1,346 @@
+[
+  {
+    "id": "h1",
+    "name": "Big Tex Hauling",
+    "rating": 4.8,
+    "tier": "pro",
+    "wins": 14,
+    "reviews": 212,
+    "years": 7,
+    "states": [
+      "TX"
+    ],
+    "services": [
+      "Debris removal",
+      "Move-out cleanouts",
+      "Appliance haul-off"
+    ],
+    "bio": "Family-run hauling across DFW. Same-day pickups, fair prices, no surprise fees.",
+    "fleet": "2 lifted trucks, 16 ft trailer",
+    "insured": true,
+    "licensed": true
+  },
+  {
+    "id": "h2",
+    "name": "CleanSweep Crew",
+    "rating": 4.9,
+    "tier": "crew",
+    "wins": 11,
+    "reviews": 341,
+    "years": 9,
+    "states": [
+      "TX",
+      "AZ"
+    ],
+    "services": [
+      "Post-construction cleanup",
+      "Debris removal",
+      "Estate and garage cleanouts",
+      "Office and retail cleanouts",
+      "Demolition haul-off"
+    ],
+    "bio": "Commercial-grade crews for builders and property managers. We handle post-construction cleanup, debris, and full cleanouts on schedule.",
+    "fleet": "5 trucks, 2 dump trailers, 6-person crew",
+    "insured": true,
+    "licensed": true
+  },
+  {
+    "id": "h3",
+    "name": "Curb Kings",
+    "rating": 4.6,
+    "tier": "hauler",
+    "wins": 9,
+    "reviews": 88,
+    "years": 3,
+    "states": [
+      "GA"
+    ],
+    "services": [
+      "Move-out cleanouts",
+      "Appliance haul-off",
+      "Yard waste"
+    ],
+    "bio": "Quick curbside and driveway pickups around Atlanta.",
+    "fleet": "1 truck, 14 ft trailer",
+    "insured": true,
+    "licensed": false
+  },
+  {
+    "id": "h4",
+    "name": "Rusty's Junk Runs",
+    "rating": 4.4,
+    "tier": "hauler",
+    "wins": 7,
+    "reviews": 51,
+    "years": 2,
+    "states": [
+      "IL"
+    ],
+    "services": [
+      "Move-out cleanouts",
+      "Yard waste"
+    ],
+    "bio": "Honest, cheap, and on time in the Chicago suburbs.",
+    "fleet": "1 pickup, utility trailer",
+    "insured": false,
+    "licensed": false
+  },
+  {
+    "id": "h5",
+    "name": "NorthStar Haul",
+    "rating": 4.7,
+    "tier": "pro",
+    "wins": 5,
+    "reviews": 134,
+    "years": 5,
+    "states": [
+      "CO"
+    ],
+    "services": [
+      "Debris removal",
+      "Estate and garage cleanouts",
+      "Demolition haul-off"
+    ],
+    "bio": "Front Range hauling and demolition cleanup.",
+    "fleet": "2 trucks, dump trailer",
+    "insured": true,
+    "licensed": true
+  },
+  {
+    "id": "h6",
+    "name": "Dump Dawgs",
+    "rating": 4.5,
+    "tier": "hauler",
+    "wins": 4,
+    "reviews": 67,
+    "years": 4,
+    "states": [
+      "IN"
+    ],
+    "services": [
+      "Appliance haul-off",
+      "Yard waste",
+      "Move-out cleanouts"
+    ],
+    "bio": "Indianapolis metro junk removal with a smile.",
+    "fleet": "1 box truck",
+    "insured": true,
+    "licensed": false
+  },
+  {
+    "id": "h7",
+    "name": "Lone Star Loaders",
+    "rating": 4.9,
+    "tier": "pro",
+    "wins": 3,
+    "reviews": 176,
+    "years": 6,
+    "states": [
+      "TX"
+    ],
+    "services": [
+      "Estate and garage cleanouts",
+      "Move-out cleanouts",
+      "Debris removal"
+    ],
+    "bio": "Estate and garage cleanouts handled with care.",
+    "fleet": "3 trucks",
+    "insured": true,
+    "licensed": true
+  },
+  {
+    "id": "h8",
+    "name": "Maple Leaf Haulers",
+    "rating": 4.8,
+    "tier": "crew",
+    "wins": 2,
+    "reviews": 203,
+    "years": 8,
+    "states": [
+      "ON",
+      "QC"
+    ],
+    "services": [
+      "Post-construction cleanup",
+      "Debris removal",
+      "Office and retail cleanouts",
+      "Demolition haul-off"
+    ],
+    "bio": "Serving builders and landlords across Ontario and Quebec. Bilingual crews, scheduled cleanups.",
+    "fleet": "4 trucks, bin service",
+    "insured": true,
+    "licensed": true
+  },
+  {
+    "id": "h9",
+    "name": "Summit Debris Crew",
+    "rating": 4.9,
+    "tier": "crew",
+    "wins": 8,
+    "reviews": 189,
+    "years": 6,
+    "states": [
+      "CO"
+    ],
+    "services": [
+      "Post-construction cleanup",
+      "Demolition haul-off",
+      "Debris removal",
+      "Office and retail cleanouts"
+    ],
+    "bio": "Construction site cleanup and demo haul-off for contractors along the Front Range.",
+    "fleet": "3 trucks, 2 roll-off trailers",
+    "insured": true,
+    "licensed": true
+  },
+  {
+    "id": "h10",
+    "name": "Peachtree Haul Pros",
+    "rating": 4.7,
+    "tier": "crew",
+    "wins": 6,
+    "reviews": 154,
+    "years": 5,
+    "states": [
+      "GA"
+    ],
+    "services": [
+      "Post-construction cleanup",
+      "Debris removal",
+      "Move-out cleanouts",
+      "Office and retail cleanouts"
+    ],
+    "bio": "Property managers and builders trust us for turnovers and post-construction cleanup.",
+    "fleet": "4 trucks, 5-person crew",
+    "insured": true,
+    "licensed": true
+  },
+  {
+    "id": "h11",
+    "name": "Windy City Cleanouts",
+    "rating": 4.8,
+    "tier": "crew",
+    "wins": 10,
+    "reviews": 267,
+    "years": 10,
+    "states": [
+      "IL",
+      "IN"
+    ],
+    "services": [
+      "Post-construction cleanup",
+      "Estate and garage cleanouts",
+      "Office and retail cleanouts",
+      "Demolition haul-off"
+    ],
+    "bio": "Chicago commercial cleanouts, tenant turnovers, and construction debris.",
+    "fleet": "6 trucks, dumpster service",
+    "insured": true,
+    "licensed": true
+  },
+  {
+    "id": "h12",
+    "name": "Golden State Junk Squad",
+    "rating": 4.6,
+    "tier": "crew",
+    "wins": 5,
+    "reviews": 121,
+    "years": 4,
+    "states": [
+      "CA"
+    ],
+    "services": [
+      "Post-construction cleanup",
+      "Debris removal",
+      "Move-out cleanouts",
+      "Demolition haul-off"
+    ],
+    "bio": "Southern California remodel and demo cleanup, residential and commercial.",
+    "fleet": "3 trucks, 1 dump trailer",
+    "insured": true,
+    "licensed": true
+  },
+  {
+    "id": "h13",
+    "name": "Prairie Dump Runners",
+    "rating": 4.7,
+    "tier": "pro",
+    "wins": 3,
+    "reviews": 73,
+    "years": 4,
+    "states": [
+      "AB"
+    ],
+    "services": [
+      "Debris removal",
+      "Yard waste",
+      "Move-out cleanouts"
+    ],
+    "bio": "Calgary and area junk and yard waste pickup.",
+    "fleet": "2 trucks",
+    "insured": true,
+    "licensed": false
+  },
+  {
+    "id": "h14",
+    "name": "Empire Curb Crew",
+    "rating": 4.5,
+    "tier": "hauler",
+    "wins": 6,
+    "reviews": 59,
+    "years": 3,
+    "states": [
+      "NY"
+    ],
+    "services": [
+      "Appliance haul-off",
+      "Move-out cleanouts"
+    ],
+    "bio": "Quick, careful curbside and walk-up pickups.",
+    "fleet": "1 van, 1 truck",
+    "insured": true,
+    "licensed": false
+  },
+  {
+    "id": "h15",
+    "name": "Pacific Rim Hauling",
+    "rating": 4.8,
+    "tier": "pro",
+    "wins": 4,
+    "reviews": 109,
+    "years": 6,
+    "states": [
+      "BC"
+    ],
+    "services": [
+      "Post-construction cleanup",
+      "Debris removal",
+      "Estate and garage cleanouts"
+    ],
+    "bio": "Vancouver-area cleanups and construction debris hauling.",
+    "fleet": "2 trucks, dump trailer",
+    "insured": true,
+    "licensed": true
+  },
+  {
+    "id": "h16",
+    "name": "Sonoran Haul Co",
+    "rating": 4.6,
+    "tier": "hauler",
+    "wins": 3,
+    "reviews": 44,
+    "years": 2,
+    "states": [
+      "AZ"
+    ],
+    "services": [
+      "Yard waste",
+      "Debris removal",
+      "Appliance haul-off"
+    ],
+    "bio": "Phoenix valley junk removal at fair prices.",
+    "fleet": "1 truck, trailer",
+    "insured": false,
+    "licensed": false
+  }
+]

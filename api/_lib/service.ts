@@ -16,7 +16,7 @@ export async function closeExpired(db: Db) {
 }
 
 export type Sort = 'ending' | 'new' | 'low' | 'near'
-export interface ListQuery { metro?: string; radius?: number; category?: string; commercial?: boolean; q?: string; sort?: string; limit?: number; offset?: number; since?: string }
+export interface ListQuery { metro?: string; radius?: number; category?: string; commercial?: boolean; q?: string; sort?: string; limit?: number; offset?: number; since?: string; state?: string }
 
 const likeEscape = (v: string) => v.replace(/[\\%_]/g, '\\$&')
 
@@ -49,9 +49,10 @@ export async function listListings(db: Db, q: ListQuery) {
         and ($1::text is null or $4::int is null or jj.miles(m.lat, m.lng, s.lat, s.lng) <= $4)
         and ($7::text is null or s.title ilike $7 or s.description ilike $7 or s.category ilike $7)
         and ($8::timestamptz is null or s.created_at > $8)
+        and ($9::text is null or s.metro_id in (select id from jj.metros where region = $9))
       order by ${order[sort]}, s.id
       limit $5 offset $6`,
-    [q.metro ?? null, q.category ?? null, q.commercial ?? false, q.radius ?? null, limit, offset, term ? `%${likeEscape(term)}%` : null, since],
+    [q.metro ?? null, q.category ?? null, q.commercial ?? false, q.radius ?? null, limit, offset, term ? `%${likeEscape(term)}%` : null, since, q.state ?? null],
   )
   return { listings: rows, total: rows[0]?.total ?? 0 }
 }
@@ -157,7 +158,7 @@ export async function addSearch(db: Db, id: string, b: Record<string, unknown>) 
   const label = str(b.label, 'Label', 1, 80)
   const radius = typeof b.radius_mi === 'number' ? b.radius_mi : 25
   const rows = await db.query('select * from jj.add_search($1,$2,$3,$4,$5,$6)', [
-    id, label, typeof b.q === 'string' ? b.q : '', typeof b.category === 'string' ? b.category : 'All', typeof b.metro_id === 'string' ? b.metro_id : null, int(radius, 'Radius', 5, 150),
+    id, label, typeof b.q === 'string' ? b.q : '', typeof b.category === 'string' ? b.category : 'All', typeof b.metro_id === 'string' ? b.metro_id : null, int(radius, 'Radius', 5, 3000),
   ])
   return rows[0]
 }

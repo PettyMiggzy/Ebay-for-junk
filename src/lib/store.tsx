@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react'
 import type { Bid, CrewMember, DumpsterPage, Lead, Listing, Notice, Prefs, Profile, Role, SavedSearch, Tier, Toast } from './types'
-import { EARLY_MS, FAKE_HAULERS, METROS, TIERS, defaultSizes, floorFor, makeDemo, makeListing, makeSeed, metroById, tierRank } from './data'
+import { DEMO } from './demo'
+import { EARLY_MS, maxNextBid, bidStep, FAKE_HAULERS, METROS, TIERS, defaultSizes, floorFor, makeDemo, makeListing, makeSeed, metroById, tierRank } from './data'
 import { miles, uid } from './util'
 import { LEGAL_VERSION } from './legal'
 
@@ -93,7 +94,7 @@ function reducer(s: State, a: Action): State {
     case 'lead':
       return { ...s, leads: [a.lead, ...s.leads].slice(0, 200) }
     case 'reset':
-      return { profile: s.profile, listings: makeDemo(makeSeed(a.now), a.now).listings, notices: [], leads: s.leads }
+      return { profile: s.profile, listings: DEMO ? makeDemo(makeSeed(a.now), a.now).listings : [], notices: [], leads: s.leads }
   }
 }
 
@@ -102,7 +103,7 @@ function load(): State {
     const raw = localStorage.getItem(KEY)
     if (raw) {
       const s = JSON.parse(raw) as State
-      if (s && Array.isArray(s.listings) && s.listings.length) {
+      if (s && Array.isArray(s.listings) && (s.listings.length || !DEMO)) {
         const pr = s.profile ? ({ email: '', channels: { email: false, sms: false }, consent: {}, saved: [], watching: [], searches: [], lastVisit: Date.now() - 6 * 3600000, pub: { bio: '', services: [], states: [], insured: false, licensed: false, fleet: '' }, ...(s.profile as Partial<Profile>) } as Profile) : null
         return { profile: pr ?? guestProfile(), listings: s.listings, notices: s.notices ?? [], leads: s.leads ?? [] }
       }
@@ -110,7 +111,7 @@ function load(): State {
   } catch {
     /* ignore */
   }
-  const d = makeDemo(makeSeed(Date.now()), Date.now())
+  const d = DEMO ? makeDemo(makeSeed(Date.now()), Date.now()) : { listings: [], leads: [] }
   return { profile: guestProfile(), listings: d.listings, notices: [], leads: d.leads }
 }
 
@@ -131,6 +132,8 @@ interface Ctx {
   now: number
   toasts: Toast[]
   distance: (l: Listing) => number
+  /** True when the listing is inside this user's state rule and service radius. */
+  inReach: (l: Listing) => boolean
   maxRadius: number
   gate: (l: Listing, now: number) => Gate
   login: (name: string, role: Role, metroId: string, email: string, biz?: { company: string; industry: string }) => void
@@ -189,6 +192,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const metro = profile ? metroById(profile.metroId) : METROS[0]
   const maxRadius = profile ? TIERS[profile.tier].radius : 10
   const distance = useCallback((l: Listing) => miles(metro.lat, metro.lng, l.lat, l.lng), [metro])
+  // Only Crew works outside its home state or province.
+  const inState = useCallback((l: Listing) => profile?.tier === 'crew' || l.region === metro.region, [profile?.tier, metro])
+  const inReach = useCallback((l: Listing) => !!profile && inState(l) && distance(l) <= Math.min(profile.radius, maxRadius), [profile, inState, distance, maxRadius])
 
   // auction clock + simulated competing haulers
   useEffect(() => {
@@ -210,9 +216,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const l = pool[Math.floor(Math.random() * pool.length)]
       if (l) {
         const low = lowBid(l) ?? l.getItNow
-        const next = Math.round((low - rand(5, 15)) / 5) * 5
+        const next = Math.round((low - Math.max(rand(5, 15), bidStep(low))) / 5) * 5
         const h = FAKE_HAULERS[Math.floor(Math.random() * FAKE_HAULERS.length)]
-        if (next >= l.floor && next < low) {
+        if (next >= l.floor && next <= maxNextBid(low, l.floor) && next < low) {
           dispatch({ t: 'bid', id: l.id, bid: { id: uid(), haulerId: h.id, haulerName: h.name, rating: h.rating, tier: h.tier, amount: next, at: Date.now() } })
           const mine = p && l.bids.some((b) => b.haulerId === p.id)
           const myLow = p ? Math.min(...l.bids.filter((b) => b.haulerId === p.id).map((b) => b.amount)) : Infinity
@@ -227,12 +233,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const p = s.profile
       const m = p && Math.random() < 0.7 ? metroById(p.metroId) : METROS[Math.floor(Math.random() * METROS.length)]
       const l = makeListing(Math.random, Date.now(), m, { earlyMinutes: 0 })
-      const inRange = p ? miles(metroById(p.metroId).lat, metroById(p.metroId).lng, l.lat, l.lng) <= p.radius : false
+      const inRange = p ? (p.tier === 'crew' || l.region === metroById(p.metroId).region) && miles(metroById(p.metroId).lat, metroById(p.metroId).lng, l.lat, l.lng) <= p.radius : false
       dispatch({ t: 'spawn', listing: l, notice: inRange ? { id: uid(), at: Date.now(), listingId: l.id, text: `New: ${l.title} · ${l.area} ${l.city}, ${l.region}` } : undefined })
       setTimeout(spawn, rand(40000, 70000))
     }
-    const t1 = setTimeout(simBid, 6000)
-    const t2 = setTimeout(spawn, 25000)
+    const t1 = DEMO ? setTimeout(simBid, 6000) : undefined
+    const t2 = DEMO ? setTimeout(spawn, 25000) : undefined
     return () => {
       alive = false
       clearInterval(clock)
@@ -249,16 +255,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (profile.role !== 'hauler') return { ok: false, reason: 'You are in Posting mode', cta: 'haulermode' }
       if (profile.tier === 'free') return { ok: false, reason: 'Subscribe to start bidding', cta: 'pricing' }
       if (isEarly(l, n) && tierRank(profile.tier) < tierRank('pro')) return { ok: false, reason: 'Early access: Pro and Crew bid first', cta: 'pricing' }
+      if (!inState(l)) return { ok: false, reason: `Outside ${metro.region}. Crew works every state and province`, cta: 'pricing' }
       if (distance(l) > Math.min(profile.radius, maxRadius)) return { ok: false, reason: 'Outside your service radius', cta: 'pricing' }
       return { ok: true }
     },
-    [profile, distance, maxRadius],
+    [profile, distance, maxRadius, inState, metro],
   )
 
   const value = useMemo<Ctx>(() => {
     const byId = (id: string) => sref.current.listings.find((l) => l.id === id)
     return {
-      state, profile, now, toasts, distance, maxRadius, gate, toast,
+      state, profile, now, toasts, distance, inReach, maxRadius, gate, toast,
       acceptTerms: () => dispatch({ t: 'profile', patch: { terms: { at: Date.now(), v: LEGAL_VERSION } } }),
       saveChannel: (ch, on, value) => {
         const p = sref.current.profile!
@@ -318,6 +325,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (!Number.isFinite(amount) || amount !== Math.floor(amount)) return { ok: false, error: 'Enter a whole-dollar amount' }
         const low = currentPrice(l)
         if (amount >= low) return { ok: false, error: `Bid must be under ${'$' + low}` }
+        if (amount > maxNextBid(low, l.floor)) return { ok: false, error: `Beat the low bid by at least ${'$' + bidStep(low)} (2%). Bid ${'$' + maxNextBid(low, l.floor)} or less` }
         if (amount < l.floor) return { ok: false, error: `Lowest allowed bid is ${'$' + l.floor}` }
         dispatch({ t: 'bid', id, bid: { id: uid(), haulerId: p.id, haulerName: p.name, rating: 4.7, tier: p.tier, amount, at: Date.now() } })
         if (p.tier === 'crew') dispatch({ t: 'profile', patch: { featuredShown: p.featuredShown + 1 } })
@@ -358,8 +366,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
             dispatch({ t: 'bid', id: listing.id, bid: { id: uid(), haulerId: h.id, haulerName: h.name, rating: h.rating, tier: h.tier, amount: amt, at: Date.now() } })
             toast(`New bid on "${listing.title}": ${'$' + amt}`, 'info')
           }, delay)
-        bidFor(9000, 0.88)
-        bidFor(22000, 0.76)
+        if (DEMO) {
+          bidFor(9000, 0.88)
+          bidFor(22000, 0.76)
+        }
         return listing.id
       },
       addCrew: (name, role) => {
