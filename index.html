@@ -1,23 +1,62 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
 <title>Junk Junkies</title>
 <style>
-:root{--g:#39ff14;--bg:#050505;--fg:#fff}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,sans-serif}
+:root{--g:#39ff14;--bg:#000;--fg:#fff}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,Segoe UI,sans-serif}
 .stripe{height:14px;background:repeating-linear-gradient(135deg,var(--g) 0 14px,#000 14px 28px)}
 header,section{max-width:1100px;margin:0 auto;padding:24px 16px}
-img{width:100%;height:auto;display:block;border-radius:12px}
-h2{font-family:Impact,'Arial Narrow',sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--g)}
+img,video{width:100%;height:auto;display:block}
+.round{border-radius:12px}
+h2{font-family:Impact,'Arial Narrow',sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--g);margin:0 0 12px}
 .grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
 p{opacity:.75}
+.tag{text-align:center;margin:0}
+/* splash */
+#splash{position:fixed;inset:0;z-index:99;background:#000;display:flex;align-items:center;justify-content:center;transition:opacity .6s}
+#splash.off{opacity:0;pointer-events:none}
+#splash video{width:100%;height:100%;object-fit:cover}
+.sbtn{position:absolute;top:max(16px,env(safe-area-inset-top));padding:10px 16px;border:2px solid var(--g);background:rgba(0,0,0,.6);color:var(--g);font:700 14px/1 Impact,'Arial Narrow',sans-serif;letter-spacing:.1em;text-transform:uppercase;border-radius:6px;cursor:pointer}
+#skip{right:16px}#snd{left:16px}
+.sbtn:focus-visible{outline:3px solid #fff}
 </style></head><body>
+
+<div id="splash" role="dialog" aria-label="Junk Junkies intro">
+  <video id="sv" autoplay muted playsinline preload="auto" poster="brand/hero/hero-ram-primary.png">
+    <source src="brand/hero/hero-ram-kling-o3.mp4" type="video/mp4">
+  </video>
+  <button class="sbtn" id="snd" type="button">Sound on</button>
+  <button class="sbtn" id="skip" type="button">Enter</button>
+</div>
+
 <div class="stripe"></div>
-<header><img src="brand/logo-master.png" alt="Junk Junkies" style="max-width:520px;margin:auto"><p style="text-align:center">Junk pickup marketplace · USA &amp; Canada</p></header>
-<section><h2>Hero</h2><video controls autoplay muted loop playsinline poster="brand/hero/hero-ram-primary.png" style="width:100%;border-radius:12px"><source src="brand/hero/hero-ram-veo31.mp4" type="video/mp4"></video><p>Alt cut: <a style="color:#39ff14" href="brand/hero/hero-ram-kling-o3.mp4">Kling O3</a></p></section>
+<header>
+  <video class="logo-anim" id="logo" autoplay muted playsinline loop preload="auto" poster="brand/logo-master.png" style="max-width:960px;margin:auto">
+    <source src="brand/logo-anim/logo-crew-kling.mp4" type="video/mp4">
+  </video>
+  <p class="tag">Junk pickup marketplace · USA &amp; Canada</p>
+</header>
 <div class="stripe"></div>
 <section><h2>App screens</h2><div class="grid">
-<img src="brand/mockups/01-feed-and-bid.png" alt=""><img src="brand/mockups/02-free-lookie-loo.png" alt="">
-<img src="brand/mockups/03-hauler-tier.png" alt=""><img src="brand/mockups/04-pro-tier.png" alt="">
-<img src="brand/mockups/05-crew-tier.png" alt=""><img src="brand/mockups/06-customer-post-job.png" alt="">
-<img src="brand/mockups/07-pricing-tiers.png" alt=""></div></section>
+<img class="round" src="brand/mockups/01-feed-and-bid.png" alt="Feed and bid screens"><img class="round" src="brand/mockups/02-free-lookie-loo.png" alt="Free tier">
+<img class="round" src="brand/mockups/03-hauler-tier.png" alt="Hauler tier"><img class="round" src="brand/mockups/04-pro-tier.png" alt="Pro tier">
+<img class="round" src="brand/mockups/05-crew-tier.png" alt="Crew tier"><img class="round" src="brand/mockups/06-customer-post-job.png" alt="Post a job">
+<img class="round" src="brand/mockups/07-pricing-tiers.png" alt="Pricing"></div></section>
+
+<script>
+(function(){
+  var sp=document.getElementById('splash'),v=document.getElementById('sv');
+  function enter(){sp.classList.add('off');try{sessionStorage.setItem('jj_splash','1')}catch(e){};setTimeout(function(){sp.style.display='none';v.pause()},700)}
+  try{if(sessionStorage.getItem('jj_splash')){sp.style.display='none';v.pause();return}}catch(e){}
+  v.addEventListener('ended',enter);
+  v.addEventListener('error',enter);
+  document.getElementById('skip').onclick=enter;
+  document.getElementById('snd').onclick=function(){v.muted=!v.muted;this.textContent=v.muted?'Sound on':'Sound off';v.play().catch(function(){})};
+  v.play().catch(function(){});
+  setTimeout(enter,15000);
+})();
+</script>
 </body></html>
