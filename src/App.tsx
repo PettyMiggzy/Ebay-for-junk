@@ -1,9 +1,9 @@
-import { Link, Navigate, Route, Routes } from 'react-router-dom'
+import { Link, Route, Routes } from 'react-router-dom'
 import Layout, { Splash } from './components/Layout'
-import { useApp } from './lib/store'
 import { useSeo } from './lib/seo'
 import { lazy, Suspense } from 'react'
 import Welcome from './pages/Welcome'
+import Home from './pages/Home'
 const Browse = lazy(() => import('./pages/Browse'))
 const JobDetail = lazy(() => import('./pages/JobDetail'))
 const Post = lazy(() => import('./pages/Post'))
@@ -19,11 +19,6 @@ const Dumpsters = lazy(() => import('./pages/Dumpsters'))
 const DumpsterProfile = lazy(() => import('./pages/Dumpsters').then((m) => ({ default: m.DumpsterProfile })))
 const City = lazy(() => import('./pages/City'))
 
-function Gate({ children }: { children: React.ReactNode }) {
-  const { profile } = useApp()
-  return profile ? <>{children}</> : <Welcome />
-}
-
 function NotFound() {
   useSeo('Page not found', 'That page could not be found.', { noindex: true })
   return <div className="card empty"><h3 className="stencil">Dead end</h3><p className="dim">That page got hauled away.</p><Link className="btn" to="/">Back to jobs</Link></div>
@@ -35,12 +30,14 @@ export default function App() {
       <Splash />
       <Routes>
         <Route element={<Layout />}>
-          <Route index element={<Gate><HomeRoute /></Gate>} />
-          <Route path="job/:id" element={<Gate><JobDetail /></Gate>} />
-          <Route path="post" element={<Gate><Post /></Gate>} />
-          <Route path="my/:id" element={<Gate><MyListing /></Gate>} />
-          <Route path="dashboard" element={<Gate><Dashboard /></Gate>} />
-          <Route path="account" element={<Gate><Account /></Gate>} />
+          <Route index element={<Home />} />
+          <Route path="jobs" element={<Browse />} />
+          <Route path="join" element={<Welcome />} />
+          <Route path="job/:id" element={<JobDetail />} />
+          <Route path="post" element={<Post />} />
+          <Route path="my/:id" element={<MyListing />} />
+          <Route path="dashboard" element={<Dashboard />} />
+          <Route path="account" element={<Account />} />
           <Route path="haulers" element={<Haulers />} />
           <Route path="hauler/:id" element={<HaulerProfile />} />
           <Route path="pricing" element={<Pricing />} />
@@ -56,10 +53,3 @@ export default function App() {
   )
 }
 
-function HomeRoute() {
-  const { profile, state } = useApp()
-  if (profile!.role === 'hauler') return <Browse />
-  if (profile!.role === 'dumpster') return <Navigate to="/dashboard" replace />
-  const hasJobs = state.listings.some((l) => l.ownerId === profile!.id)
-  return <Navigate to={hasJobs ? '/dashboard' : '/post'} replace />
-}

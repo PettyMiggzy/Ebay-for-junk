@@ -168,3 +168,10 @@ label{display:grid;gap:6px;font-size:.9rem}
 .landing section{margin:26px 0}.steps{padding-left:20px;display:grid;gap:8px}.lead{font-size:1.1rem;color:#ddd}
 .tier.pop-lite{margin-top:18px;border-color:var(--g)}
 .welcome .logo-anim{display:block;width:100%;max-width:640px;margin:0 auto;-webkit-mask-image:radial-gradient(ellipse at center,#000 60%,transparent 100%);mask-image:radial-gradient(ellipse at center,#000 60%,transparent 100%)}
+.pbar{background:#0d1a0b;border-bottom:1px solid #1f3a1a;font-size:.8rem;padding:6px 0}.pbar select{padding:4px 8px;width:auto;font-size:.8rem}.pbar label{display:flex;align-items:center;gap:6px;font-size:.8rem}
+.pbar-show{position:fixed;left:10px;bottom:84px;z-index:45;background:#0d1a0b;border:1px solid var(--g);color:var(--g);border-radius:99px;padding:6px 12px;font:400 .7rem Anton;letter-spacing:.08em;text-transform:uppercase;cursor:pointer}
+.sm-btn{padding:7px 12px;font-size:.85rem;white-space:nowrap}
+.cta-grid{display:grid;gap:10px;grid-template-columns:1fr;max-width:520px;margin:14px auto}@media(min-width:640px){.cta-grid{grid-template-columns:1fr 1fr}}
+.join-logo{width:70%;max-width:320px;height:auto;margin:0 auto}
+@media(min-width:900px){.pbar-show{bottom:20px}}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}

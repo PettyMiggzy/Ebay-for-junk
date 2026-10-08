@@ -15,7 +15,6 @@ export default function Pricing() {
   const [pick, setPick] = useState<Tier | null>(null)
   const cur = profile?.tier ?? 'free'
   const go = (t: Tier) => {
-    if (!profile) return nav('/')
     if (t === cur) return
     if (t === 'free') { setTier('free'); toast('Switched to Lookie-Loo', 'info'); return }
     setPick(t)
@@ -50,7 +49,7 @@ export default function Pricing() {
         <div className="price num">$99.99<span className="dim sm">/mo</span></div>
         <p className="dim">Your own page on Junk Junkies: service cities, dumpster sizes and prices, your phone and website, and customer quote requests sent straight to you.</p>
         <ul className="feat"><li><Icon n="check" s={16} c="var(--g)" /> Your own company page</li><li><Icon n="check" s={16} c="var(--g)" /> Pick your service cities</li><li><Icon n="check" s={16} c="var(--g)" /> List sizes, prices and rental days</li><li><Icon n="check" s={16} c="var(--g)" /> Quote requests in your dashboard</li></ul>
-        <div className="row gap wrap"><Link className="btn" to={profile ? '/account' : '/'}>{profile ? 'Switch to a partner account' : 'Create a partner account'}</Link><Link className="btn ghost" to="/dumpsters">See dumpster rentals</Link></div>
+        <div className="row gap wrap"><Link className="btn" to={profile?.guest ? '/join' : '/account'}>{profile?.guest ? 'Create a partner account' : 'Switch to a partner account'}</Link><Link className="btn ghost" to="/dumpsters">See dumpster rentals</Link></div>
       </section>
       <Modal open={!!pick} onClose={() => setPick(null)} title={pick ? `${TIERS[pick].name} plan` : ''}>
         {pick && (

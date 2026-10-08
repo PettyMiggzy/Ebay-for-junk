@@ -33,7 +33,7 @@ export default function City() {
     <div className="city">
       <h1 className="stencil title">Junk removal in {name}</h1>
       <p className="lead">Post photos of what you need hauled, set the most you will pay, and local {m.city} haulers bid it down. Lowest bid wins. No phone tag, no waiting for a quote.</p>
-      <div className="row gap wrap"><Link className="btn lg" to="/">Post your junk free</Link><Link className="btn ghost lg" to="/haulers">Find a hauler in {m.region}</Link></div>
+      <div className="row gap wrap"><Link className="btn lg" to="/post">Post your junk free</Link><Link className="btn ghost lg" to="/haulers">Find a hauler in {m.region}</Link></div>
       <Stripe />
       <section className="stats">
         <div className="card"><div className="dim xs stencil">OPEN JOBS</div><div className="huge num">{open}</div></div>

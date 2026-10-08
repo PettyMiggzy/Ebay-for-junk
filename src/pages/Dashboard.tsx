@@ -81,7 +81,7 @@ function BusinessDash() {
   const spend = awarded.reduce((s, l) => s + (l.winner?.amount ?? 0), 0)
   return (
     <div className="dash">
-      <div className="row between wrap"><div><h1 className="stencil title">{profile!.company || profile!.name}</h1><div className="dim">{profile!.industry}</div></div><Link className="btn" to="/post">Post a business job</Link></div>
+      <div className="row between wrap"><div><h1 className="stencil title">{profile!.company || (profile!.guest ? 'Your business' : profile!.name)}</h1><div className="dim">{profile!.industry || 'General contractor'}</div></div><Link className="btn" to="/post">Post a business job</Link></div>
       <section className="stats">
         <div className="card"><div className="dim xs stencil">OPEN JOBS</div><div className="huge num">{open}</div></div>
         <div className="card"><div className="dim xs stencil">AWARDED</div><div className="huge num">{awarded.length}</div></div>
@@ -162,7 +162,7 @@ function ActiveBids() {
   return (
     <section>
       <h3 className="stencil">Active bids</h3>
-      {s.active.length === 0 ? <div className="card empty"><p className="dim">No active bids. <Link to="/">Find a job</Link></p></div> : (
+      {s.active.length === 0 ? <div className="card empty"><p className="dim">No active bids. <Link to="/jobs">Find a job</Link></p></div> : (
         <div className="stack">{s.active.map((l) => {
           const mine = Math.min(...l.bids.filter((b) => b.haulerId === profile!.id).map((b) => b.amount))
           const lowest = mine === lowBid(l)
@@ -189,7 +189,7 @@ function Stats() {
       <div className="card"><div className="dim xs stencil">WON</div><div className="huge num">{s.won}<span className="dim sm"> jobs</span></div><div className="dim">{money(s.earned)} earned</div></div>
       <div className="card center"><div className="dim xs stencil">WIN RATE</div><Ring pct={s.winRate} label="Win rate" /></div>
       <div className="card"><div className="dim xs stencil">RATING</div><div className="huge num">{s.rating}</div><Stars v={s.rating} n={s.reviews} /></div>
-      <div className="card"><div className="dim xs stencil">SAVED SEARCH</div><Link to="/" className="chip">{m.city} · {profile!.radius} mi</Link></div>
+      <div className="card"><div className="dim xs stencil">SAVED SEARCH</div><Link to="/jobs" className="chip">{m.city} · {profile!.radius} mi</Link></div>
     </section>
   )
 }

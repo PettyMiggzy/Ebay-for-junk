@@ -5,12 +5,14 @@ import { currentPrice, isEarly, useApp } from '../lib/store'
 import { money } from '../lib/util'
 import { ListingCard, Stripe } from '../components/ui'
 import Icon from '../components/Icon'
+import { useSeo } from '../lib/seo'
 
 export default function Browse() {
   const { state, profile, now, distance, maxRadius, setMetro, setRadius } = useApp()
   const [cat, setCat] = useState('All')
   const [sort, setSort] = useState('ending')
   const [q, setQ] = useState('')
+  useSeo('Browse junk removal jobs', 'Browse open junk removal and cleanup jobs near you and bid.', { noindex: true })
   const radius = Math.min(profile!.radius, maxRadius)
 
   const inRange = useMemo(
@@ -36,6 +38,7 @@ export default function Browse() {
 
   return (
     <div>
+      <h1 className="sr-only">Open junk removal jobs near {metroById(profile!.metroId).city}</h1>
       <section className="hero-stat">
         <div className="dim stencil xs">NEAR {metro.city.toUpperCase()}, {metro.region}</div>
         <div className="huge">{publicJobs.length} <span className="stencil">jobs open</span> · {money(total)} <span className="stencil">up for grabs</span></div>

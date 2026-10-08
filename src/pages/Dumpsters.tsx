@@ -41,7 +41,7 @@ export default function Dumpsters() {
     <div>
       <h1 className="stencil title">Dumpster rentals</h1>
       <p className="dim">Find a roll-off dumpster company near you, compare sizes and prices, and request a quote. Rental companies get their own page on Junk Junkies.</p>
-      <div className="row gap wrap"><Link className="btn" to={profile ? '/dashboard' : '/'}>List your dumpster company · $99.99/mo</Link><Link className="btn ghost" to="/pricing">See pricing</Link></div>
+      <div className="row gap wrap"><Link className="btn" to={profile?.guest ? '/join' : '/account'}>List your dumpster company · $99.99/mo</Link><Link className="btn ghost" to="/pricing">See pricing</Link></div>
       <Stripe />
       <div className="filters four">
         <label className="fl">City<select value={metro} onChange={(e) => setMetro(e.target.value)}><option value="">All cities</option>{metros.map((m) => <option key={m.id} value={m.id}>{m.city}, {m.region}</option>)}</select></label>

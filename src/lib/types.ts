@@ -96,6 +96,7 @@ export interface Profile {
   saved: string[]
   dumpster?: DumpsterPage
   terms?: Consent
+  guest?: boolean
   channels: { email: boolean; sms: boolean }
   consent: { email?: Consent; sms?: Consent }
   role: Role

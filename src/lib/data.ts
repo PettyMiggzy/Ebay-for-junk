@@ -1,4 +1,4 @@
-import type { Bid, DumpsterPage, Listing, Metro, Tier } from './types'
+import type { Bid, DumpsterPage, Lead, Listing, Metro, Tier } from './types'
 import { uid } from './util'
 
 export const METROS: Metro[] = [
@@ -181,3 +181,35 @@ export const DUMPSTERS: DumpsterPage[] = [
 
 export const metroSlug = (m: Metro) => `${m.city.toLowerCase().replace(/\s+/g, '-')}-${m.region.toLowerCase()}`
 export const metroBySlug = (slug?: string) => METROS.find((m) => metroSlug(m) === slug)
+
+/** Sample activity for the preview guest so every dashboard looks lived-in. */
+export function makeDemo(base: Listing[], now: number): { listings: Listing[]; leads: Lead[] } {
+  const r = rng(77)
+  const me = { id: 'me', name: 'Guest' }
+  const dal = METROS.find((m) => m.id === 'dal')!
+  const pool = base.filter((l) => l.city === 'Dallas' && !l.commercial && l.bids.length > 0 && now - l.createdAt > 20 * 60000 && l.endsAt - now > 3 * 3600000)
+  const myBid = (l: Listing, amount: number, ago: number): Bid => ({ id: uid(), haulerId: me.id, haulerName: me.name, rating: 4.7, tier: 'pro', amount, at: now - ago * 60000 })
+  const mutated = new Map<string, Listing>()
+  pool.slice(0, 3).forEach((l, i) => {
+    const low = Math.min(...l.bids.map((b) => b.amount))
+    const amt = i === 1 ? low + 10 : Math.max(l.floor, low - (i === 0 ? 5 : 10))
+    mutated.set(l.id, { ...l, bids: [...l.bids, myBid(l, amt, 20 + i * 35)] })
+  })
+  const bidders = FAKE_HAULERS.slice(0, 6)
+  const mk = (l: Listing, prices: number[]): Listing => ({
+    ...l, ownerId: me.id, ownerName: me.name, createdAt: now - 3 * 3600000, endsAt: now + 21 * 3600000,
+    bids: prices.map((p, k): Bid => { const h = bidders[(k * 2 + 1) % bidders.length]; return { id: uid(), haulerId: h.id, haulerName: h.name, rating: h.rating, tier: h.tier, amount: p, at: now - (150 - k * 40) * 60000 } }),
+  })
+  const a = makeListing(r, now, dal, { tpl: 0 }); const b = makeListing(r, now, dal, { tpl: 3 }); const c = makeCommercial(r, now, dal, 0)
+  const mine = [
+    mk({ ...a, getItNow: 160, floor: floorFor(160) }, [145, 125, 110]),
+    mk({ ...b, getItNow: 150, floor: floorFor(150) }, [135, 120]),
+    { ...mk({ ...c, getItNow: 900, floor: floorFor(900) }, [820, 740]), commercial: { company: 'Your business', recurring: 'Monthly' } },
+  ] as Listing[]
+  const leads: Lead[] = [
+    { id: uid(), dumpsterId: 'me', name: 'Marcus T.', phone: '(214) 555-0147', email: '', metroId: 'dal', size: 20, start: '', message: 'Kitchen remodel, need it dropped Friday.', at: now - 40 * 60000 },
+    { id: uid(), dumpsterId: 'me', name: 'Dana R.', phone: '(214) 555-0182', email: 'dana@example.com', metroId: 'dal', size: 30, start: '', message: 'Roof tear-off, about a week.', at: now - 5 * 3600000 },
+    { id: uid(), dumpsterId: 'me', name: 'Sam K.', phone: '(972) 555-0119', email: '', metroId: 'dal', size: 10, start: '', message: 'Garage cleanout.', at: now - 26 * 3600000 },
+  ]
+  return { listings: [...mine, ...base.map((l) => mutated.get(l.id) ?? l)], leads }
+}

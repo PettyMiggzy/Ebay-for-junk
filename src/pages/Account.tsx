@@ -44,13 +44,14 @@ export default function Account() {
   return (
     <div className="acct">
       <h1 className="stencil title">Account</h1>
+      {p.guest && <div className="card form"><b className="stencil">You are previewing as a guest</b><p className="dim sm">Everything works without an account while we build. Create one to save your name, city and alert choices.</p><Link className="btn" to="/join">Create an account</Link></div>}
       <div className="card form">
         <div className="row between"><b>{p.name}</b><TierBadge tier={p.tier} /></div>
         <label>Home city<select value={p.metroId} onChange={(e) => setMetro(e.target.value)}>{METROS.map((m) => <option key={m.id} value={m.id}>{m.city}, {m.region} ({m.country})</option>)}</select></label>
         <label>Account type<select value={p.role} onChange={(e) => { setRole(e.target.value as never); toast('Account type updated', 'ok') }}>
           <option value="hauler">Hauler</option><option value="customer">Homeowner / customer</option><option value="commercial">Business (builder, property manager)</option><option value="dumpster">Dumpster rental company</option>
         </select></label>
-        <div className="dim xs">Terms accepted {when(p.terms?.at)}</div>
+        {p.terms && <div className="dim xs">Terms accepted {when(p.terms.at)}</div>}
       </div>
 
       {p.role === 'hauler' && rank >= tierRank('hauler') && (
@@ -114,7 +115,7 @@ export default function Account() {
       <h3 className="stencil">Preview controls</h3>
       <div className="card form">
         <label>Switch plan to try features<select value={p.tier} onChange={(e) => setTier(e.target.value as never)}>{Object.entries(TIERS).map(([k, v]) => <option key={k} value={k}>{v.name}</option>)}</select></label>
-        <div className="row gap wrap"><button className="btn ghost" onClick={() => { resetDemo(); toast('Listings reset', 'info') }}>Reset listings</button><button className="btn ghost" onClick={() => { logout(); nav('/') }}>Sign out</button></div>
+        <div className="row gap wrap"><button className="btn ghost" onClick={() => { resetDemo(); toast('Listings reset', 'info') }}>Reset listings</button>{!p.guest && <button className="btn ghost" onClick={() => { logout(); nav('/') }}>Sign out</button>}</div>
       </div>
     </div>
   )

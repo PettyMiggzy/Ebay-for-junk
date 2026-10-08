@@ -91,7 +91,7 @@ export function NoticeBar() {
 
 function TermsGate() {
   const { profile, acceptTerms } = useApp()
-  if (!profile || profile.terms?.v === LEGAL_VERSION) return null
+  if (!profile || profile.guest || profile.terms?.v === LEGAL_VERSION) return null
   return (
     <div className="scrim">
       <div className="modal" role="dialog" aria-modal="true" aria-label="Terms">
@@ -114,6 +114,27 @@ export function Toasts() {
   )
 }
 
+function PreviewBar() {
+  const { profile, setRole, setTier } = useApp()
+  const [off, setOff] = useState(() => get('jj_pbar_off') === '1')
+  if (!profile) return null
+  if (off) return <button className="pbar-show" onClick={() => { set('jj_pbar_off', null); setOff(false) }}>Preview</button>
+  return (
+    <div className="pbar" role="region" aria-label="Preview controls">
+      <div className="wrap-in row gap wrap">
+        <b className="stencil">Preview</b>
+        <label>View as <select value={profile.role} onChange={(e) => setRole(e.target.value as never)}>
+          <option value="hauler">Hauler</option><option value="customer">Customer</option><option value="commercial">Business</option><option value="dumpster">Dumpster partner</option>
+        </select></label>
+        {profile.role !== 'dumpster' && <label>Plan <select value={profile.tier} onChange={(e) => setTier(e.target.value as never)}>
+          <option value="free">Lookie-Loo (free)</option><option value="hauler">Hauler</option><option value="pro">Pro</option><option value="crew">Crew</option>
+        </select></label>}
+        <button className="link" onClick={() => { set('jj_pbar_off', '1'); setOff(true) }}>Hide</button>
+      </div>
+    </div>
+  )
+}
+
 export default function Layout() {
   const { profile, setRole } = useApp()
   const loc = useLocation()
@@ -128,20 +149,13 @@ export default function Layout() {
   }, [loc.pathname])
   const hauler = profile?.role === 'hauler'
   const dump = profile?.role === 'dumpster'
-  const nav = profile
-    ? [
-        ...(dump ? [] : hauler ? [{ to: '/', label: 'Browse', icon: 'home', end: true }] : [{ to: '/post', label: 'Post', icon: 'plus' }]),
-        { to: '/dashboard', label: hauler ? 'Dashboard' : dump ? 'My Page' : 'My Jobs', icon: hauler ? 'dash' : 'gavel' },
-        { to: '/haulers', label: 'Haulers', icon: 'truck' },
-        { to: '/dumpsters', label: 'Dumpsters', icon: 'tag' },
-        { to: '/pricing', label: 'Plans', icon: 'cal' },
-      ]
-    : [
-        { to: '/', label: 'Join', icon: 'home', end: true },
-        { to: '/haulers', label: 'Haulers', icon: 'truck' },
-        { to: '/dumpsters', label: 'Dumpsters', icon: 'tag' },
-        { to: '/pricing', label: 'Plans', icon: 'cal' },
-      ]
+  const nav = [
+    ...(dump ? [] : hauler ? [{ to: '/jobs', label: 'Browse', icon: 'home', end: false }] : [{ to: '/post', label: 'Post', icon: 'plus', end: false }]),
+    { to: '/dashboard', label: hauler ? 'Dashboard' : dump ? 'My Page' : 'My Jobs', icon: hauler ? 'dash' : 'gavel', end: false },
+    { to: '/haulers', label: 'Haulers', icon: 'truck', end: false },
+    { to: '/dumpsters', label: 'Dumpsters', icon: 'tag', end: false },
+    { to: '/pricing', label: 'Plans', icon: 'cal', end: false },
+  ]
   return (
     <>
       <a className="skip" href="#main">Skip to content</a>
@@ -163,12 +177,12 @@ export default function Layout() {
               <span className="hide-s">{!dump && <TierBadge tier={profile.tier} />}</span>
               <NavLink to="/account" className="icon-btn acct-btn" aria-label="Account"><Icon n="user" s={18} /></NavLink>
             </div>
-          ) : (
-            <Link to="/" className="btn">Sign up</Link>
-          )}
+          ) : null}
+          {profile?.guest && <Link to="/join" className="btn sm-btn">Join</Link>}
         </div>
         <Stripe />
       </header>
+      <PreviewBar />
       <main id="main" className="wrap-in page"><Suspense fallback={<div className="dim center">Loading…</div>}><Outlet /></Suspense></main>
       <footer className="foot wrap-in">
         <Stripe />

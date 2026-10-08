@@ -1,10 +1,17 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react'
 import type { Bid, CrewMember, DumpsterPage, Lead, Listing, Notice, Prefs, Profile, Role, Tier, Toast } from './types'
-import { EARLY_MS, FAKE_HAULERS, METROS, TIERS, defaultSizes, floorFor, makeListing, makeSeed, metroById, tierRank } from './data'
+import { EARLY_MS, FAKE_HAULERS, METROS, TIERS, defaultSizes, floorFor, makeDemo, makeListing, makeSeed, metroById, tierRank } from './data'
 import { miles, uid } from './util'
 import { LEGAL_VERSION } from './legal'
 
 const KEY = 'jj_state_v2'
+
+// Visitors are dropped into the app as a preview guest so nothing is gated behind sign-up yet.
+const guestProfile = (): Profile => ({
+  id: 'me', name: 'Guest', email: '', guest: true, role: 'hauler', tier: 'pro', metroId: 'dal', radius: TIERS.pro.radius, phone: '',
+  prefs: { newListings: true, outbid: true, early: true, wins: true }, crew: [], featuredShown: 0, saved: [],
+  pub: { bio: '', services: [], states: [], insured: false, licensed: false, fleet: '' }, channels: { email: false, sms: false }, consent: {},
+})
 
 interface State {
   profile: Profile | null
@@ -34,7 +41,7 @@ function reducer(s: State, a: Action): State {
     case 'login':
       return { ...s, profile: a.profile }
     case 'logout':
-      return { ...s, profile: null }
+      return { ...s, profile: guestProfile() }
     case 'profile':
       return s.profile ? { ...s, profile: { ...s.profile, ...a.patch } } : s
     case 'bid':
@@ -86,7 +93,7 @@ function reducer(s: State, a: Action): State {
     case 'lead':
       return { ...s, leads: [a.lead, ...s.leads].slice(0, 200) }
     case 'reset':
-      return { profile: s.profile, listings: makeSeed(a.now), notices: [], leads: s.leads }
+      return { profile: s.profile, listings: makeDemo(makeSeed(a.now), a.now).listings, notices: [], leads: s.leads }
   }
 }
 
@@ -97,13 +104,14 @@ function load(): State {
       const s = JSON.parse(raw) as State
       if (s && Array.isArray(s.listings) && s.listings.length) {
         const pr = s.profile ? ({ email: '', channels: { email: false, sms: false }, consent: {}, saved: [], pub: { bio: '', services: [], states: [], insured: false, licensed: false, fleet: '' }, ...(s.profile as Partial<Profile>) } as Profile) : null
-        return { profile: pr, listings: s.listings, notices: s.notices ?? [], leads: s.leads ?? [] }
+        return { profile: pr ?? guestProfile(), listings: s.listings, notices: s.notices ?? [], leads: s.leads ?? [] }
       }
     }
   } catch {
     /* ignore */
   }
-  return { profile: null, listings: makeSeed(Date.now()), notices: [], leads: [] }
+  const d = makeDemo(makeSeed(Date.now()), Date.now())
+  return { profile: guestProfile(), listings: d.listings, notices: [], leads: d.leads }
 }
 
 export const lowBid = (l: Listing) => (l.bids.length ? Math.min(...l.bids.map((b) => b.amount)) : null)

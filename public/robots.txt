@@ -5,4 +5,6 @@ Disallow: /account
 Disallow: /post
 Disallow: /my/
 Disallow: /job/
+Disallow: /jobs
+Disallow: /join
 Disallow: /api/

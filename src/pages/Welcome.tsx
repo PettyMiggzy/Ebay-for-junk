@@ -4,20 +4,12 @@ import { INDUSTRIES, METROS } from '../lib/data'
 import { useApp } from '../lib/store'
 import type { Role } from '../lib/types'
 import { Stripe } from '../components/ui'
-import { FAQ } from '../lib/faq'
 import { useSeo } from '../lib/seo'
-import Landing from './Landing'
 
 export default function Welcome() {
   const { login } = useApp()
   const nav = useNavigate()
-  useSeo('Junk removal bids across the USA and Canada', 'Post your junk, local haulers bid it down, and the lowest bid wins. Also recommended haulers, commercial cleanup and dumpster rentals. Serving the USA and Canada.', {
-    jsonLd: { '@context': 'https://schema.org', '@graph': [
-      { '@type': 'Organization', name: 'Junk Junkies', areaServed: ['US', 'CA'] },
-      { '@type': 'WebSite', name: 'Junk Junkies' },
-      { '@type': 'FAQPage', mainEntity: FAQ.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })) },
-    ] },
-  })
+  useSeo('Create your account', 'Create a free Junk Junkies account.', { noindex: true })
   const [name, setName] = useState('')
   const [role, setRole] = useState<Role>('hauler')
   const [metro, setMetro] = useState('dal')
@@ -27,12 +19,9 @@ export default function Welcome() {
   const [industry, setIndustry] = useState(INDUSTRIES[0])
   return (
     <div className="welcome wide">
-      <video className="logo-anim" autoPlay muted playsInline poster="/img/logo-anim-poster.jpg" aria-label="Junk Junkies animated logo">
-        <source src="/video/logo-anim.mp4" type="video/mp4" />
-        <source src="/video/logo-anim.webm" type="video/webm" />
-      </video>
-      <h1 className="center home-h1">Post your junk. Haulers bid it down. Lowest bid wins.</h1>
-      <p className="center dim">Serving the USA and Canada</p>
+      <img className="join-logo" src="/img/logo.png" alt="Junk Junkies" width="477" height="310" />
+      <h1 className="center home-h1">Create your account</h1>
+      <p className="center dim">Optional for now. You can explore the whole site without one.</p>
       <Stripe />
       <form className="card form" onSubmit={(e) => { e.preventDefault(); if (!agree) return; login(name, role, metro, email.trim(), role === 'commercial' || role === 'dumpster' ? { company: company.trim(), industry } : undefined); nav('/') }}>
         <h2 className="stencil">Get in the game</h2>
@@ -60,7 +49,6 @@ export default function Welcome() {
         <button className="btn lg" type="submit" disabled={!agree}>Let's go</button>
         <p className="dim xs">Alerts by email or text are optional and you choose them later in Account.</p>
       </form>
-      <Landing />
     </div>
   )
 }
