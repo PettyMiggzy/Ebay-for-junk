@@ -79,6 +79,20 @@ test('red team: oversized bodies, malformed JSON and wrong content do not crash 
   assert.equal((await fetch(base + '/healthz', { headers: { connection: 'close' } })).status, 200)   // still alive
 })
 
+test('sign-in works through the real server: cookie set, used, and cleared', async () => {
+  const me = (cookie?: string) => fetch(base + '/api/me', { headers: { connection: 'close', ...(cookie ? { cookie } : {}) } })
+  assert.equal((await me()).status, 401)
+  const su = await fetch(base + '/api/auth/signup', { method: 'POST', headers: { 'content-type': 'application/json', origin: base, connection: 'close', 'x-forwarded-for': '8.8.8.8' }, body: JSON.stringify({ email: 'real@example.com', password: 'a decent long password', name: 'Real Person', terms: true }) })
+  assert.equal(su.status, 201)
+  const set = su.headers.getSetCookie()
+  assert.equal(set.length, 1); assert.match(set[0], /HttpOnly/)
+  const cookie = set[0].split(';')[0]
+  assert.equal((await me(cookie)).status, 200)
+  const out = await fetch(base + '/api/auth/logout', { method: 'POST', headers: { origin: base, cookie, connection: 'close' } })
+  assert.equal(out.status, 200)
+  assert.equal((await me(cookie)).status, 401)
+})
+
 test('database driver: Neon for neon.tech addresses, plain Postgres for everything else, and it can be forced', () => {
   assert.equal(driverFor('postgres://u:p@ep-cool-123.us-east-2.aws.neon.tech/db', undefined), 'neon')
   assert.equal(driverFor('postgres://u:p@10.0.0.5:5432/db', undefined), 'pg')

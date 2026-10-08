@@ -384,6 +384,8 @@ begin
   end loop;
   perform jj.nudge_quiet();
   perform jj.send_digests();
+  delete from jj.auth_attempts where at < now() - interval '1 day';
+  delete from jj.sessions where expires_at < now();
   return n;
 end $$;
 
@@ -614,6 +616,47 @@ begin
   perform jj._strike(l.owner_id);
   update jj.awards set status = 'customer_no_show' where listing_id = l.id returning * into w;
   return w;
+end $$;
+
+-- ---------- built-in sign-in (email + password, cookie sessions) ----------
+-- Used when you do not plug in an outside sign-in provider. Passwords are stored only as scrypt hashes,
+-- session tokens only as SHA-256 hashes, so a database leak does not hand out working sign-ins.
+create table if not exists jj.credentials (
+  account_id uuid primary key references jj.accounts(id) on delete cascade,
+  password_hash text not null,
+  updated_at timestamptz not null default now()
+);
+create table if not exists jj.sessions (
+  id uuid primary key default gen_random_uuid(),
+  account_id uuid not null references jj.accounts(id) on delete cascade,
+  token_hash text not null unique,
+  created_at timestamptz not null default now(),
+  last_seen timestamptz not null default now(),
+  expires_at timestamptz not null
+);
+create index if not exists sessions_account_idx on jj.sessions (account_id);
+-- Failed or attempted sign-ins and sign-ups, to slow down guessing. key looks like 'login-ip:1.2.3.4' or 'login-email:a@b.com'.
+create table if not exists jj.auth_attempts (
+  id bigserial primary key,
+  key text not null,
+  at timestamptz not null default now()
+);
+create index if not exists auth_attempts_key_idx on jj.auth_attempts (key, at);
+
+-- New account for the built-in sign-in. Never links to an existing account by email, so nobody can take one over.
+create or replace function jj.create_local_account(p_email text, p_name text, p_hash text, p_terms text)
+returns jj.accounts language plpgsql as $$
+declare a jj.accounts;
+begin
+  if char_length(trim(p_name)) not between 2 and 60 then raise exception 'bad_name'; end if;
+  begin
+    insert into jj.accounts (email, name, role, auth_id, terms_version, terms_at)
+      values (lower(trim(p_email)), trim(p_name), 'customer', 'local:' || gen_random_uuid(), p_terms, now()) returning * into a;
+  exception when unique_violation then raise exception 'email_in_use';
+  end;
+  insert into jj.credentials (account_id, password_hash) values (a.id, p_hash);
+  insert into jj.consents (account_id, kind, granted, version, source) values (a.id, 'terms', true, p_terms, 'signup'), (a.id, 'privacy', true, p_terms, 'signup');
+  return a;
 end $$;
 
 -- Turn a channel on/off. Enforces the plan rules and records the consent wording.

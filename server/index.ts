@@ -112,8 +112,10 @@ export async function createApp(opts: AppOptions = {}): Promise<Server & { stopJ
         const headers = new Headers()
         for (const [k, v] of Object.entries(nreq.headers)) if (v !== undefined) headers.set(k, Array.isArray(v) ? v.join(', ') : v)
         const response = await handler(new Request(url, { method, headers, body: body && body.length ? new Uint8Array(body) : undefined }))
-        const out: Record<string, string> = { ...SECURITY }
-        response.headers.forEach((v, k) => { out[k] = v })
+        const out: Record<string, string | string[]> = { ...SECURITY }
+        response.headers.forEach((v, k) => { if (k !== 'set-cookie') out[k] = v })
+        const cookies = response.headers.getSetCookie()
+        if (cookies.length) out['set-cookie'] = cookies   // each cookie stays its own header
         res.writeHead(response.status, out)
         res.end(Buffer.from(await response.arrayBuffer()))
         return

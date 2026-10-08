@@ -50,6 +50,7 @@ All money is integer cents. Errors are `{error, message}` with proper status cod
 | `POST /api/listings/:id/cancel` | yes (owner) | cancel a job that has no bids |
 | `GET /api/listings/:id/contact` | yes (customer or hired hauler) | the other side's name and phone, only while a job is hired or done |
 | `POST /api/listings/:id/outcome` `{action: complete\|no_show\|hauler_cancel\|customer_no_show, rating?, review?}` | yes | after the award: customer confirms and rates, either side reports a no-show, hauler drops the job |
+| `POST /api/auth/signup` `{email, password, name, terms}`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/status`, `POST /api/auth/password` | no / cookie | built-in sign-in (see `api/_lib/localauth.ts` for what it protects against and what it does not do yet) |
 | `GET /api/cron/close` | `CRON_SECRET` | close finished auctions |
 
 Plan changes are billing-only (`jj.set_tier`, called by the Stripe webhook later); a downgrade automatically pulls back radius and alert channels, with consent withdrawals logged.

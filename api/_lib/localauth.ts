@@ -1,0 +1,176 @@
+/**
+ * Built-in sign-in: email + password, with a random session token in an HttpOnly cookie.
+ * Used when no outside sign-in provider is configured. Not tied to any vendor.
+ *
+ * What it does on purpose:
+ *  - passwords are stored only as salted scrypt hashes (Node's built-in crypto, no extra packages)
+ *  - session tokens are 256 random bits; only their SHA-256 is stored, so a database leak gives no working sessions
+ *  - wrong email and wrong password give the same answer and take similar time
+ *  - guesses are throttled per email and per IP address, signups per IP address
+ *  - cookie sessions only work for requests that come from this site (Origin check), which blocks cross-site request forgery
+ * What it does not do yet: confirm an email address or reset a forgotten password. Both need email sending,
+ * which is not connected. Until then an account holder who forgets the password needs help from support.
+ */
+import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
+import type { Db } from './db.js'
+import { ApiError, fromDbError } from './errors.js'
+
+export const COOKIE = 'jj_session'
+const SESSION_DAYS = 30
+const MAX_SESSIONS = 10
+const SCRYPT = { N: 32768, r: 8, p: 1, keylen: 32, maxmem: 96 * 1024 * 1024 }
+
+const scryptAsync = (pw: string, salt: Buffer, keylen: number, opts: object) =>
+  new Promise<Buffer>((res, rej) => scrypt(pw, salt, keylen, opts, (e, k) => (e ? rej(e) : res(k))))
+
+export async function hashPassword(pw: string): Promise<string> {
+  const salt = randomBytes(16)
+  const key = await scryptAsync(pw, salt, SCRYPT.keylen, SCRYPT)
+  return `scrypt$${SCRYPT.N}$${SCRYPT.r}$${SCRYPT.p}$${salt.toString('base64')}$${key.toString('base64')}`
+}
+
+export async function verifyPassword(pw: string, stored: string): Promise<boolean> {
+  const [alg, N, r, p, salt, hash] = stored.split('$')
+  if (alg !== 'scrypt' || !salt || !hash) return false
+  const want = Buffer.from(hash, 'base64')
+  const got = await scryptAsync(pw, Buffer.from(salt, 'base64'), want.length, { N: +N, r: +r, p: +p, maxmem: SCRYPT.maxmem })
+  return got.length === want.length && timingSafeEqual(got, want)
+}
+
+let dummy: Promise<string> | null = null
+/** A real hash to compare against when the email is unknown, so unknown and known emails take the same time. */
+const dummyHash = () => (dummy ??= hashPassword('not-a-real-password-' + randomBytes(8).toString('hex')))
+
+// A short list of the passwords everyone tries first. This is a floor, not a full breach check.
+const COMMON = new Set(['password1234', '1234567890', 'qwertyuiop', 'password123', 'iloveyou123', 'letmein1234', 'welcome1234', '0123456789', 'abcdefghij', 'passw0rd123', 'admin12345', 'junkjunkies', 'junkjunkies1'])
+
+export function checkPassword(pw: unknown, email: string): string {
+  if (typeof pw !== 'string') throw new ApiError(400, 'weak_password', 'Enter a password.')
+  const p = pw.normalize('NFKC')
+  if (p.length < 10) throw new ApiError(400, 'weak_password', 'Use at least 10 characters.')
+  if (p.length > 128 || Buffer.byteLength(p) > 512) throw new ApiError(400, 'weak_password', 'That password is too long (128 characters at most).')
+  if (COMMON.has(p.toLowerCase()) || /^(.)\1+$/.test(p)) throw new ApiError(400, 'weak_password', 'That password is too easy to guess. Pick another.')
+  const local = email.split('@')[0].toLowerCase()
+  if (local.length >= 4 && p.toLowerCase().includes(local)) throw new ApiError(400, 'weak_password', 'Do not use your email name in your password.')
+  return p
+}
+
+export function checkEmail(v: unknown): string {
+  if (typeof v !== 'string') throw new ApiError(400, 'bad_email', 'Enter a valid email address.')
+  const e = v.trim().toLowerCase()
+  if (e.length > 254 || !/^[^\s@<>()[\]\\,;:"]+@[^\s@<>()[\]\\,;:"]+\.[^\s@<>()[\]\\,;:"]{2,}$/.test(e)) throw new ApiError(400, 'bad_email', 'Enter a valid email address.')
+  return e
+}
+
+export const clientIp = (req: Request) => (req.headers.get('x-forwarded-for')?.split(',')[0].trim() || req.headers.get('x-real-ip') || 'unknown').slice(0, 64)
+
+async function attempts(db: Db, key: string, windowSecs: number) {
+  const r = await db.query<{ n: number }>('select count(*)::int n from jj.auth_attempts where key = $1 and at > now() - make_interval(secs => $2)', [key, windowSecs])
+  return r[0].n
+}
+const note = (db: Db, key: string) => db.query('insert into jj.auth_attempts (key) values ($1)', [key])
+const tooMany = () => new ApiError(429, 'throttled', 'Too many attempts. Wait 15 minutes and try again.')
+
+const sha = (t: string) => createHash('sha256').update(t).digest('hex')
+
+export const isSecure = (req: Request) => new URL(req.url).protocol === 'https:' || req.headers.get('x-forwarded-proto') === 'https'
+export const sessionCookie = (token: string, req: Request, maxAge = SESSION_DAYS * 86400) =>
+  `${COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${isSecure(req) ? '; Secure' : ''}`
+
+export function readCookie(req: Request, name = COOKIE): string | null {
+  for (const part of (req.headers.get('cookie') ?? '').split(';')) {
+    const i = part.indexOf('=')
+    if (i > 0 && part.slice(0, i).trim() === name) {
+      const v = part.slice(i + 1).trim()
+      return v.length > 0 && v.length <= 200 ? v : null
+    }
+  }
+  return null
+}
+
+/** Browsers send Origin (or Sec-Fetch-Site) on writes. Cookie sessions only work when the request comes from this same site. */
+export function sameSite(req: Request, requireProof: boolean): boolean {
+  const origin = req.headers.get('origin')
+  const host = req.headers.get('host') ?? new URL(req.url).host
+  if (origin) {
+    try { return new URL(origin).host === host } catch { return false }
+  }
+  const fetchSite = req.headers.get('sec-fetch-site')
+  if (fetchSite) return fetchSite === 'same-origin' || fetchSite === 'none'
+  return !requireProof
+}
+
+async function newSession(db: Db, accountId: string): Promise<string> {
+  const token = randomBytes(32).toString('base64url')
+  await db.query("insert into jj.sessions (account_id, token_hash, expires_at) values ($1, $2, now() + make_interval(days => $3))", [accountId, sha(token), SESSION_DAYS])
+  // keep only the newest sessions per account
+  await db.query('delete from jj.sessions where account_id = $1 and id not in (select id from jj.sessions where account_id = $1 order by created_at desc limit $2)', [accountId, MAX_SESSIONS])
+  return token
+}
+
+export async function signup(db: Db, req: Request, b: Record<string, unknown>) {
+  const ip = clientIp(req)
+  if ((await attempts(db, `signup-ip:${ip}`, 3600)) >= 10) throw tooMany()
+  await note(db, `signup-ip:${ip}`)
+  const email = checkEmail(b.email)
+  const password = checkPassword(b.password, email)
+  if (typeof b.name !== 'string') throw new ApiError(400, 'bad_name', 'Enter your name.')
+  if (b.terms !== true) throw new ApiError(400, 'terms_required', 'Agree to the Terms of Service and Privacy Policy to continue.')
+  const terms = typeof b.terms_version === 'string' && b.terms_version.length <= 40 ? b.terms_version : 'v1-2026-10'
+  const hash = await hashPassword(password)
+  let account: { id: string; email: string; name: string; role: string }
+  try {
+    account = (await db.query<typeof account>('select id, email, name, role from jj.create_local_account($1,$2,$3,$4)', [email, b.name, hash, terms]))[0]
+  } catch (e) {
+    throw fromDbError(e) ?? e
+  }
+  return { account, token: await newSession(db, account.id) }
+}
+
+export async function login(db: Db, req: Request, b: Record<string, unknown>) {
+  const ip = clientIp(req)
+  const email = typeof b.email === 'string' ? b.email.trim().toLowerCase().slice(0, 254) : ''
+  const password = typeof b.password === 'string' ? b.password.normalize('NFKC') : ''
+  if (!email || !password || password.length > 512) throw new ApiError(401, 'invalid_credentials', 'Wrong email or password.')
+  if ((await attempts(db, `login-email:${email}`, 900)) >= 10 || (await attempts(db, `login-ip:${ip}`, 900)) >= 30) throw tooMany()
+  const row = (await db.query<{ id: string; password_hash: string; name: string; email: string; role: string }>(
+    'select a.id, a.name, a.email, a.role, c.password_hash from jj.accounts a join jj.credentials c on c.account_id = a.id where lower(a.email) = $1',
+    [email],
+  ))[0]
+  const ok = await verifyPassword(password, row?.password_hash ?? (await dummyHash()))
+  if (!row || !ok) {
+    await note(db, `login-email:${email}`)
+    await note(db, `login-ip:${ip}`)
+    throw new ApiError(401, 'invalid_credentials', 'Wrong email or password.')
+  }
+  await db.query('delete from jj.auth_attempts where key = $1', [`login-email:${email}`])
+  return { account: { id: row.id, email: row.email, name: row.name, role: row.role }, token: await newSession(db, row.id) }
+}
+
+/** The account behind the session cookie, or null. */
+export async function sessionAccount(db: Db, req: Request): Promise<string | null> {
+  const token = readCookie(req)
+  if (!token) return null
+  const r = await db.query<{ account_id: string }>('update jj.sessions set last_seen = now() where token_hash = $1 and expires_at > now() returning account_id', [sha(token)])
+  return r[0]?.account_id ?? null
+}
+
+export async function logout(db: Db, req: Request) {
+  const token = readCookie(req)
+  if (token) await db.query('delete from jj.sessions where token_hash = $1', [sha(token)])
+}
+
+export async function changePassword(db: Db, req: Request, accountId: string, b: Record<string, unknown>) {
+  const acct = (await db.query<{ email: string; password_hash: string }>('select a.email, c.password_hash from jj.accounts a join jj.credentials c on c.account_id = a.id where a.id = $1', [accountId]))[0]
+  if (!acct) throw new ApiError(400, 'no_password', 'This account signs in through another provider.')
+  if ((await attempts(db, `pw-account:${accountId}`, 900)) >= 10) throw tooMany()
+  if (typeof b.current !== 'string' || b.current.length > 512 || !(await verifyPassword(b.current.normalize('NFKC'), acct.password_hash))) {
+    await note(db, `pw-account:${accountId}`)
+    throw new ApiError(401, 'invalid_credentials', 'Wrong email or password.')
+  }
+  const next = checkPassword(b.next, acct.email)
+  await db.query('update jj.credentials set password_hash = $2, updated_at = now() where account_id = $1', [accountId, await hashPassword(next)])
+  // every other device is signed out; this one gets a fresh session
+  await db.query('delete from jj.sessions where account_id = $1', [accountId])
+  return newSession(db, accountId)
+}

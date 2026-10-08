@@ -4,6 +4,23 @@ You do not need Neon. The database is plain Postgres. The app has two database d
 `neon.tech` addresses) and standard Postgres over TCP (used for everything else). Postgres 13 or newer is required
 (the schema uses `gen_random_uuid()`, which is built in from 13).
 
+## Quick start on a fresh Ubuntu droplet (22.04, 24.04 or 26.04)
+The repository is private, so the server needs a read-only "deploy key" to download it.
+1. On the server: `ssh-keygen -t ed25519 -N "" -C "junkjunkies-deploy" -f ~/.ssh/jj_deploy && cat ~/.ssh/jj_deploy.pub`
+2. On GitHub: the repository, Settings, Deploy keys, Add deploy key. Paste the line from step 1. Leave "Allow write access" unchecked
+   (steps per https://docs.github.com/en/authentication/connecting-to-github-with-ssh/managing-deploy-keys).
+3. On the server:
+   ```
+   apt-get update && apt-get install -y git
+   export GIT_SSH_COMMAND="ssh -i $HOME/.ssh/jj_deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+   git clone git@github.com:PettyMiggzy/Ebay-for-junk.git /opt/junkjunkies
+   cd /opt/junkjunkies && git config core.sshCommand "$GIT_SSH_COMMAND"
+   bash deploy/setup.sh
+   ```
+   `deploy/setup.sh` installs Docker (following Docker's official Ubuntu steps), adds swap on a small server, writes `.env`
+   with random secrets, builds, starts, and prints the address. Add a domain later with `DOMAIN=example.com bash deploy/setup.sh`.
+4. Update later: `cd /opt/junkjunkies && git pull && docker compose up -d --build`
+
 ## Option A (recommended): everything on one droplet
 One machine runs Postgres, the app (website + API) and Caddy, which handles HTTPS. No Vercel, no Neon, no fixed-IP fees.
 
@@ -42,9 +59,11 @@ Add the droplet as a trusted source on the database. Entry price was reported at
 that disagreed with other sources, so check DigitalOcean's pricing page.
 
 ## Things to know
-- **Sign-in is still needed.** The API only trusts signed tokens from a sign-in provider you configure
-  (`AUTH_JWKS_URL`, `AUTH_ISSUER`, `AUTH_AUDIENCE`). Any provider that publishes a JWKS works. Until then, anything that
-  needs an account returns 401/501 by design.
+- **Sign-in.** The server has its own email + password sign-in (`/api/auth/signup`, `login`, `logout`, `status`, `password`),
+  with hashed passwords, cookie sessions, throttling and cross-site protection. An outside provider (`AUTH_JWKS_URL`,
+  `AUTH_ISSUER`, `AUTH_AUDIENCE`) also still works. Not built yet: confirming an email address and resetting a forgotten
+  password, because both need outgoing email. **The website screens still run on the demo data and are not connected
+  to these endpoints yet**; that is the next piece of work.
 - **Changing an existing database needs a migration.** `db/schema.sql` uses `create table if not exists`, so it creates
   everything on a new database but does not add columns to tables that already exist. Before real users arrive, new
   columns are free (start from a new database). After that, every schema change needs a written migration.

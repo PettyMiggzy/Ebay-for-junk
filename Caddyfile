@@ -1,9 +1,9 @@
-# Caddy gets and renews the HTTPS certificate by itself once DOMAIN points at this server.
-{$DOMAIN} {
+# With DOMAIN set, Caddy gets and renews the HTTPS certificate by itself (DNS must already point at this server).
+# With DOMAIN empty it serves plain HTTP on the server's IP address, which is fine for a first look.
+{$SITE_ADDRESS::80} {
 	encode gzip zstd
 	request_body {
 		max_size 2MB
 	}
-	header Strict-Transport-Security "max-age=31536000"
 	reverse_proxy app:3000
 }

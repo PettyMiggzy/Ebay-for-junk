@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+# One-command setup for a fresh Ubuntu server (22.04, 24.04 or 26.04): installs Docker, writes .env with random
+# secrets, builds and starts Junk Junkies. Safe to run again: it keeps your .env and just rebuilds and restarts.
+#
+#   cd /opt/junkjunkies && bash deploy/setup.sh                 # reachable at http://SERVER-IP
+#   DOMAIN=example.com bash deploy/setup.sh                      # real HTTPS (DNS A record must already point here)
+#
+# Docker install steps follow https://docs.docker.com/engine/install/ubuntu/
+set -euo pipefail
+
+say() { printf '\n\033[1;32m==> %s\033[0m\n' "$*"; }
+die() { printf '\n\033[1;31mERROR: %s\033[0m\n' "$*" >&2; exit 1; }
+
+[ "$(id -u)" -eq 0 ] || die "Run as root. Type: sudo -i   and then run this again."
+cd "$(dirname "$0")/.."
+[ -f docker-compose.yml ] || die "Run this from inside the junkjunkies folder (docker-compose.yml not found)."
+
+. /etc/os-release
+case "${ID:-}" in
+  ubuntu) ;;
+  *) die "This script supports Ubuntu only (this server is '${PRETTY_NAME:-unknown}'). Send me that name and I will add it." ;;
+esac
+case "${VERSION_ID:-}" in
+  22.04|24.04|26.04) ;;
+  *) die "Docker's docs list Ubuntu 22.04, 24.04 and 26.04. This server is ${VERSION_ID:-unknown}. Send me that number." ;;
+esac
+
+# A small server can run out of memory while building. Add 2 GB of swap if there is little memory and no swap.
+mem_mb=$(awk '/MemTotal/ {print int($2/1024)}' /proc/meminfo)
+swap_mb=$(awk '/SwapTotal/ {print int($2/1024)}' /proc/meminfo)
+if [ "$mem_mb" -lt 2000 ] && [ "$swap_mb" -lt 512 ] && [ ! -f /swapfile ]; then
+  say "Only ${mem_mb} MB of memory: adding 2 GB of swap so the build does not run out"
+  fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile >/dev/null && swapon /swapfile
+  grep -q '^/swapfile' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
+fi
+
+if ! command -v docker >/dev/null 2>&1 || ! docker compose version >/dev/null 2>&1; then
+  say "Installing Docker"
+  export DEBIAN_FRONTEND=noninteractive
+  apt-get update
+  apt-get install -y ca-certificates curl
+  install -m 0755 -d /etc/apt/keyrings
+  curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+  chmod a+r /etc/apt/keyrings/docker.asc
+  tee /etc/apt/sources.list.d/docker.sources >/dev/null <<EOF
+Types: deb
+URIs: https://download.docker.com/linux/ubuntu
+Suites: $(. /etc/os-release && echo "${UBUNTU_CODENAME:-$VERSION_CODENAME}")
+Components: stable
+Architectures: $(dpkg --print-architecture)
+Signed-By: /etc/apt/keyrings/docker.asc
+EOF
+  apt-get update
+  apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+  systemctl enable --now docker
+fi
+
+if [ ! -f .env ]; then
+  say "Creating .env with random secrets"
+  umask 077
+  {
+    echo "DOMAIN=${DOMAIN:-}"
+    echo "DB_PASSWORD=$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+    echo "CRON_SECRET="
+    echo "SITE_URL="
+    echo "AUTH_JWKS_URL="
+    echo "AUTH_ISSUER="
+    echo "AUTH_AUDIENCE="
+    echo "VENICE_API_KEY="
+    echo "SUPPORT_EMAIL="
+  } > .env
+elif [ -n "${DOMAIN:-}" ]; then
+  # a domain was given on this run: set it without touching the other values
+  if grep -q '^DOMAIN=' .env; then sed -i "s|^DOMAIN=.*|DOMAIN=${DOMAIN}|" .env; else echo "DOMAIN=${DOMAIN}" >> .env; fi
+fi
+
+say "Building and starting (the first build takes a few minutes)"
+docker compose up -d --build
+
+say "Waiting for the site to answer"
+ok=0
+for i in $(seq 1 60); do
+  if curl -fsS -o /dev/null http://127.0.0.1/healthz 2>/dev/null; then ok=1; break; fi
+  sleep 3
+done
+if [ "$ok" -ne 1 ]; then
+  docker compose ps || true
+  docker compose logs --tail=60 || true
+  die "The site did not answer in 3 minutes. Copy everything above and send it to me."
+fi
+
+ip=$(curl -fsS https://api.ipify.org 2>/dev/null || hostname -I | awk '{print $1}')
+dom=$(grep '^DOMAIN=' .env | cut -d= -f2-)
+say "Done."
+if [ -n "$dom" ]; then echo "Open https://$dom   (HTTPS can take a minute the first time)"; else echo "Open http://$ip"; fi
+echo "Your secrets are in $(pwd)/.env. Do not share that file."

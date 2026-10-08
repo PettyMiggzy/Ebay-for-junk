@@ -1,6 +1,7 @@
 import { createRemoteJWKSet, jwtVerify, type JWTPayload, type JWTVerifyGetKey } from 'jose'
 import type { Db } from './db.js'
 import { ApiError, fromDbError } from './errors.js'
+import { readCookie, sameSite, sessionAccount } from './localauth.js'
 
 /**
  * Provider-agnostic sign-in check. Works with any login provider that issues signed JWTs and publishes a JWKS
@@ -47,7 +48,15 @@ export async function requireAccount(req: Request, db: Db): Promise<string> {
     if (id) return id
   }
   const bearer = req.headers.get('authorization')
-  if (!bearer?.startsWith('Bearer ')) throw new ApiError(401, 'unauthorized', 'Sign in to continue.')
+  if (!bearer) {
+    // built-in sign-in: a session cookie, accepted only for requests that come from this site
+    if (!readCookie(req)) throw new ApiError(401, 'unauthorized', 'Sign in to continue.')
+    if (!sameSite(req, !['GET', 'HEAD', 'OPTIONS'].includes(req.method))) throw new ApiError(403, 'cross_site', 'That request came from another site, so it was blocked.')
+    const id = await sessionAccount(db, req)
+    if (id) return id
+    throw new ApiError(401, 'unauthorized', 'Sign in to continue.')
+  }
+  if (!bearer.startsWith('Bearer ')) throw new ApiError(401, 'unauthorized', 'Sign in to continue.')
   const token = bearer.slice(7).trim()
   if (!token || token.length > 4096) throw new ApiError(401, 'invalid_token', 'Your sign-in is not valid.')
   const p = await verifyToken(token)
