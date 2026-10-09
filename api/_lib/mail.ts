@@ -1,0 +1,98 @@
+/**
+ * Sends the emails waiting in jj.notification_queue. Works with any SMTP account (your business email provider,
+ * a transactional email service, anything that gives you a host, a user and a password).
+ *
+ *  - only sends to an address whose email channel is still switched on (a withdrawn consent stops the email even if it was already queued)
+ *  - a message is claimed before sending, so two workers (or two runs) never send the same one twice
+ *  - a failure is retried up to 3 times with a growing pause, then marked failed with the reason
+ *  - text only, with user-written words stripped of line breaks, so a job title cannot inject mail headers
+ */
+import nodemailer from 'nodemailer'
+import type { Db } from './db.js'
+
+export interface MailConfig { host: string; port: number; secure: boolean; user?: string; pass?: string; from: string }
+export interface Outgoing { to: string; subject: string; text: string }
+
+export function mailConfig(env: NodeJS.ProcessEnv = process.env): MailConfig | null {
+  if (!env.SMTP_HOST || !env.MAIL_FROM) return null
+  const port = Number(env.SMTP_PORT ?? 587)
+  return { host: env.SMTP_HOST, port, secure: env.SMTP_SECURE === '1' || port === 465, user: env.SMTP_USER || undefined, pass: env.SMTP_PASS || undefined, from: env.MAIL_FROM }
+}
+
+export function makeSender(c: MailConfig): (m: Outgoing) => Promise<void> {
+  const t = nodemailer.createTransport({ host: c.host, port: c.port, secure: c.secure, auth: c.user ? { user: c.user, pass: c.pass } : undefined, connectionTimeout: 15000, socketTimeout: 30000 })
+  return async (m) => {
+    await t.sendMail({ from: c.from, to: m.to, subject: m.subject, text: m.text })
+  }
+}
+
+const clean = (v: unknown, max = 100) => String(v ?? '').replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ').trim().slice(0, max)
+const money = (cents: unknown) => '$' + Math.round(Number(cents ?? 0) / 100).toLocaleString('en-US')
+const day = (iso: unknown) => (iso ? ` Pickup: ${clean(iso, 10)}.` : '')
+
+export interface RenderEnv { site: string; name: string; address?: string }
+
+/** Subject and body for each kind of notice. Returns null for kinds that have no email. */
+export function render(kind: string, p: Record<string, any>, env: RenderEnv): { subject: string; text: string } | null {
+  const t = clean(p.title, 80)
+  const job = `${env.site}/job/${clean(p.listing_id, 40)}`
+  const mine = `${env.site}/my/${clean(p.listing_id, 40)}`
+  let subject: string, body: string
+  switch (kind) {
+    case 'new_job': subject = `New job near you: ${t}`; body = `A new job was posted in ${clean(p.city, 40)}: "${t}". The customer's price is ${money(p.price_cents)}.${day(p.pickup_on)}\n\nSee it and bid: ${job}`; break
+    case 'outbid': subject = `You were outbid on ${t}`; body = `Someone bid ${money(p.new_low_cents)} on "${t}". Bid lower to get back in front.\n\n${job}`; break
+    case 'won': subject = `You won: ${t}`; body = `You are hired for "${t}" at ${money(p.amount_cents)}. Open the job to see the customer's phone number and the pickup day.\n\n${job}`; break
+    case 'new_bid': subject = `New bid on ${t}`; body = `A hauler bid ${money(p.amount_cents)} on "${t}".\n\nSee all bids and hire one: ${mine}`; break
+    case 'awarded': subject = `Your job is hired: ${t}`; body = `Your hauler is set for "${t}" at ${money(p.amount_cents)}. Open the job for their phone number.\n\n${mine}`; break
+    case 'new_offer': subject = `Offer on ${t}`; body = `A hauler offered ${money(p.amount_cents)} for "${t}", which is above your price. Accept or decline it:\n\n${mine}`; break
+    case 'offer_declined': subject = `Your offer was declined: ${t}`; body = `The customer declined your offer on "${t}". You can offer a higher amount or bid.\n\n${job}`; break
+    case 'quiet': subject = `No bids yet on ${t}`; body = `Your job "${t}" at ${money(p.price_cents)} has no bids yet. A price near the going rate gets bids faster. You can raise your price any time before the first bid.\n\n${mine}`; break
+    case 'digest': {
+      const rows = Array.isArray(p.lowest) ? p.lowest.slice(0, 3).map((x: any, i: number) => `${i + 1}. ${money(x.amount_cents)} from ${clean(x.hauler, 40)}`).join('\n') : ''
+      subject = `Lowest bids on ${t}`; body = `The 3 lowest bids on "${t}" right now:\n\n${rows}\n\nHire one or wait for more: ${mine}`; break
+    }
+    case 'rated': subject = `You were rated ${clean(p.rating, 1)} of 5`; body = `A customer rated your job "${t}" ${clean(p.rating, 1)} of 5.\n\n${job}`; break
+    case 'job_reopened': subject = `Your job is open again: ${t}`; body = `Your hauler for "${t}" did not work out, so the job is open for bids again for 24 hours. The other bids are still there, so you can hire the next hauler right away.\n\n${mine}`; break
+    default: return null
+  }
+  const foot = `\n\n--\nYou get this because you turned on email alerts at ${env.name}. Turn them off any time: ${env.site}/account${env.address ? `\n${env.name}, ${clean(env.address, 200)}` : ''}`
+  return { subject: clean(subject, 150), text: body + foot }
+}
+
+export interface DrainResult { sent: number; failed: number; retry: number; skipped: number }
+
+/** One pass over the queue. Safe to run from several places at once. */
+export async function drainOnce(db: Db, send: (m: Outgoing) => Promise<void>, env: RenderEnv, limit = 20): Promise<DrainResult> {
+  const r: DrainResult = { sent: 0, failed: 0, retry: 0, skipped: 0 }
+  // a worker that died mid-send leaves rows in 'sending'; put them back after 10 minutes
+  await db.query("update jj.notification_queue set status = 'pending' where status = 'sending' and claimed_at < now() - interval '10 minutes'")
+  const rows = await db.query<{ id: number; kind: string; payload: Record<string, any>; attempts: number; address: string | null }>(
+    `with pick as (
+       select id from jj.notification_queue where status = 'pending' and channel = 'email' and next_try <= now() order by id limit $1 for update skip locked
+     )
+     update jj.notification_queue q set status = 'sending', claimed_at = now(), attempts = q.attempts + 1 from pick
+      where q.id = pick.id
+  returning q.id, q.kind, q.payload, q.attempts,
+            (select ch.address from jj.channels ch where ch.account_id = q.account_id and ch.channel = 'email' and ch.enabled) as address`,
+    [limit],
+  )
+  for (const row of rows) {
+    const msg = row.address ? render(row.kind, row.payload, env) : null
+    if (!row.address || !msg) {
+      await db.query("update jj.notification_queue set status = 'failed', last_error = $2 where id = $1", [row.id, row.address ? 'no email for this kind' : 'email channel is off'])
+      r.skipped++
+      continue
+    }
+    try {
+      await send({ to: row.address, ...msg })
+      await db.query("update jj.notification_queue set status = 'sent', sent_at = now(), last_error = null where id = $1", [row.id])
+      r.sent++
+    } catch (e) {
+      const reason = (e instanceof Error ? e.message : String(e)).slice(0, 300)
+      const giveUp = row.attempts >= 3
+      await db.query("update jj.notification_queue set status = $2, last_error = $3, next_try = now() + make_interval(mins => $4) where id = $1", [row.id, giveUp ? 'failed' : 'pending', reason, row.attempts * 2])
+      giveUp ? r.failed++ : r.retry++
+    }
+  }
+  return r
+}

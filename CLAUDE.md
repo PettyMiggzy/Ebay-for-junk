@@ -25,5 +25,7 @@
 
 - Hosting: Vercel (demo) now; the owner is considering their own DigitalOcean server. `docs/SELF-HOSTING.md` covers it. Plain Postgres works (driver chosen in api/_lib/db.ts), so Neon is optional.
 
+- Launch plan (owner's decision): open to the USA and Canada from day one, free for haulers (Founding Hauler) with free email alerts, no texts yet. Haulers must sign up by email so they can be warned before paid plans start. Subscriptions turn on later with a published date. Nothing charges money until the owner connects Stripe.
+
 ## Audit habit
 - When you add a rule, add a test in tests/redteam.test.ts that tries to break it (bad numbers, wrong user, wrong time, races, injection, spam). The owner asked for audits that try to hack the system.

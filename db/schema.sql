@@ -40,6 +40,7 @@ create table if not exists jj.accounts (
   terms_at timestamptz,
   phone text,                                -- digits only; shared with the other side only after a job is awarded
   strikes int not null default 0,            -- no-shows and late cancels; 3 suspends bidding and posting
+  job_alerts boolean not null default true,  -- email me new jobs near me (only sent if the email channel is on)
   created_at timestamptz not null default now()
 );
 create unique index if not exists accounts_email_uq on jj.accounts (lower(email));
@@ -112,9 +113,13 @@ create table if not exists jj.notification_queue (
   channel text not null check (channel in ('email','sms')),
   kind text not null,                     -- outbid | new_bid | won | awarded | new_job | new_offer | offer_declined | quiet | digest | rated | job_reopened
   payload jsonb not null default '{}',
-  status text not null default 'pending' check (status in ('pending','sent','failed')),
+  status text not null default 'pending' check (status in ('pending','sending','sent','failed')),
   created_at timestamptz not null default now(),
-  sent_at timestamptz
+  sent_at timestamptz,
+  attempts int not null default 0,
+  last_error text,
+  claimed_at timestamptz,                 -- when a sender picked it up
+  next_try timestamptz not null default now()
 );
 create index if not exists notification_queue_pending_idx on jj.notification_queue (status, created_at);
 
@@ -214,6 +219,22 @@ create or replace function jj.tier_radius(t text) returns int language sql immut
   select case t when 'hauler' then 25 when 'pro' then 100 when 'crew' then 3000 else 10 end
 $$;
 
+-- ---------- launch settings ----------
+-- While launch_free is on, every account bids like a Hauler plan (25 mile radius) and email alerts are free for everyone.
+-- Turn it off when subscriptions start:  npm run launch:free -- off      (see scripts/launch.mjs)
+create table if not exists jj.settings (
+  key text primary key,
+  value text not null,
+  updated_at timestamptz not null default now()
+);
+insert into jj.settings (key, value) values ('launch_free', '0'), ('subscriptions_start', '') on conflict (key) do nothing;
+create or replace function jj.launch_free() returns boolean language sql stable as $$
+  select coalesce((select value = '1' from jj.settings where key = 'launch_free'), false)
+$$;
+create or replace function jj.effective_tier(t text) returns text language sql stable as $$
+  select case when t = 'free' and jj.launch_free() then 'hauler' else t end
+$$;
+
 create or replace function jj.miles(lat1 float8, lng1 float8, lat2 float8, lng2 float8) returns float8
 language sql immutable as $$
   select 2 * 3958.8 * asin(sqrt(
@@ -227,8 +248,8 @@ create or replace function jj.channel_allowed(t text, ch text) returns boolean l
 $$;
 
 -- Hauler plans gate alert channels. Customers and businesses posting jobs always get notices about their own listings.
-create or replace function jj.channel_ok(p_role text, p_tier text, ch text) returns boolean language sql immutable as $$
-  select p_role in ('customer','commercial') or jj.channel_allowed(p_tier, ch)
+create or replace function jj.channel_ok(p_role text, p_tier text, ch text) returns boolean language sql stable as $$
+  select p_role in ('customer','commercial') or jj.channel_allowed(jj.effective_tier(p_tier), ch) or (ch = 'email' and jj.launch_free())
 $$;
 
 -- ---------- views ----------
@@ -253,7 +274,7 @@ begin
   if l.owner_id = h.id then raise exception 'own_listing'; end if;
   if h.strikes >= 3 then raise exception 'suspended'; end if;
   if exists (select 1 from jj.listing_blocks where listing_id = l.id and account_id = h.id) then raise exception 'blocked_from_job'; end if;
-  if jj.tier_rank(h.tier) < 1 then raise exception 'subscription_required'; end if;
+  if jj.tier_rank(jj.effective_tier(h.tier)) < 1 then raise exception 'subscription_required'; end if;
   if h.phone is null then raise exception 'phone_required'; end if;
   if now() < l.early_until and jj.tier_rank(h.tier) < 2 then raise exception 'early_access'; end if;
   select * into m from jj.metros where id = h.metro_id;
@@ -261,7 +282,7 @@ begin
   -- Only Crew (fleets, multiple trucks) works outside its home state or province.
   select * into lm from jj.metros where id = l.metro_id;
   if h.tier <> 'crew' and (lm.region, lm.country) is distinct from (m.region, m.country) then raise exception 'outside_state'; end if;
-  if jj.miles(m.lat, m.lng, l.lat, l.lng) > least(h.radius_mi, jj.tier_radius(h.tier)) then
+  if jj.miles(m.lat, m.lng, l.lat, l.lng) > least(h.radius_mi, jj.tier_radius(jj.effective_tier(h.tier))) then
     raise exception 'outside_radius';
   end if;
 end $$;
@@ -304,6 +325,7 @@ begin
   for i in 1 .. array_length(p_photos, 1) loop
     insert into jj.listing_photos (listing_id, url, position) values (l.id, p_photos[i], i - 1);
   end loop;
+  perform jj._notify_new_job(l);
   return l;
 end $$;
 
@@ -644,14 +666,15 @@ create table if not exists jj.auth_attempts (
 create index if not exists auth_attempts_key_idx on jj.auth_attempts (key, at);
 
 -- New account for the built-in sign-in. Never links to an existing account by email, so nobody can take one over.
-create or replace function jj.create_local_account(p_email text, p_name text, p_hash text, p_terms text)
+create or replace function jj.create_local_account(p_email text, p_name text, p_hash text, p_terms text, p_role text default 'customer')
 returns jj.accounts language plpgsql as $$
 declare a jj.accounts;
 begin
   if char_length(trim(p_name)) not between 2 and 60 then raise exception 'bad_name'; end if;
+  if p_role not in ('customer','hauler','commercial') then raise exception 'bad_role'; end if;
   begin
     insert into jj.accounts (email, name, role, auth_id, terms_version, terms_at)
-      values (lower(trim(p_email)), trim(p_name), 'customer', 'local:' || gen_random_uuid(), p_terms, now()) returning * into a;
+      values (lower(trim(p_email)), trim(p_name), p_role, 'local:' || gen_random_uuid(), p_terms, now()) returning * into a;
   exception when unique_violation then raise exception 'email_in_use';
   end;
   insert into jj.credentials (account_id, password_hash) values (a.id, p_hash);
@@ -677,6 +700,27 @@ begin
   insert into jj.consents (account_id, kind, granted, version, text_snapshot, source)
     values (p_account, p_channel, p_enabled, p_version, p_text, 'account-settings');
   return c;
+end $$;
+
+-- Email alert to haulers in range when a job is posted: same state or province (Crew: anywhere), inside their radius,
+-- not suspended, have a phone on file, asked for job alerts, and under 20 job alerts in the last 24 hours.
+create or replace function jj._notify_new_job(l jj.listings) returns int language plpgsql as $$
+declare h record; n int := 0;
+begin
+  for h in
+    select a.id from jj.accounts a
+      join jj.metros m on m.id = a.metro_id
+      join jj.metros lm on lm.id = l.metro_id
+     where a.id <> l.owner_id and a.role = 'hauler' and a.job_alerts and a.strikes < 3 and a.phone is not null
+       and jj.tier_rank(jj.effective_tier(a.tier)) >= 1
+       and (a.tier = 'crew' or (m.region, m.country) = (lm.region, lm.country))
+       and jj.miles(m.lat, m.lng, l.lat, l.lng) <= least(a.radius_mi, jj.tier_radius(jj.effective_tier(a.tier)))
+       and (select count(*) from jj.notification_queue q where q.account_id = a.id and q.kind = 'new_job' and q.created_at > now() - interval '24 hours') < 20
+  loop
+    perform jj._enqueue(h.id, 'new_job', jsonb_build_object('listing_id', l.id, 'title', l.title, 'price_cents', l.get_it_now_cents, 'city', (select city from jj.metros where id = l.metro_id), 'pickup_on', l.pickup_on));
+    n := n + 1;
+  end loop;
+  return n;
 end $$;
 
 -- ---------- notification triggers (they only enqueue; a worker sends) ----------
@@ -803,7 +847,7 @@ begin
     name = coalesce(trim(p_name), name),
     role = coalesce(p_role, role),
     metro_id = coalesce(p_metro, metro_id),
-    radius_mi = least(coalesce(p_radius, radius_mi), jj.tier_radius(tier)),
+    radius_mi = least(coalesce(p_radius, radius_mi), jj.tier_radius(jj.effective_tier(tier))),
     company = coalesce(left(p_company, 80), company),
     industry = coalesce(left(p_industry, 80), industry),
     phone = case when p_phone is null then phone else digits end

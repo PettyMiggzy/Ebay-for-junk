@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { ANYWHERE, CATEGORIES, METROS, metroById } from '../lib/data'
 import { currentPrice, isEarly, useApp } from '../lib/store'
 import { money } from '../lib/util'
-import { CompactCard, ListingCard, ListingRow } from '../components/ui'
+import { CompactCard, LaunchNote, ListingCard, ListingRow } from '../components/ui'
 import Icon from '../components/Icon'
 import { useSeo } from '../lib/seo'
 
@@ -123,6 +123,7 @@ export default function Browse() {
         </div>
       )}
 
+      {p.role === 'hauler' && <LaunchNote />}
       <div className="chips" role="tablist" aria-label="Quick filters">
         {fresh > 0 && <button className={`chip new ${newOnly ? 'on' : ''}`} onClick={() => { setNewOnly((v) => !v); setSort('new') }}>{fresh} new since your last visit</button>}
         <button className={`chip ${watchOnly ? 'on' : ''}`} onClick={() => setWatchOnly((v) => !v)}><Icon n="heart" s={13} /> Watching ({p.watching.length})</button>

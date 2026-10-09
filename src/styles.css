@@ -256,3 +256,4 @@ a.tk-link:hover{background:#101010}
 label.chip{cursor:pointer;user-select:none}
 .specialcard{display:flex;flex-direction:column;gap:8px;margin:12px 0;border-color:#ffb020}
 .tg-pick{background:#fff;color:#000}.tg-auto{background:#ff6a00;color:#000}
+.launchnote{border-color:var(--g,#39ff14);margin:12px 0;font-size:14px;line-height:1.4}

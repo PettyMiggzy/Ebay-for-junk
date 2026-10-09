@@ -1,0 +1,24 @@
+// Prints accounts as CSV so you can announce the day paid plans begin.
+//   docker compose exec app node scripts/export-emails.mjs --role hauler > haulers.csv      (--role customer | all)
+// These are service notices about the plan change. Check the email-marketing rules for your country before sending anything promotional.
+import pg from 'pg'
+
+const i = process.argv.indexOf('--role')
+const role = i > 0 ? process.argv[i + 1] : 'hauler'
+if (!['hauler', 'customer', 'all'].includes(role)) { console.error('--role must be hauler, customer or all'); process.exit(1) }
+const url = process.env.DATABASE_URL
+if (!url) { console.error('Set DATABASE_URL first.'); process.exit(1) }
+const ssl = process.env.DATABASE_SSL === '1' ? { rejectUnauthorized: process.env.DATABASE_SSL_VERIFY !== '0' } : undefined
+const c = new pg.Client({ connectionString: url, ssl })
+await c.connect()
+const esc = (v) => { const s = String(v ?? ''); return /^[=+\-@]/.test(s) ? `"'${s.replace(/"/g, '""')}"` : /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s }  // a leading = + - @ is neutralised so a spreadsheet never runs it as a formula
+try {
+  const { rows } = await c.query(
+    `select a.email, a.name, a.role, coalesce(m.city,'') city, coalesce(m.region,'') region, to_char(a.created_at,'YYYY-MM-DD') joined
+       from jj.accounts a left join jj.metros m on m.id=a.metro_id
+      where ($1 = 'all' or (case when $1='hauler' then a.role='hauler' else a.role in ('customer','commercial') end)) order by a.created_at`, [role])
+  console.log('email,name,role,city,region,joined')
+  for (const r of rows) console.log([r.email, r.name, r.role, r.city, r.region, r.joined].map(esc).join(','))
+} finally {
+  await c.end()
+}

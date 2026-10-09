@@ -1,5 +1,6 @@
 import type { Bid, DumpsterPage, Offer, Lead, Listing, Metro, Tier } from './types'
 import { uid } from './util'
+import { LAUNCH_FREE } from './launch'
 
 export const METROS: Metro[] = [
   { id: 'dal', city: 'Dallas', region: 'TX', country: 'US', lat: 32.7767, lng: -96.797 },
@@ -87,6 +88,8 @@ export type PriceVerdict = 'good' | 'low' | 'tooLow'
 export const priceVerdict = (price: number, suggested: number): PriceVerdict => (price >= suggested * 0.85 ? 'good' : price >= suggested * 0.6 ? 'low' : 'tooLow')
 
 export const TIER_ORDER: Tier[] = ['free', 'hauler', 'pro', 'crew']
+/** Free launch: a free account bids like a Hauler. Everything else keeps its plan. Mirrors jj.effective_tier. */
+export const effectiveTier = (t: Tier): Tier => (LAUNCH_FREE && t === 'free' ? 'hauler' : t)
 export const tierRank = (t: Tier) => TIER_ORDER.indexOf(t)
 
 export const TIERS: Record<Tier, { name: string; price: number; radius: number; blurb: string }> = {

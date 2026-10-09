@@ -5,11 +5,12 @@ import { TIERS, EARLY_MS, dayStr, pickupLabel } from '../lib/data'
 import { currentPrice, earlyLeft, isEarly, useApp } from '../lib/store'
 import { dur, money } from '../lib/util'
 import Icon from './Icon'
+import { LAUNCH_FREE, subsStartLabel } from '../lib/launch'
 
 export const Stripe = () => <div className="stripe" aria-hidden="true" />
 
 export function TierBadge({ tier }: { tier: Tier }) {
-  if (tier === 'free') return <span className="badge b-free">LOOKIE-LOO</span>
+  if (tier === 'free') return LAUNCH_FREE ? <span className="badge b-hauler">FOUNDING HAULER</span> : <span className="badge b-free">LOOKIE-LOO</span>
   return <span className={`badge b-${tier}`}>{TIERS[tier].name.toUpperCase()}</span>
 }
 
@@ -200,3 +201,13 @@ export function CompactCard({ l }: { l: Listing }) {
 }
 
 export { EARLY_MS }
+
+/** Shown to haulers during the free launch so nobody is surprised when paid plans begin. */
+export function LaunchNote() {
+  if (!LAUNCH_FREE) return null
+  return (
+    <div className="card launchnote" role="note">
+      <b>Free while we launch.</b> Bidding and email alerts cost nothing right now. Paid plans start on {subsStartLabel()}. We will email you before anything changes.
+    </div>
+  )
+}

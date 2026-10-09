@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { METROS, REGIONS, SERVICES, TIERS, tierRank } from '../lib/data'
+import { METROS, REGIONS, SERVICES, TIERS, effectiveTier, tierRank } from '../lib/data'
+import { LAUNCH_FREE } from '../lib/launch'
 import { EMAIL_CONSENT, SMS_CONSENT, SMS_FINE_PRINT } from '../lib/legal'
 import { useApp } from '../lib/store'
 import { Locked, TierBadge } from '../components/ui'
@@ -12,8 +13,8 @@ export default function Account() {
   const { profile, updatePrefs, setMetro, setRole, logout, resetDemo, setTier, saveChannel, savePub, toast } = useApp()
   const nav = useNavigate()
   const p = profile!
-  const rank = tierRank(p.tier)
-  const canEmail = rank >= tierRank('pro')
+  const rank = tierRank(effectiveTier(p.tier))
+  const canEmail = rank >= tierRank('pro') || LAUNCH_FREE
   const canSms = rank >= tierRank('crew')
   const [email, setEmail] = useState(p.email)
   const [emailOn, setEmailOn] = useState(p.channels.email)

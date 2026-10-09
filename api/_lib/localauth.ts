@@ -16,6 +16,8 @@ import type { Db } from './db.js'
 import { ApiError, fromDbError } from './errors.js'
 
 export const COOKIE = 'jj_session'
+/** The exact wording a person agrees to when they tick the email box at sign-up. It is stored with the consent record. */
+export const ALERT_CONSENT_TEXT = 'Email me about my jobs and bids, new jobs near me (if I bid on jobs), and changes to plans or pricing.'
 const SESSION_DAYS = 30
 const MAX_SESSIONS = 10
 const SCRYPT = { N: 32768, r: 8, p: 1, keylen: 32, maxmem: 96 * 1024 * 1024 }
@@ -117,12 +119,22 @@ export async function signup(db: Db, req: Request, b: Record<string, unknown>) {
   if (typeof b.name !== 'string') throw new ApiError(400, 'bad_name', 'Enter your name.')
   if (b.terms !== true) throw new ApiError(400, 'terms_required', 'Agree to the Terms of Service and Privacy Policy to continue.')
   const terms = typeof b.terms_version === 'string' && b.terms_version.length <= 40 ? b.terms_version : 'v1-2026-10'
+  const role = b.role === undefined ? 'customer' : b.role
+  if (typeof role !== 'string' || !['customer', 'hauler', 'commercial'].includes(role)) throw new ApiError(400, 'bad_role', 'Choose a valid account type.')
   const hash = await hashPassword(password)
   let account: { id: string; email: string; name: string; role: string }
   try {
-    account = (await db.query<typeof account>('select id, email, name, role from jj.create_local_account($1,$2,$3,$4)', [email, b.name, hash, terms]))[0]
+    account = (await db.query<typeof account>('select id, email, name, role from jj.create_local_account($1,$2,$3,$4,$5)', [email, b.name, hash, terms, role]))[0]
   } catch (e) {
     throw fromDbError(e) ?? e
+  }
+  // email alerts are opt-in. The wording they saw is stored with the consent record. If the plan does not allow email alerts, signing up still works.
+  if (b.alerts === true) {
+    try {
+      await db.query('select * from jj.set_channel($1,$2,$3,$4,$5,$6)', [account.id, 'email', true, email, terms, ALERT_CONSENT_TEXT])
+    } catch (e) {
+      if (!(fromDbError(e)?.code === 'channel_not_in_plan')) throw e
+    }
   }
   return { account, token: await newSession(db, account.id) }
 }

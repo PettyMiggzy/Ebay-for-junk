@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react'
 import type { Bid, CrewMember, DumpsterPage, Lead, Listing, Notice, Prefs, Profile, Role, SavedSearch, Tier, Toast, Offer } from './types'
 import { DEMO } from './demo'
-import { EARLY_MS, dayStr, fakePhone, MAX_OPEN, MAX_STRIKES, MIN_PRICE, customerNoShowOpen, lateCancel, noShowOpen, OFFER_MAX_MULT, OFFER_MIN_OVER, RAISE_MAX_MULT, maxNextBid, bidStep, priceVerdict, suggestedPrice, FAKE_HAULERS, METROS, TIERS, defaultSizes, floorFor, makeDemo, makeListing, makeSeed, metroById, tierRank } from './data'
+import { EARLY_MS, effectiveTier, dayStr, fakePhone, MAX_OPEN, MAX_STRIKES, MIN_PRICE, customerNoShowOpen, lateCancel, noShowOpen, OFFER_MAX_MULT, OFFER_MIN_OVER, RAISE_MAX_MULT, maxNextBid, bidStep, priceVerdict, suggestedPrice, FAKE_HAULERS, METROS, TIERS, defaultSizes, floorFor, makeDemo, makeListing, makeSeed, metroById, tierRank } from './data'
 import { miles, uid } from './util'
 import { LEGAL_VERSION } from './legal'
 
@@ -269,7 +269,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const profile = state.profile
   const metro = profile ? metroById(profile.metroId) : METROS[0]
-  const maxRadius = profile ? TIERS[profile.tier].radius : 10
+  const maxRadius = profile ? TIERS[effectiveTier(profile.tier)].radius : 10
   const distance = useCallback((l: Listing) => miles(metro.lat, metro.lng, l.lat, l.lng), [metro])
   // Only Crew works outside its home state or province.
   const inState = useCallback((l: Listing) => profile?.tier === 'crew' || l.region === metro.region, [profile?.tier, metro])
@@ -337,7 +337,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (profile.role !== 'hauler') return { ok: false, reason: 'You are in Posting mode', cta: 'haulermode' }
       if ((profile.strikes ?? 0) >= MAX_STRIKES) return { ok: false, reason: 'Your account is suspended after repeated no-shows or late cancels', cta: 'none' }
       if (l.blocked?.includes(profile.id)) return { ok: false, reason: 'You dropped this job, so you cannot bid on it again', cta: 'none' }
-      if (profile.tier === 'free') return { ok: false, reason: 'Subscribe to start bidding', cta: 'pricing' }
+      if (effectiveTier(profile.tier) === 'free') return { ok: false, reason: 'Subscribe to start bidding', cta: 'pricing' }
       if (profile.phone.replace(/\D/g, '').length < 10) return { ok: false, reason: 'Add your phone number to bid. It is shared only with the customer after you are hired', cta: 'phone' }
       if (isEarly(l, n) && tierRank(profile.tier) < tierRank('pro')) return { ok: false, reason: 'Early access: Pro and Crew bid first', cta: 'pricing' }
       if (!inState(l)) return { ok: false, reason: `Outside ${metro.region}. Crew works every state and province`, cta: 'pricing' }

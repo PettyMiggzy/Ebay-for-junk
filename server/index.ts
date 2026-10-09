@@ -14,6 +14,7 @@ import { dirname, extname, join, resolve, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { getDb, type Db } from '../api/_lib/db.js'
 import { closeExpired } from '../api/_lib/service.js'
+import { drainOnce, mailConfig, makeSender } from '../api/_lib/mail.js'
 
 type Handler = (req: Request) => Response | Promise<Response>
 interface Route { pattern: RegExp; weight: number; mod: Record<string, Handler>; file: string }
@@ -150,7 +151,22 @@ export async function createApp(opts: AppOptions = {}): Promise<Server & { stopJ
     timer = setInterval(() => closeExpired(opts.db ?? getDb()).catch((e) => console.error('close job failed', e instanceof Error ? e.message : e)), 60_000)
     timer.unref()
   }
-  return Object.assign(server, { stopJobs: () => timer && clearInterval(timer) })
+  // queued emails go out every 15 seconds when an SMTP account is configured (SMTP_HOST, SMTP_USER, SMTP_PASS, MAIL_FROM)
+  let mailTimer: NodeJS.Timeout | undefined
+  const mc = opts.jobs ?? true ? mailConfig() : null
+  if (mc) {
+    const send = makeSender(mc)
+    const env = { site: (process.env.SITE_URL ?? '').replace(/\/$/, ''), name: process.env.SITE_NAME ?? 'Junk Junkies', address: process.env.MAIL_FOOTER_ADDRESS }
+    let busy = false
+    mailTimer = setInterval(() => {
+      if (busy) return
+      busy = true
+      drainOnce(opts.db ?? getDb(), send, env).catch((e) => console.error('email job failed', e instanceof Error ? e.message : e)).finally(() => { busy = false })
+    }, 15_000)
+    mailTimer.unref()
+    console.log(`email sending is on (${mc.host}:${mc.port})`)
+  } else if (opts.jobs ?? true) console.log('email sending is off: set SMTP_HOST, SMTP_USER, SMTP_PASS and MAIL_FROM to turn it on')
+  return Object.assign(server, { stopJobs: () => { if (timer) clearInterval(timer); if (mailTimer) clearInterval(mailTimer) } })
 }
 
 // start when run directly (not when imported by tests)

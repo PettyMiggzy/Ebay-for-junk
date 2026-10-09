@@ -55,14 +55,29 @@ EOF
   systemctl enable --now docker
 fi
 
+fresh=0
 if [ ! -f .env ]; then
+  fresh=1
   say "Creating .env with random secrets"
   umask 077
+  ip0=$(curl -fsS https://api.ipify.org 2>/dev/null || hostname -I | awk '{print $1}')
+  if [ -n "${DOMAIN:-}" ]; then site="https://${DOMAIN}"; else site="http://${ip0}"; fi
   {
     echo "DOMAIN=${DOMAIN:-}"
+    echo "SITE_URL=${site}"
+    echo "VITE_DEMO=1"
+    echo "VITE_LAUNCH_FREE=1"
+    echo "VITE_SUBSCRIPTIONS_START="
+    echo "SMTP_HOST="
+    echo "SMTP_PORT=587"
+    echo "SMTP_USER="
+    echo "SMTP_PASS="
+    echo "MAIL_FROM="
+    echo "MAIL_FOOTER_ADDRESS="
+    echo "SITE_NAME=Junk Junkies"
+    echo "CHAT_STATUS_NOTE="
     echo "DB_PASSWORD=$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')"
     echo "CRON_SECRET="
-    echo "SITE_URL="
     echo "AUTH_JWKS_URL="
     echo "AUTH_ISSUER="
     echo "AUTH_AUDIENCE="
@@ -72,6 +87,7 @@ if [ ! -f .env ]; then
 elif [ -n "${DOMAIN:-}" ]; then
   # a domain was given on this run: set it without touching the other values
   if grep -q '^DOMAIN=' .env; then sed -i "s|^DOMAIN=.*|DOMAIN=${DOMAIN}|" .env; else echo "DOMAIN=${DOMAIN}" >> .env; fi
+  if grep -q '^SITE_URL=' .env; then sed -i "s|^SITE_URL=.*|SITE_URL=https://${DOMAIN}|" .env; else echo "SITE_URL=https://${DOMAIN}" >> .env; fi
 fi
 
 say "Building and starting (the first build takes a few minutes)"
@@ -93,4 +109,8 @@ ip=$(curl -fsS https://api.ipify.org 2>/dev/null || hostname -I | awk '{print $1
 dom=$(grep '^DOMAIN=' .env | cut -d= -f2-)
 say "Done."
 if [ -n "$dom" ]; then echo "Open https://$dom   (HTTPS can take a minute the first time)"; else echo "Open http://$ip"; fi
+# only on the very first install: later runs (updates) never switch the launch setting back on
+if [ "$fresh" -eq 1 ]; then
+  docker compose exec -T app node scripts/launch.mjs on >/dev/null 2>&1 && echo "Free launch is ON (bidding and email alerts free). Turn it off later with: docker compose exec app node scripts/launch.mjs off" || true
+fi
 echo "Your secrets are in $(pwd)/.env. Do not share that file."

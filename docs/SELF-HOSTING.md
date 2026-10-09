@@ -74,3 +74,20 @@ that disagreed with other sources, so check DigitalOcean's pricing page.
   where this was written (no Docker daemon), so expect to fix a small issue or two on the first run and send me the output.
 - **Plain commands without Docker:** `npm ci && npm run build && npm run build:server`, set `DATABASE_URL`, run
   `npm run db:apply`, then `npm start` (listens on `127.0.0.1:3000`; set `PORT` and `HOST` to change).
+
+## Free launch, email and your daily numbers
+- **Free launch** is on by default after `deploy/setup.sh`: every hauler can bid for free (25 mile radius, like the Hauler plan)
+  and email alerts are free. Early access (Pro) and text alerts stay paid features. Nothing in this app charges money yet
+  (Stripe is not connected).
+  - Set the day paid plans begin: `docker compose exec app node scripts/launch.mjs on 2026-12-01`, and put the same date in
+    `VITE_SUBSCRIPTIONS_START` in `.env`, then `docker compose up -d --build` so the website shows it.
+  - Turn it off when subscriptions start: `docker compose exec app node scripts/launch.mjs off` and set `VITE_LAUNCH_FREE=` in `.env`.
+- **Email.** Fill in `SMTP_HOST`, `SMTP_USER`, `SMTP_PASS` and `MAIL_FROM` in `.env` with any email account that offers SMTP,
+  then `docker compose up -d`. Until then, alerts wait in a queue and nothing is sent. The server sends queued mail every 15 seconds,
+  retries failures three times, and never emails an address whose alerts were switched off.
+  `MAIL_FOOTER_ADDRESS` puts your mailing address at the bottom of emails. Email-marketing rules differ by country (CAN-SPAM in
+  the US, CASL in Canada) and I did not research them; check what applies before sending anything promotional.
+- **Who signed up and where jobs are waiting:** `docker compose exec app node scripts/report.mjs` shows sign-ups with phone
+  numbers, haulers and open jobs by state or province, and jobs with no bids after 24 hours, so you can phone the right
+  people. `docker compose exec app node scripts/export-emails.mjs --role hauler > haulers.csv` gives you the list for the
+  "paid plans start on ..." announcement.

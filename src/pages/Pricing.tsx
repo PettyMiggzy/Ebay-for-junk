@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom'
 import { FEATURES, TIERS, TIER_ORDER, tierRank } from '../lib/data'
 import type { Tier } from '../lib/types'
 import { useApp } from '../lib/store'
-import { Modal, Stripe } from '../components/ui'
+import { LaunchNote, Modal, Stripe } from '../components/ui'
+import { LAUNCH_FREE, subsStartLabel } from '../lib/launch'
 import { useSeo } from '../lib/seo'
 import { Link } from 'react-router-dom'
 import Icon from '../components/Icon'
@@ -24,6 +25,7 @@ export default function Pricing() {
       <h1 className="stencil title center">Pick your plan</h1>
       <p className="center dim">Flat monthly price. We never take a cut of your jobs. Alerts are opt-in: Pro gets email, Crew can pick email, text or both.</p>
       <Stripe />
+      <LaunchNote />
       <div className="tiers">
         {TIER_ORDER.map((t) => {
           const T = TIERS[t]
@@ -39,7 +41,7 @@ export default function Pricing() {
                   return <li key={f.label} className={ok ? '' : 'no'}><Icon n={ok ? 'check' : 'x'} s={16} c={ok ? 'var(--g)' : '#666'} /> {f.label}{f.detail?.[t] ? `: ${f.detail[t]}` : ''}</li>
                 })}
               </ul>
-              <button className={`btn lg ${t === cur ? 'ghost' : ''}`} onClick={() => go(t)} disabled={t === cur}>{t === cur ? 'Current plan' : t === 'free' ? 'Stay free' : `Subscribe · $${T.price}/mo`}</button>
+              <button className={`btn lg ${t === cur ? 'ghost' : ''}`} onClick={() => go(t)} disabled={t === cur || LAUNCH_FREE}>{LAUNCH_FREE ? (t === 'free' || t === 'hauler' ? 'Free during launch' : `Starts ${subsStartLabel().startsWith('a date') ? 'later' : subsStartLabel()}`) : t === cur ? 'Current plan' : t === 'free' ? 'Stay free' : `Subscribe · $${T.price}/mo`}</button>
             </article>
           )
         })}

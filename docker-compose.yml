@@ -19,7 +19,12 @@ services:
     # no ports: the database is reachable only from the app container, never from the internet
 
   app:
-    build: .
+    build:
+      context: .
+      args:
+        VITE_DEMO: ${VITE_DEMO:-1}
+        VITE_LAUNCH_FREE: ${VITE_LAUNCH_FREE:-}
+        VITE_SUBSCRIPTIONS_START: ${VITE_SUBSCRIPTIONS_START:-}
     restart: unless-stopped
     depends_on:
       db:
@@ -33,6 +38,14 @@ services:
       VENICE_API_KEY: ${VENICE_API_KEY:-}
       SUPPORT_EMAIL: ${SUPPORT_EMAIL:-}
       SITE_URL: ${SITE_URL:-}
+      SITE_NAME: ${SITE_NAME:-Junk Junkies}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      MAIL_FOOTER_ADDRESS: ${MAIL_FOOTER_ADDRESS:-}
+      CHAT_STATUS_NOTE: ${CHAT_STATUS_NOTE:-}
     expose:
       - "3000"
 

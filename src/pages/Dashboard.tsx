@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ANYWHERE, DUMPSTER_YARDS, METROS, REGIONS, TIERS, metroById, tierRank } from '../lib/data'
+import { effectiveTier, ANYWHERE, DUMPSTER_YARDS, METROS, REGIONS, TIERS, metroById, tierRank } from '../lib/data'
 import type { Listing } from '../lib/types'
 import { buildDirectory } from '../lib/directory'
 import { HaulerCard } from './Haulers'
 import { isEarly, lowBid, earlyLeft, useApp } from '../lib/store'
 import { dayOf, hauleStats, leaderboard, scheduledFor } from '../lib/stats'
 import { ago, dur, money } from '../lib/util'
-import { Countdown, Locked, Ring, Stripe, TierBadge } from '../components/ui'
+import { Countdown, LaunchNote, Locked, Ring, Stripe, TierBadge } from '../components/ui'
 import { lazy, Suspense } from 'react'
 const MapView = lazy(() => import('../components/MapView'))
 import Icon from '../components/Icon'
@@ -281,14 +281,15 @@ function CrewBlock() {
 
 export default function Dashboard() {
   const { profile } = useApp()
-  const t = profile!.tier
+  const t = effectiveTier(profile!.tier)
   if (profile!.role === 'dumpster' && profile!.dumpster) return <DumpsterDash />
   if (profile!.role === 'commercial') return <BusinessDash />
   if (profile!.role === 'customer') return <CustomerDashboard />
   if (t === 'free') return <LookieLoo />
   return (
     <div className="dash">
-      <div className="row between wrap"><h1 className="stencil title">Dashboard</h1><TierBadge tier={t} /></div>
+      <div className="row between wrap"><h1 className="stencil title">Dashboard</h1><TierBadge tier={profile!.tier} /></div>
+      <LaunchNote />
       <NewNearYou />
       <ActiveBids />
       <PickupSchedule />
