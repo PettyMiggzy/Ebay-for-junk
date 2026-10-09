@@ -70,3 +70,45 @@ recurring commercial accounts.
 - Market size (estimates conflict, $4.5B-$10.7B).
 - Average job size (one source $350-$550, another about $241).
 - Solo-operator income ($5-15K/month had no source).
+
+## 7. Getting people to use it, and features to add (research, Oct 2026)
+
+All sources below are review sites, vendor blogs or agency pages, so treat them
+as direction, not proof. Items marked "my reasoning" are judgment, not sourced.
+
+What customers complain about (ConsumerAffairs, Dropcurb (a competitor),
+Forbes, review sites): price changes on site, no-shows and reschedules,
+cancellation fees, surcharges missing from the quote, damage, jobs left
+incomplete. What they praise: on-time crews, a clear price up front, clean-up.
+No formal survey found.
+- We already have: price lock (change only if the customer agrees), no-show
+  and cancel rules with strikes. These ARE the selling points. Say them on the
+  home page and in ads (my reasoning).
+
+Hauler side: lead platforms are described as shared leads at about $15-$85+
+(Angi, per a junk-removal blog and a competing lead vendor) and Thumbtack
+users on Reddit reportedly paying about 30% of the job, but both are second-
+hand and I could not check the original threads. Hauler anecdotes on
+Trustpilot call many leads weak. Our pitch: free now, no lead fees, no cut.
+
+Where work comes from: realtors (cleanouts before listing), property managers
+(move-outs, called the best recurring source by one operator), estate lawyers
+and estate-sale companies, movers, restoration firms. No reliable data on
+referral-fee rates or how much revenue commercial accounts bring.
+
+Cold start: narrow area, seed one side by hand, short sign-up, announce early.
+Thumbtack scraping providers is claimed on Quora only; do not copy it (my
+reasoning: scraping and cold email can break site terms and email law).
+
+Features worth adding, in order (my reasoning from the above):
+1. Verified hauler badge: hauler uploads license and insurance papers, owner
+   checks them by hand. Trust is the weak spot in this category.
+2. One-tap "book the same hauler again" and recurring pickups for landlords.
+3. Partner links for realtors and property managers: a link or QR code that
+   opens the post form, plus a page of their jobs. Free at first; any referral
+   fee waits for Stripe.
+4. Before and after photos on completed jobs (also settles disputes).
+5. Two-way reviews tied to completed jobs only.
+6. Concierge launch: owner or Aaron posts real local jobs and calls haulers.
+Not recommended yet: a platform guarantee or damage insurance (it makes us
+liable, which the owner does not want; ask a lawyer first).
