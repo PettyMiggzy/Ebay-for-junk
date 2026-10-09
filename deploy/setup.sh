@@ -65,7 +65,8 @@ if [ ! -f .env ]; then
   {
     echo "DOMAIN=${DOMAIN:-}"
     echo "SITE_URL=${site}"
-    echo "VITE_DEMO=1"
+    echo "VITE_REMOTE=1"
+    echo "VITE_DEMO=0"
     echo "VITE_LAUNCH_FREE=1"
     echo "VITE_SUBSCRIPTIONS_START="
     echo "SMTP_HOST="

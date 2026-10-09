@@ -62,8 +62,9 @@ that disagreed with other sources, so check DigitalOcean's pricing page.
 - **Sign-in.** The server has its own email + password sign-in (`/api/auth/signup`, `login`, `logout`, `status`, `password`),
   with hashed passwords, cookie sessions, throttling and cross-site protection. An outside provider (`AUTH_JWKS_URL`,
   `AUTH_ISSUER`, `AUTH_AUDIENCE`) also still works. Not built yet: confirming an email address and resetting a forgotten
-  password, because both need outgoing email. **The website screens still run on the demo data and are not connected
-  to these endpoints yet**; that is the next piece of work.
+  password, because both need outgoing email. **The website talks to these endpoints when it is built with `VITE_REMOTE=1`** (the setup script sets it): real
+  sign-up, jobs, bids, hiring, contact numbers, ratings, photo upload (stored in the `uploads` volume) and haulers list. Sample data is always
+  off in that mode. Still local-only in that mode: dumpster partner pages and quote requests, crew members, and saved haulers.
 - **Changing an existing database needs a migration.** `db/schema.sql` uses `create table if not exists`, so it creates
   everything on a new database but does not add columns to tables that already exist. Before real users arrive, new
   columns are free (start from a new database). After that, every schema change needs a written migration.
@@ -77,7 +78,7 @@ that disagreed with other sources, so check DigitalOcean's pricing page.
 
 ## Free launch, email and your daily numbers
 - **Free launch** is on by default after `deploy/setup.sh`: every hauler can bid for free (25 mile radius, like the Hauler plan)
-  and email alerts are free. Early access (Pro) and text alerts stay paid features. Nothing in this app charges money yet
+  and email alerts are free. Text alerts stay a paid feature, and there is no early-access wait while launch is free. Nothing in this app charges money yet
   (Stripe is not connected).
   - Set the day paid plans begin: `docker compose exec app node scripts/launch.mjs on 2026-12-01`, and put the same date in
     `VITE_SUBSCRIPTIONS_START` in `.env`, then `docker compose up -d --build` so the website shows it.

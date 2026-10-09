@@ -1,6 +1,7 @@
 import { Suspense, useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useApp } from '../lib/store'
+import { REMOTE } from '../lib/api'
 import { DISCLAIMER, LEGAL_VERSION } from '../lib/legal'
 import { METROS, metroSlug } from '../lib/data'
 import { TierBadge, Stripe } from './ui'
@@ -64,7 +65,7 @@ export function Toasts() {
 function PreviewBar() {
   const { profile, setRole, setTier } = useApp()
   const [off, setOff] = useState(() => get('jj_pbar_off') === '1')
-  if (!profile) return null
+  if (!profile || REMOTE) return null // real accounts have no preview switchers
   if (off) return <button className="pbar-show" onClick={() => { set('jj_pbar_off', null); setOff(false) }}>Preview</button>
   return (
     <div className="pbar" role="region" aria-label="Preview controls">
@@ -125,7 +126,7 @@ export default function Layout() {
               <NavLink to="/account" className="icon-btn acct-btn" aria-label="Account"><Icon n="user" s={18} /></NavLink>
             </div>
           ) : null}
-          {profile?.guest && <Link to="/join" className="btn sm-btn">Join</Link>}
+          {profile?.guest && <Link to="/join" className="btn sm-btn">{REMOTE ? 'Sign in' : 'Join'}</Link>}
         </div>
         <Stripe />
       </header>

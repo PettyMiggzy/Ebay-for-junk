@@ -5,6 +5,7 @@ import { money } from '../lib/util'
 import { useApp } from '../lib/store'
 import Icon from '../components/Icon'
 import { DISCLAIMER } from '../lib/legal'
+import { REMOTE } from '../lib/api'
 
 function shrink(file: File): Promise<string> {
   return new Promise((res, rej) => {
@@ -51,6 +52,7 @@ export default function Post() {
   const [repeat, setRepeat] = useState(REPEATS[0])
   const biz = profile!.role === 'commercial'
   const [err, setErr] = useState<Record<string, string>>({})
+  const [busy, setBusy] = useState(false)
 
   const add = async (files: FileList | null) => {
     if (!files) return
@@ -69,8 +71,9 @@ export default function Post() {
     if (pickup === 'any') setHours('4')
     toast(`Set to ${money(want)} with instant hire. The first hauler who bids under it is hired.`, 'ok')
   }
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (busy) return
     const er: Record<string, string> = {}
     if (!photos.length) er.photos = 'Add at least one photo so haulers can price it.'
     if (title.trim().length < 4) er.title = 'Give it a short title.'
@@ -87,13 +90,16 @@ export default function Post() {
     if (autoN !== undefined && (!Number.isFinite(autoN) || autoN > n || autoN < floorFor(n))) er.auto = `Auto-hire must be between ${money(floorFor(n))} and your price of ${money(n)}.`
     setErr(er)
     if (Object.keys(er).length) return
-    if (phone !== profile!.phone) setPhone(phone)
+    if (!REMOTE && phone !== profile!.phone) setPhone(phone)
     let id: string
+    setBusy(true)
     try {
-      id = postListing({ title: title.trim(), desc: desc.trim(), category: biz ? (project.startsWith('Post') || project.startsWith('Demo') ? 'Construction' : 'Commercial cleanout') : category, size, access, photos, special, pickupOn, autoAccept: autoN, digest, getItNow: Math.round(n), endsAt: Date.now() + Number(hours) * 3600000, metroId, commercial: biz ? { company: profile!.company || profile!.name, recurring: repeat } : undefined })
+      id = await postListing({ phone, title: title.trim(), desc: desc.trim(), category: biz ? (project.startsWith('Post') || project.startsWith('Demo') ? 'Construction' : 'Commercial cleanout') : category, size, access, photos, special, pickupOn, autoAccept: autoN, digest, getItNow: Math.round(n), endsAt: Date.now() + Number(hours) * 3600000, metroId, commercial: biz ? { company: profile!.company || profile!.name, recurring: repeat } : undefined })
     } catch (ex) {
       toast((ex as Error).message, 'warn')
       return
+    } finally {
+      setBusy(false)
     }
     nav(`/my/${id}`)
   }
@@ -189,7 +195,7 @@ export default function Post() {
           <span>I confirm everything here is mine to get rid of, and none of it is hazardous waste (paint, chemicals, fuel, asbestos), medical waste, a firearm or ammunition, or stolen. <Link to="/terms" target="_blank">Rules</Link></span>
         </label>
         {err.rules && <span className="err">{err.rules}</span>}
-        <button className="btn lg" type="submit">Post it</button>
+        <button className="btn lg" type="submit" disabled={busy}>{busy ? 'Posting…' : 'Post it'}</button>
         <p className="dim xs">{DISCLAIMER}</p>
       </div>
     </form>

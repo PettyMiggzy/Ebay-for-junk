@@ -1,12 +1,26 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { customerNoShowOpen, fakePhone, noShowOpen, pickupLabel } from '../lib/data'
 import { useApp } from '../lib/store'
 import type { Listing } from '../lib/types'
 import { money } from '../lib/util'
 import { Modal } from './ui'
+import { market, REMOTE } from '../lib/api'
 import Icon from './Icon'
 
+/** The other side's phone number. Connected mode asks the server (only the customer and the hired hauler get an answer); the demo shows a made-up number. */
+function CallButton({ listingId, demoSeed }: { listingId: string; demoSeed: string }) {
+  const [phone, setPhone] = useState<string | null>(REMOTE ? null : fakePhone(demoSeed))
+  useEffect(() => {
+    if (!REMOTE) return
+    let live = true
+    market.contact(listingId).then((r) => live && setPhone(r.contact.phone ?? '')).catch(() => live && setPhone(''))
+    return () => { live = false }
+  }, [listingId])
+  if (phone === null) return <span className="dim sm">Loading phone…</span>
+  if (!phone) return <span className="dim sm">No phone number on file</span>
+  return <a className="btn" href={telHref(phone)}><Icon n="phone" s={16} /> {phone}</a>
+}
 const telHref = (p: string) => `tel:${p.replace(/[^\d+]/g, '')}`
 
 /** Phone prompt shown in place of a bid box until the hauler has a number on file. */
@@ -56,7 +70,7 @@ export function CustomerHiredPanel({ l }: { l: Listing }) {
     <section className="card hiredcard">
       <h3 className="stencil">{w.via === 'auto' ? 'Auto-hired' : 'Hired'}</h3>
       <div className="row between wrap"><div><Link to={`/hauler/${w.haulerId}`}><b>{w.haulerName}</b></Link><div className="dim sm">{money(w.amount)} · pickup {pickupLabel(l.pickupOn).toLowerCase()}</div></div>
-        {st !== 'customer_no_show' && <a className="btn" href={telHref(fakePhone(w.haulerId))}><Icon n="phone" s={16} /> {fakePhone(w.haulerId)}</a>}
+        {st !== 'customer_no_show' && <CallButton listingId={l.id} demoSeed={w.haulerId} />}
       </div>
       {st === 'hired' && (
         <>
@@ -105,7 +119,7 @@ export function HaulerHiredPanel({ l }: { l: Listing }) {
     <div className="stack">
       <h3 className="stencil">You're hired</h3>
       <div className="row between wrap"><div><b>{l.ownerName}</b><div className="dim sm">{money(w.amount)} · pickup {pickupLabel(l.pickupOn).toLowerCase()} · {l.area}, {l.city}</div></div>
-        {st !== 'customer_no_show' && <a className="btn" href={telHref(fakePhone(l.ownerId))}><Icon n="phone" s={16} /> {fakePhone(l.ownerId)}</a>}
+        {st !== 'customer_no_show' && <CallButton listingId={l.id} demoSeed={l.ownerId} />}
       </div>
       {st === 'hired' && (
         <>

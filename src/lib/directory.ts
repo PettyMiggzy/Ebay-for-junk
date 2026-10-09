@@ -1,9 +1,20 @@
 import type { HaulerPublic, Listing, Profile } from './types'
 import { FAKE_HAULERS, metroById, tierRank } from './data'
 import { hauleStats } from './stats'
+import { DEMO } from './demo'
+import { REMOTE } from './api'
+
+let remoteHaulers: HaulerPublic[] = []
+/** Connected mode: the haulers list comes from the server (api/haulers.ts), never from sample data. */
+export const setRemoteHaulers = (list: HaulerPublic[]) => { remoteHaulers = list }
+export const haulerFromServer = (r: any): HaulerPublic => ({
+  id: r.id, name: r.name, tier: r.tier, rating: Number(r.rating) || 0, reviews: r.review_count ?? 0, jobs: r.jobs_completed ?? 0, years: 0,
+  bio: r.bio || 'New on Junk Junkies.', services: r.services ?? [], states: r.states ?? [], insured: !!r.insured, licensed: !!r.licensed, fleet: r.fleet || 'Not listed', verified: !!r.verified,
+})
 
 export function buildDirectory(profile: Profile | null, listings: Listing[], now: number): HaulerPublic[] {
-  const seeded: HaulerPublic[] = FAKE_HAULERS.map((h) => ({
+  if (REMOTE) return remoteHaulers
+  const seeded: HaulerPublic[] = (DEMO ? FAKE_HAULERS : []).map((h) => ({
     id: h.id, name: h.name, tier: h.tier, rating: h.rating, reviews: h.reviews, jobs: h.wins * 9 + 20, years: h.years,
     bio: h.bio, services: h.services, states: h.states, insured: h.insured, licensed: h.licensed, fleet: h.fleet,
     verified: h.insured && h.licensed,   // demo only: sample haulers with both papers show the badge

@@ -217,6 +217,15 @@ create table if not exists jj.listing_blocks (
   primary key (listing_id, account_id)
 );
 
+-- Photos people upload for their jobs. The files live on the server's disk (UPLOAD_DIR); this table only counts them per account.
+create table if not exists jj.uploads (
+  name text primary key,
+  account_id uuid not null references jj.accounts(id) on delete cascade,
+  bytes int not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists uploads_acct_idx on jj.uploads (account_id, created_at);
+
 -- ---------- helpers ----------
 create or replace function jj.tier_rank(t text) returns int language sql immutable as $$
   select case t when 'hauler' then 1 when 'pro' then 2 when 'crew' then 3 else 0 end
@@ -329,7 +338,8 @@ begin
   values (p_owner, p_title, p_desc, p_category, p_size, p_access, m.id,
           m.lat + (random() - 0.5) * 0.08, m.lng + (random() - 0.5) * 0.08,
           p_price_cents, greatest(2500, round(p_price_cents * 0.35 / 500.0)::int * 500),
-          now() + interval '15 minutes', now() + make_interval(hours => p_hours), p_company, p_recurrence, coalesce(p_special, '{}'), p_pickup, p_auto, coalesce(p_digest, false))
+          case when jj.launch_free() then now() else now() + interval '15 minutes' end,   -- no early-access window while everyone bids free
+          now() + make_interval(hours => p_hours), p_company, p_recurrence, coalesce(p_special, '{}'), p_pickup, p_auto, coalesce(p_digest, false))
   returning * into l;
   for i in 1 .. array_length(p_photos, 1) loop
     insert into jj.listing_photos (listing_id, url, position) values (l.id, p_photos[i], i - 1);

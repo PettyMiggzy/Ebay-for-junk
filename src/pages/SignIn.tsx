@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ApiFail, auth, REMOTE } from '../lib/api'
 import { LEGAL_VERSION } from '../lib/legal'
+import { METROS } from '../lib/data'
 import { useSeo } from '../lib/seo'
 
 type Mode = 'in' | 'up'
@@ -15,6 +16,7 @@ export default function SignIn() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [role, setRole] = useState<'customer' | 'hauler' | 'commercial'>('hauler')
+  const [metro, setMetro] = useState('dal')
   const [alerts, setAlerts] = useState(true)
   const [agree, setAgree] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -41,7 +43,7 @@ export default function SignIn() {
     setBusy(true)
     try {
       if (mode === 'in') await auth.login(email, password)
-      else await auth.signup({ email, password, name: name.trim(), role, alerts, terms_version: LEGAL_VERSION })
+      else await auth.signup({ email, password, name: name.trim(), role, metro_id: metro, alerts, terms_version: LEGAL_VERSION })
       nav('/dashboard')
     } catch (x) {
       setErr(x instanceof ApiFail ? x.message : 'Something went wrong. Try again.')
@@ -63,6 +65,12 @@ export default function SignIn() {
               <button type="button" className={`pick ${role === 'commercial' ? 'on' : ''}`} onClick={() => setRole('commercial')}><b className="stencil">I run a business</b><span className="dim sm">Builders, property managers</span></button>
             </div>
             <label>Your name or company<input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} required autoComplete="name" /></label>
+            <label>Your city
+              <select value={metro} onChange={(e) => setMetro(e.target.value)}>
+                <optgroup label="United States">{METROS.filter((m) => m.country === 'US').map((m) => <option key={m.id} value={m.id}>{m.city}, {m.region}</option>)}</optgroup>
+                <optgroup label="Canada">{METROS.filter((m) => m.country === 'CA').map((m) => <option key={m.id} value={m.id}>{m.city}, {m.region}</option>)}</optgroup>
+              </select>
+            </label>
           </>
         )}
         <label>Email<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={254} required autoComplete="email" /></label>

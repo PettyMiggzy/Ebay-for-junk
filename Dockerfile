@@ -6,9 +6,10 @@ RUN npm ci
 COPY . .
 # these are baked into the website when it is built (see .env.example)
 ARG VITE_DEMO=1
+ARG VITE_REMOTE=
 ARG VITE_LAUNCH_FREE=
 ARG VITE_SUBSCRIPTIONS_START=
-ENV VITE_DEMO=$VITE_DEMO VITE_LAUNCH_FREE=$VITE_LAUNCH_FREE VITE_SUBSCRIPTIONS_START=$VITE_SUBSCRIPTIONS_START
+ENV VITE_DEMO=$VITE_DEMO VITE_REMOTE=$VITE_REMOTE VITE_LAUNCH_FREE=$VITE_LAUNCH_FREE VITE_SUBSCRIPTIONS_START=$VITE_SUBSCRIPTIONS_START
 RUN npm run build && npm run build:server
 
 FROM node:22-slim
@@ -19,7 +20,9 @@ RUN npm ci --omit=dev && npm cache clean --force
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/build-server ./build-server
 COPY db ./db
-COPY scripts/apply-schema.mjs scripts/launch.mjs scripts/report.mjs scripts/export-emails.mjs scripts/moderate.mjs ./scripts/
+COPY scripts/apply-schema.mjs scripts/launch.mjs scripts/report.mjs scripts/export-emails.mjs scripts/moderate.mjs scripts/verify-hauler.mjs ./scripts/
+# the folder for uploaded photos belongs to the app user, so a fresh named volume mounted here is writable
+RUN mkdir -p /data/uploads && chown node:node /data/uploads
 USER node
 EXPOSE 3000
 CMD ["node", "build-server/server/index.js"]

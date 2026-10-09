@@ -19,6 +19,8 @@ export async function closeExpired(db: Db) {
 export type Sort = 'ending' | 'new' | 'low' | 'near'
 export interface ListQuery { metro?: string; radius?: number; category?: string; commercial?: boolean; q?: string; sort?: string; limit?: number; offset?: number; since?: string; state?: string }
 
+/** Photos uploaded to this site (api/uploads.ts) are stored as /uploads/<32 hex>.<ext>. Anything else must be an https address. */
+export const UPLOAD_URL = /^\/uploads\/[a-f0-9]{32}\.(jpg|png|webp)$/
 const likeEscape = (v: string) => v.replace(/[\\%_]/g, '\\$&')
 
 export async function listListings(db: Db, q: ListQuery) {
@@ -81,7 +83,7 @@ export async function getListing(db: Db, id: string) {
 }
 
 export async function createListing(db: Db, ownerId: string, b: Record<string, unknown>) {
-  const photos = Array.isArray(b.photos) ? (b.photos as unknown[]).filter((u): u is string => typeof u === 'string' && /^https:\/\//.test(u)).slice(0, 6) : []
+  const photos = Array.isArray(b.photos) ? (b.photos as unknown[]).filter((u): u is string => typeof u === 'string' && (/^https:\/\//.test(u) || UPLOAD_URL.test(u))).slice(0, 6) : []
   const rows = await db.query(
     'select * from jj.create_listing($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)',
     [
@@ -215,6 +217,21 @@ export async function updateMe(db: Db, id: string, b: Record<string, unknown>) {
     s(b.company, 80), s(b.industry, 80), s(b.terms_version, 40), s(b.phone, 30),
   ])
   await db.query('update jj.accounts set last_visit = now() where id = $1', [id])
+  return rows[0]
+}
+
+/** A hauler edits the public profile other people see. Rating, job counts and the Verified badge can never be set from here. */
+export async function updateHaulerProfile(db: Db, id: string, b: Record<string, unknown>) {
+  const role = (await db.query<{ role: string }>('select role from jj.accounts where id = $1', [id]))[0]?.role
+  if (role !== 'hauler') throw new ApiError(403, 'not_hauler', 'Only hauler accounts have a public hauler profile.')
+  const list = (v: unknown, max: number, len: number) => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string').map((x) => x.trim().slice(0, len)).filter(Boolean))].slice(0, max) : [])
+  const states = list(b.states, 60, 4).map((x) => x.toUpperCase())
+  const rows = await db.query(
+    `insert into jj.hauler_profiles (account_id, bio, services, states, insured, licensed, fleet) values ($1,$2,$3,$4,$5,$6,$7)
+     on conflict (account_id) do update set bio = excluded.bio, services = excluded.services, states = excluded.states, insured = excluded.insured, licensed = excluded.licensed, fleet = excluded.fleet
+     returning bio, services, states, insured, licensed, fleet, (verified_at is not null) as verified`,
+    [id, typeof b.bio === 'string' ? b.bio.trim().slice(0, 600) : '', list(b.services, 12, 60), states, b.insured === true, b.licensed === true, typeof b.fleet === 'string' ? b.fleet.trim().slice(0, 200) : ''],
+  )
   return rows[0]
 }
 

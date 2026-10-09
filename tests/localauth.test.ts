@@ -207,3 +207,16 @@ test('sign-up: long names and huge bodies are refused, odd names stay plain text
   const huge = await call(signupRoute, 'POST', '/api/auth/signup', { ...good, email: 'huge@example.com', name: 'a'.repeat(2_000_000) }, ip())
   assert.equal(huge.status >= 400 && huge.status < 500, true)
 })
+
+test('sign-up takes a home city from the list and refuses anything else before creating the account', async () => {
+  const ip = (n: number) => ({ 'x-forwarded-for': `6.5.4.${n}` })
+  const ok = await call(signupRoute, 'POST', '/api/auth/signup', { ...good, email: 'city1@example.com', role: 'hauler', metro_id: 'hou' }, ip(1))
+  assert.equal(ok.status, 201)
+  assert.equal((await pg.query<any>("select metro_id from jj.accounts where email = 'city1@example.com'")).rows[0].metro_id, 'hou')
+  let n = 2
+  for (const bad of ['nowhere', "x'; drop table jj.accounts; --", 7, ['dal'], { a: 1 }, 'h'.repeat(400)]) {
+    const r = await call(signupRoute, 'POST', '/api/auth/signup', { ...good, email: `city${n}@example.com`, metro_id: bad }, ip(n++))
+    assert.equal((await r.json()).error, 'bad_city', `${JSON.stringify(bad).slice(0, 40)} must be refused`)
+  }
+  assert.equal((await pg.query<any>("select count(*)::int n from jj.accounts where email like 'city%'")).rows[0].n, 1, 'refused sign-ups must not leave an account behind')
+})

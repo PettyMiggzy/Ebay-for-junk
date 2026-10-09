@@ -1,15 +1,17 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react'
 import type { Bid, CrewMember, DumpsterPage, Lead, Listing, Notice, Prefs, Profile, Role, SavedSearch, Tier, Toast, Offer } from './types'
 import { DEMO } from './demo'
+import { ApiFail, auth, market, REMOTE, uploadPhoto } from './api'
 import { EARLY_MS, pickWindowMs, effectiveTier, dayStr, fakePhone, MAX_OPEN, MAX_STRIKES, MIN_PRICE, customerNoShowOpen, lateCancel, noShowOpen, OFFER_MAX_MULT, OFFER_MIN_OVER, RAISE_MAX_MULT, maxNextBid, bidStep, priceVerdict, suggestedPrice, FAKE_HAULERS, METROS, TIERS, defaultSizes, floorFor, makeDemo, makeListing, makeSeed, metroById, tierRank } from './data'
 import { miles, uid } from './util'
 import { LEGAL_VERSION } from './legal'
+import { haulerFromServer, setRemoteHaulers } from './directory'
 
 const KEY = 'jj_state_v2'
 
 // Visitors are dropped into the app as a preview guest so nothing is gated behind sign-up yet.
 const guestProfile = (): Profile => ({
-  id: 'me', name: 'Guest', email: '', guest: true, role: 'hauler', tier: 'pro', metroId: 'dal', radius: TIERS.pro.radius, phone: '(214) 555-0100',
+  id: 'me', name: 'Guest', email: '', guest: true, role: 'hauler', tier: REMOTE ? 'free' : 'pro', metroId: 'dal', radius: REMOTE ? 10 : TIERS.pro.radius, phone: REMOTE ? '' : '(214) 555-0100',
   prefs: { newListings: true, outbid: true, early: true, wins: true }, crew: [], featuredShown: 0, saved: [], watching: [], searches: [], lastVisit: Date.now() - 6 * 3600000,
   pub: { bio: '', services: [], states: [], insured: false, licensed: false, fleet: '' }, channels: { email: false, sms: false }, consent: {},
 })
@@ -43,6 +45,8 @@ type Action =
   | { t: 'note'; id: string; note: string }
   | { t: 'lead'; lead: Lead }
   | { t: 'reset'; now: number }
+  | { t: 'haulers' }
+  | { t: 'sync'; profile: Profile | null; listings: Listing[] }
 
 const me = (s: State) => s.profile!
 const lapse = (o?: Offer[]) => o?.map((x) => (x.status === 'pending' ? { ...x, status: 'lapsed' as const } : x))
@@ -181,12 +185,17 @@ function reducer(s: State, a: Action): State {
       return { ...s, listings: s.listings.map((l) => (l.id === a.id ? { ...l, note: a.note } : l)) }
     case 'lead':
       return { ...s, leads: [a.lead, ...s.leads].slice(0, 200) }
+    case 'haulers':
+      return { ...s } // the list itself lives in directory.ts; this just makes the screens redraw
+    case 'sync':
+      return { ...s, listings: a.listings, profile: a.profile ?? guestProfile() }
     case 'reset':
       return { profile: s.profile, listings: DEMO ? makeDemo(makeSeed(a.now), a.now).listings : [], notices: [], leads: s.leads }
   }
 }
 
 function load(): State {
+  if (REMOTE) return { profile: guestProfile(), listings: [], notices: [], leads: [] }
   try {
     const raw = localStorage.getItem(KEY)
     if (raw) {
@@ -205,8 +214,8 @@ function load(): State {
 
 export const lowBid = (l: Listing) => (l.bids.length ? Math.min(...l.bids.map((b) => b.amount)) : null)
 export const currentPrice = (l: Listing) => lowBid(l) ?? l.getItNow
-export const isEarly = (l: Listing, now: number) => now - l.createdAt < EARLY_MS
-export const earlyLeft = (l: Listing, now: number) => Math.max(0, l.createdAt + EARLY_MS - now)
+export const isEarly = (l: Listing, now: number) => now < (l.earlyUntil ?? l.createdAt + EARLY_MS)
+export const earlyLeft = (l: Listing, now: number) => Math.max(0, (l.earlyUntil ?? l.createdAt + EARLY_MS) - now)
 
 export interface Gate {
   ok: boolean
@@ -256,7 +265,7 @@ interface Ctx {
   makeOffer: (id: string, amount: number, note: string) => { ok: boolean; error?: string }
   answerOffer: (id: string, offerId: string, accept: boolean) => void
   raisePrice: (id: string, price: number) => { ok: boolean; error?: string }
-  postListing: (l: Omit<Listing, 'id' | 'createdAt' | 'bids' | 'status' | 'ownerId' | 'ownerName' | 'floor' | 'lat' | 'lng' | 'city' | 'region' | 'country' | 'area'> & { metroId: string }) => string
+  postListing: (l: Omit<Listing, 'id' | 'createdAt' | 'bids' | 'status' | 'ownerId' | 'ownerName' | 'floor' | 'lat' | 'lng' | 'city' | 'region' | 'country' | 'area'> & { metroId: string; phone?: string }) => string | Promise<string>
   addCrew: (name: string, role: string) => void
   removeCrew: (id: string) => void
   setNote: (id: string, note: string) => void
@@ -266,6 +275,27 @@ interface Ctx {
 
 const C = createContext<Ctx>(null as unknown as Ctx)
 export const useApp = () => useContext(C)
+
+/** Turn the server's account view into the Profile the screens use. Things only the browser keeps (saved haulers, alert preferences, crew) carry over. */
+function profileFromServer(me: any, prev: Profile | null): Profile {
+  const a = me.account
+  const ch = (name: string) => (me.channels as any[]).some((c) => c.channel === name && c.enabled)
+  const hp = me.hauler_profile
+  const keep = prev && !prev.guest ? prev : null
+  const tier = (a.tier as Tier) ?? 'free'
+  return {
+    id: a.id, name: a.name, email: a.email, company: a.company ?? undefined, industry: a.industry ?? undefined,
+    role: a.role as Role, tier, metroId: a.metro_id ?? 'dal', radius: a.radius_mi, phone: a.phone ?? '', strikes: a.strikes,
+    pub: hp ? { bio: hp.bio, services: hp.services, states: hp.states, insured: hp.insured, licensed: hp.licensed, fleet: hp.fleet } : { bio: '', services: [], states: [], insured: false, licensed: false, fleet: '' },
+    saved: keep?.saved ?? [], watching: me.watching,
+    searches: (me.searches as any[]).map((x) => ({ id: x.id, label: x.label, q: x.q, cat: x.category ?? '', metroId: x.metro_id ?? a.metro_id ?? 'dal', radius: x.radius_mi ?? 25 })),
+    lastVisit: a.last_visit ? new Date(a.last_visit).getTime() : Date.now() - 6 * 3600000,
+    terms: a.terms_version ? { at: Date.now(), v: a.terms_version } : undefined,
+    channels: { email: ch('email'), sms: ch('sms') }, consent: keep?.consent ?? {},
+    prefs: keep?.prefs ?? { newListings: true, outbid: true, early: true, wins: true }, crew: keep?.crew ?? [], featuredShown: keep?.featuredShown ?? 0,
+    dumpster: keep?.dumpster, reported: keep?.reported,
+  }
+}
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(reducer, undefined, load)
@@ -280,7 +310,51 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 5200)
   }, [])
 
+  // Connected mode: the server decides everything. Screens update at once (same rules as the server), then the real answer replaces them.
+  const sync = useCallback(async () => {
+    if (!REMOTE) return
+    try {
+      const v = await market.view()
+      dispatch({ t: 'sync', listings: v.listings as Listing[], profile: v.signedIn && v.me ? profileFromServer(v.me, sref.current.profile) : null })
+    } catch {
+      /* offline for a moment: keep what is on screen and try again on the next tick */
+    }
+  }, [])
+  const syncHaulers = useCallback(async () => {
+    if (!REMOTE) return
+    try {
+      const r = await fetch('/api/haulers', { credentials: 'same-origin' }).then((x) => x.json())
+      setRemoteHaulers((r.haulers as any[]).map(haulerFromServer))
+      dispatch({ t: 'haulers' })
+    } catch {
+      /* try again next time */
+    }
+  }, [])
+  const run = useCallback(
+    (p: Promise<unknown>, done?: string) => {
+      p.then(() => {
+        if (done) toast(done, 'ok')
+        return sync()
+      }).catch((e) => {
+        toast(e instanceof ApiFail ? e.message : 'Something went wrong. Try again.', 'warn')
+        void sync()
+      })
+    },
+    [sync, toast],
+  )
   useEffect(() => {
+    if (!REMOTE) return
+    void sync()
+    void syncHaulers()
+    const t = setInterval(() => void sync(), 8000)
+    const t2 = setInterval(() => void syncHaulers(), 60000)
+    const onShow = () => document.visibilityState === 'visible' && void sync()
+    document.addEventListener('visibilitychange', onShow)
+    return () => { clearInterval(t); clearInterval(t2); document.removeEventListener('visibilitychange', onShow) }
+  }, [sync, syncHaulers])
+
+  useEffect(() => {
+    if (REMOTE) return // the server is the source of truth, nothing is kept in the browser
     try {
       localStorage.setItem(KEY, JSON.stringify(state))
     } catch {
@@ -352,7 +426,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const gate = useCallback(
     (l: Listing, n: number): Gate => {
-      if (!profile) return { ok: false, reason: 'Sign in to bid', cta: 'none' }
+      if (!profile || (REMOTE && profile.guest)) return { ok: false, reason: 'Sign in to bid', cta: 'none' }
       if (l.status !== 'open' || n >= l.endsAt) return { ok: false, reason: 'This auction has ended', cta: 'none' }
       if (l.ownerId === profile.id) return { ok: false, reason: 'This is your listing', cta: 'none' }
       if (profile.role !== 'hauler') return { ok: false, reason: 'You are in Posting mode', cta: 'haulermode' }
@@ -372,12 +446,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const byId = (id: string) => sref.current.listings.find((l) => l.id === id)
     return {
       state, profile, now, toasts, distance, inReach, maxRadius, gate, toast,
-      acceptTerms: () => dispatch({ t: 'profile', patch: { terms: { at: Date.now(), v: LEGAL_VERSION } } }),
+      acceptTerms: () => {
+        dispatch({ t: 'profile', patch: { terms: { at: Date.now(), v: LEGAL_VERSION } } })
+        if (REMOTE && !sref.current.profile?.guest) run(market.profile({ terms_version: LEGAL_VERSION }))
+      },
       saveChannel: (ch, on, value) => {
         const p = sref.current.profile!
         const consent = { ...p.consent }
         if (on) consent[ch] = consent[ch] ?? { at: Date.now(), v: LEGAL_VERSION }
         else delete consent[ch]
+        if (REMOTE) { run(market.channel(ch, on, value), on ? 'Alerts are on' : 'Alerts are off'); return }
         dispatch({ t: 'profile', patch: { channels: { ...p.channels, [ch]: on }, consent, ...(ch === 'sms' ? { phone: value } : { email: value }) } })
       },
       saveDumpster: (d) => {
@@ -390,15 +468,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
       },
       toggleWatch: (id) => {
         const w = sref.current.profile!.watching
+        if (REMOTE) run(market.watch(id, !w.includes(id)))
         dispatch({ t: 'profile', patch: { watching: w.includes(id) ? w.filter((x) => x !== id) : [...w, id] } })
       },
       saveSearch: (q) => {
         const p = sref.current.profile!
         if (p.searches.length >= 10) return toast('You can save up to 10 searches', 'warn')
         dispatch({ t: 'profile', patch: { searches: [...p.searches, { ...q, id: uid() }] } })
+        if (REMOTE) run(market.addSearch({ label: q.label, q: q.q, category: q.cat, metro_id: q.metroId, radius_mi: q.radius }))
         toast('Search saved. Alerts for new matches come with Pro (email) and Crew (text).', 'ok')
       },
-      removeSearch: (id) => dispatch({ t: 'profile', patch: { searches: sref.current.profile!.searches.filter((x) => x.id !== id) } }),
+      removeSearch: (id) => {
+        dispatch({ t: 'profile', patch: { searches: sref.current.profile!.searches.filter((x) => x.id !== id) } })
+        if (REMOTE) run(market.removeSearch(id))
+      },
       markVisit: () => dispatch({ t: 'profile', patch: { lastVisit: Date.now() } }),
       toggleSaved: (id) => {
         const sv = sref.current.profile!.saved
@@ -406,6 +489,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       },
       savePub: (pub) => {
         dispatch({ t: 'profile', patch: { pub } })
+        if (REMOTE) { run(market.haulerProfile({ ...pub }), 'Public profile saved'); return }
         toast('Public profile saved', 'ok')
       },
       login: (name, role, metroId, email, biz) =>
@@ -413,15 +497,31 @@ export function AppProvider({ children }: { children: ReactNode }) {
           t: 'login',
           profile: { id: 'me', name: name.trim() || 'Hauler', email, company: biz?.company, industry: biz?.industry, dumpster: role === 'dumpster' ? { id: 'me', company: biz?.company || name.trim() || 'My Dumpsters', tagline: '', about: '', phone: '', website: '', metros: [metroId], sizes: defaultSizes(), delivery: 0, extraDay: 15, published: false } : undefined, saved: [], pub: { bio: '', services: [], states: [], insured: false, licensed: false, fleet: '' }, terms: { at: Date.now(), v: LEGAL_VERSION }, channels: { email: false, sms: false }, consent: {}, role, tier: 'free', metroId, radius: 10, phone: '', prefs: { newListings: true, outbid: true, early: true, wins: true }, crew: [], featuredShown: 0, watching: [], searches: [], lastVisit: Date.now() - 6 * 3600000 },
         }),
-      logout: () => dispatch({ t: 'logout' }),
+      logout: () => {
+        dispatch({ t: 'logout' })
+        if (REMOTE) run(auth.logout())
+      },
       setRole: (role) => {
         const p = sref.current.profile!
+        if (REMOTE && role !== 'dumpster') run(market.profile({ role }))
         dispatch({ t: 'profile', patch: { role, ...(role === 'dumpster' && !p.dumpster ? { dumpster: { id: 'me', company: p.company || p.name, tagline: '', about: '', phone: '', website: '', metros: [p.metroId], sizes: defaultSizes(), delivery: 0, extraDay: 15, published: false } } : {}) } })
       },
-      setTier: (tier) => dispatch({ t: 'profile', patch: { tier, radius: TIERS[tier].radius } }),
-      setMetro: (metroId) => dispatch({ t: 'profile', patch: { metroId } }),
-      setRadius: (radius) => dispatch({ t: 'profile', patch: { radius } }),
-      updatePrefs: (p, phone) => dispatch({ t: 'profile', patch: { prefs: { ...sref.current.profile!.prefs, ...p }, ...(phone !== undefined ? { phone } : {}) } }),
+      setTier: (tier) => {
+        if (REMOTE) return toast('Plans open soon. Everyone bids free while we launch.', 'info') // a plan only changes through billing
+        dispatch({ t: 'profile', patch: { tier, radius: TIERS[tier].radius } })
+      },
+      setMetro: (metroId) => {
+        dispatch({ t: 'profile', patch: { metroId } })
+        if (REMOTE) run(market.profile({ metro_id: metroId }))
+      },
+      setRadius: (radius) => {
+        dispatch({ t: 'profile', patch: { radius } })
+        if (REMOTE) run(market.profile({ radius_mi: radius }))
+      },
+      updatePrefs: (p, phone) => {
+        dispatch({ t: 'profile', patch: { prefs: { ...sref.current.profile!.prefs, ...p }, ...(phone !== undefined ? { phone } : {}) } })
+        if (REMOTE && phone !== undefined) run(market.profile({ phone }))
+      },
       placeBid: (id, amount) => {
         const l = byId(id)
         const p = sref.current.profile
@@ -437,6 +537,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         dispatch({ t: 'bid', id, bid: { id: uid(), haulerId: p.id, haulerName: p.name, rating: 4.7, tier: p.tier, amount, at: Date.now() } })
         if (p.tier === 'crew') dispatch({ t: 'profile', patch: { featuredShown: p.featuredShown + 1 } })
         toast(`Bid placed: ${'$' + amount}`, 'ok')
+        if (REMOTE) run(market.bid(id, amount))
         return { ok: true }
       },
       buyNow: (id) => {
@@ -447,11 +548,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (l.bids.length) return { ok: false, error: 'Get It Now ended when bidding started' }
         dispatch({ t: 'buy', id, at: Date.now() })
         toast(`Job claimed for ${'$' + l.getItNow}`, 'ok')
+        if (REMOTE) run(market.buy(id))
         return { ok: true }
       },
       acceptBid: (id, bidId) => {
         dispatch({ t: 'accept', id, bidId, at: Date.now() })
         toast('Bid accepted. Hauler notified.', 'ok')
+        if (REMOTE) run(market.accept(id, bidId))
       },
       reportListing: (id, reason, note) => {
         const p = sref.current.profile
@@ -461,7 +564,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (!['prohibited', 'scam', 'wrong_info', 'other'].includes(reason)) return { ok: false, error: 'Pick a reason for the report' }
         if ((p.reported ?? []).length >= 10) return { ok: false, error: 'You have sent a lot of reports. Try again tomorrow' }
         dispatch({ t: 'profile', patch: { reported: [...new Set([...(p.reported ?? []), id])] } })
-        void note
+        if (REMOTE) run(market.report(id, reason, note))
         toast('Thanks. We will review this listing.', 'ok')
         return { ok: true }
       },
@@ -469,6 +572,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         const digits = phone.replace(/\D/g, '')
         if (digits.length < 10 || digits.length > 15) return { ok: false, error: 'Enter a phone number with at least 10 digits' }
         dispatch({ t: 'profile', patch: { phone: phone.trim() } })
+        if (REMOTE) run(market.profile({ phone: phone.trim() }))
         return { ok: true }
       },
       completeJob: (id, rating, review) => {
@@ -477,6 +581,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (!l.winner || (l.winner.status ?? 'hired') !== 'hired') return { ok: false, error: 'This job is not in the hired state' }
         if (!Number.isInteger(rating) || rating < 1 || rating > 5) return { ok: false, error: 'Rating must be 1 to 5' }
         dispatch({ t: 'complete', id, rating, review: review.trim().slice(0, 500) })
+        if (REMOTE) run(market.outcome(id, { action: 'complete', rating, review: review.trim().slice(0, 500) }))
         toast('Thanks! Your rating was saved', 'ok')
         return { ok: true }
       },
@@ -486,6 +591,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (!l.winner || (l.winner.status ?? 'hired') !== 'hired') return { ok: false, error: 'This job is not in the hired state' }
         if (!noShowOpen(l.pickupOn, l.winner.at, Date.now())) return { ok: false, error: 'You can report a no-show only after the pickup day has passed (48 hours after hiring if any day was chosen)' }
         dispatch({ t: 'reopen', id, now: Date.now() })
+        if (REMOTE) run(market.outcome(id, { action: 'no_show' }))
         toast('Reported. Your job is open again for 24 hours and the other bids are still there', 'ok')
         return { ok: true }
       },
@@ -496,6 +602,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         // no strike when the customer refused a price change for a bigger pile
         const late = lateCancel(l.pickupOn, l.winner.at, Date.now()) && l.adjustment?.status !== 'declined'
         dispatch({ t: 'reopen', id, now: Date.now() })
+        if (REMOTE) run(market.outcome(id, { action: 'hauler_cancel' }))
         if (late) dispatch({ t: 'profile', patch: { strikes: (p.strikes ?? 0) + 1 } })
         toast(late ? 'Cancelled. That was late, so it counts as a strike' : 'Cancelled with no strike. The job is open again', late ? 'warn' : 'ok')
         return { ok: true }
@@ -508,6 +615,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (note.trim().length < 10) return { ok: false, error: 'Explain what changed, in at least 10 characters' }
         if (!Number.isFinite(amount) || amount !== Math.floor(amount) || amount < l.winner.amount + OFFER_MIN_OVER || amount > l.winner.amount * 2) return { ok: false, error: `A price change must be at least ${'$' + OFFER_MIN_OVER} more and at most double the hired price` }
         dispatch({ t: 'adjustReq', id, amount, note: note.trim().slice(0, 500), at: Date.now() })
+        if (REMOTE) run(market.outcome(id, { action: 'adjust_request', amount_cents: Math.round(amount * 100), note: note.trim().slice(0, 500) }))
         toast('Sent. The price only changes if the customer says yes', 'ok')
         return { ok: true }
       },
@@ -516,6 +624,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (!l || l.ownerId !== sref.current.profile?.id) return { ok: false, error: 'Listing not found' }
         if (l.adjustment?.status !== 'pending') return { ok: false, error: 'There is no price change waiting for an answer' }
         dispatch({ t: 'adjustAns', id, accept })
+        if (REMOTE) run(market.outcome(id, { action: 'adjust_answer', accept }))
         toast(accept ? 'Price change accepted' : 'Declined. The hired price stands', 'ok')
         return { ok: true }
       },
@@ -525,6 +634,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (!l || !p || l.winner?.haulerId !== p.id || (l.winner.status ?? 'hired') !== 'hired') return { ok: false, error: 'This job is not in the hired state for you' }
         if (!customerNoShowOpen(l.pickupOn, l.winner.at, Date.now())) return { ok: false, error: 'You can report this on the pickup day, or 48 hours after hiring if the customer chose any day' }
         dispatch({ t: 'custNoShow', id })
+        if (REMOTE) run(market.outcome(id, { action: 'customer_no_show' }))
         toast('Reported. The customer gets a strike', 'ok')
         return { ok: true }
       },
@@ -534,6 +644,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (l.status !== 'open') return { ok: false, error: 'This job has already ended' }
         if (l.bids.length) return { ok: false, error: 'Haulers have already bid, so this job cannot be cancelled. You can accept a bid or let it end' }
         dispatch({ t: 'cancel', id })
+        if (REMOTE) run(market.cancel(id))
         toast('Job cancelled', 'ok')
         return { ok: true }
       },
@@ -551,10 +662,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (prev?.status === 'declined' && amount <= prev.amount) return { ok: false, error: 'The customer declined that offer. Offer a higher amount' }
         dispatch({ t: 'offer', id, offer: { id: uid(), haulerId: p.id, haulerName: p.name, rating: 4.7, tier: p.tier, amount, note: note.trim().slice(0, 280), at: Date.now(), status: 'pending' } })
         toast(`Offer sent: ${'$' + amount}. The customer will be alerted.`, 'ok')
+        if (REMOTE) run(market.offer(id, amount, note.trim().slice(0, 280)))
         return { ok: true }
       },
       answerOffer: (id, offerId, accept) => {
         dispatch({ t: 'offerAnswer', id, offerId, accept, at: Date.now() })
+        if (REMOTE) run(market.answerOffer(id, offerId, accept))
         toast(accept ? 'Offer accepted. Hauler notified.' : 'Offer declined. Hauler notified.', 'ok')
       },
       raisePrice: (id, price) => {
@@ -565,10 +678,32 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (price < l.getItNow + OFFER_MIN_OVER) return { ok: false, error: `The new price must be at least ${'$' + OFFER_MIN_OVER} higher` }
         if (price > l.getItNow * RAISE_MAX_MULT) return { ok: false, error: `The new price cannot be more than ${RAISE_MAX_MULT} times the old one` }
         dispatch({ t: 'raise', id, price, now: Date.now() })
+        if (REMOTE) run(market.raise(id, price))
         toast(`Price raised to ${'$' + price}. Haulers have at least 24 more hours.`, 'ok')
         return { ok: true }
       },
       postListing: (d) => {
+        if (REMOTE) {
+          // connected mode: upload the photos, send the job, wait for the real id. Nothing is faked on screen.
+          return (async () => {
+            if (d.getItNow < MIN_PRICE) throw new Error(`The minimum price is ${'$' + MIN_PRICE}`)
+            try {
+              if (d.phone) await market.profile({ phone: d.phone })
+              const photos = await Promise.all(d.photos.map((u) => (u.startsWith('data:') ? uploadPhoto(u) : Promise.resolve(u))))
+              const hours = Math.min(72, Math.max(2, Math.ceil((d.endsAt - Date.now()) / 3600000)))
+              const out = await market.post({
+                title: d.title, description: d.desc, category: d.category, size: d.size, access: d.access, metro_id: d.metroId,
+                get_it_now_cents: Math.round(d.getItNow * 100), hours, photos, special: d.special ?? [],
+                pickup_on: d.pickupOn ?? null, auto_accept_cents: d.autoAccept === undefined ? null : Math.round(d.autoAccept * 100), digest: d.digest === true,
+                commercial_company: d.commercial?.company ?? null, recurrence: d.commercial?.recurring ?? null,
+              })
+              await sync()
+              return out.listing.id
+            } catch (e) {
+              throw new Error(e instanceof ApiFail ? e.message : 'Something went wrong. Try again.')
+            }
+          })()
+        }
         const m = metroById(d.metroId)
         const p = sref.current.profile!
         if (d.getItNow < MIN_PRICE) throw new Error(`The minimum price is ${'$' + MIN_PRICE}`)

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import { DEMO } from '../lib/demo'
 import { DUMPSTERS, DUMPSTER_YARDS, METROS, metroById } from '../lib/data'
 import { DUMPSTER_DISCLAIMER } from '../lib/legal'
 import { useApp } from '../lib/store'
@@ -10,7 +11,7 @@ import { Stripe } from '../components/ui'
 import Icon from '../components/Icon'
 
 export function allDumpsters(mine?: DumpsterPage): DumpsterPage[] {
-  return [...DUMPSTERS, ...(mine && mine.published ? [mine] : [])]
+  return [...(DEMO ? DUMPSTERS : []), ...(mine && mine.published ? [mine] : [])]
 }
 
 function Card({ d }: { d: DumpsterPage }) {

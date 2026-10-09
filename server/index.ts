@@ -123,6 +123,14 @@ export async function createApp(opts: AppOptions = {}): Promise<Server & { stopJ
       }
 
       if (method !== 'GET' && method !== 'HEAD') return sendJson(res, 405, { error: 'method_not_allowed', message: 'Method not allowed.' }, { allow: 'GET, HEAD' })
+      // photos people uploaded: only names we generated, served as the image type we checked when they were saved
+      const up = /^\/uploads\/([a-f0-9]{32})\.(jpg|png|webp)$/.exec(url.pathname)
+      if (up && process.env.UPLOAD_DIR) {
+        const f = join(resolve(process.env.UPLOAD_DIR), `${up[1]}.${up[2]}`)
+        if (!existsSync(f)) return send(res, 404, 'Not found', 'text/plain')
+        const type = up[2] === 'jpg' ? 'image/jpeg' : up[2] === 'png' ? 'image/png' : 'image/webp'
+        return send(res, 200, method === 'HEAD' ? '' : await readFile(f), type, { 'cache-control': 'public, max-age=31536000, immutable', 'content-security-policy': "default-src 'none'; sandbox" })
+      }
       const file = safeFile(staticDir, url.pathname)
       if (!file) return send(res, 400, 'Bad request', 'text/plain')
       const tryFiles = [file, join(file, 'index.html')]

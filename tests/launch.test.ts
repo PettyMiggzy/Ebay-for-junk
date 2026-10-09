@@ -43,7 +43,7 @@ test('free launch is off by default: a free account cannot bid and has no email 
   assert.deepEqual(cfg, { launchFree: false, subscriptionsStart: null })
 })
 
-test('free launch on: everyone bids like a Hauler, email alerts are free, early access and texts stay paid', async () => {
+test('free launch on: everyone bids like a Hauler, email alerts are free, texts stay paid, and there is no early-access wait', async () => {
   await free(true)
   await pg.query("update jj.settings set value='2026-12-01' where key='subscriptions_start'")
   assert.deepEqual(await (await configRoute.GET(new Request('http://x/api/config'))).json(), { launchFree: true, subscriptionsStart: '2026-12-01' })
@@ -54,10 +54,9 @@ test('free launch on: everyone bids like a Hauler, email alerts are free, early 
   // the 25 mile Hauler radius applies, so a free account cannot claim 100 miles
   await pg.query("update jj.accounts set metro_id='hou' where id=$1", [ids.freefar])
   assert.equal(await err(svc.placeBid(db, ids.freefar, await mk(), 14000)), 'outside_radius')
-  // early access is still a paid perk
+  // nobody pays during the free launch, so a 15 minute Pro-only wait would only leave new jobs with no bidders: no early window
   const early = (await svc.createListing(db, ids.owner, base)) as any
-  assert.equal(await err(svc.placeBid(db, ids.freeh, early.id, 15000)), 'early_access')
-  assert.equal(await err(svc.placeBid(db, ids.pro, early.id, 15000)), 'NO_ERROR')
+  assert.equal(await err(svc.placeBid(db, ids.freeh, early.id, 15000)), 'NO_ERROR')
   // the profile cannot ask for more than the effective radius either
   assert.equal(((await svc.updateMe(db, ids.freeh, { radius_mi: 100 })) as any).radius_mi, 25)
 })

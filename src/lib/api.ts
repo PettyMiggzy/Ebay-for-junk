@@ -13,7 +13,7 @@ export class ApiFail extends Error {
 }
 
 /** Call the server. Sends the sign-in cookie, and turns the server's error JSON into an ApiFail with its plain-English message. */
-async function call<T>(path: string, method: 'GET' | 'POST', payload?: unknown): Promise<T> {
+async function call<T>(path: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE', payload?: unknown): Promise<T> {
   let res: Response
   try {
     res = await fetch('/api' + path, {
@@ -33,7 +33,48 @@ async function call<T>(path: string, method: 'GET' | 'POST', payload?: unknown):
 export const auth = {
   status: () => call<{ enabled: boolean; signedIn: boolean }>('/auth/status', 'GET'),
   login: (email: string, password: string) => call<{ account: ServerAccount }>('/auth/login', 'POST', { email, password }),
-  signup: (b: { email: string; password: string; name: string; role: 'customer' | 'hauler' | 'commercial'; alerts: boolean; terms_version: string }) =>
+  signup: (b: { email: string; password: string; name: string; role: 'customer' | 'hauler' | 'commercial'; metro_id: string; alerts: boolean; terms_version: string }) =>
     call<{ account: ServerAccount }>('/auth/signup', 'POST', { ...b, terms: true }),
   logout: () => call<{ ok: boolean }>('/auth/logout', 'POST', {}),
+}
+
+/** Same wording the server stores when someone ticks the box at sign-up. It is saved with the consent record. */
+const ALERT_TEXT = 'Email me about my jobs and bids, new jobs near me (if I bid on jobs), and changes to plans or pricing.'
+const cents = (dollars: number) => Math.round(dollars * 100)
+export const job = (id: string) => `/listings/${encodeURIComponent(id)}`
+
+/** Calls for the signed-in marketplace. Money goes to the server in whole cents. */
+export const market = {
+  view: () => call<{ signedIn: boolean; me: any; listings: any[] }>('/view', 'GET'),
+  bid: (id: string, dollars: number) => call(job(id) + '/bids', 'POST', { amount_cents: cents(dollars) }),
+  buy: (id: string) => call(job(id) + '/buy', 'POST', {}),
+  accept: (id: string, bidId: string) => call(job(id) + '/accept', 'POST', { bid_id: bidId }),
+  cancel: (id: string) => call(job(id) + '/cancel', 'POST', {}),
+  offer: (id: string, dollars: number, note: string) => call(job(id) + '/offers', 'POST', { amount_cents: cents(dollars), note }),
+  answerOffer: (id: string, offerId: string, accept: boolean) => call(job(id) + `/offers/${encodeURIComponent(offerId)}`, 'PUT', { action: accept ? 'accept' : 'decline' }),
+  raise: (id: string, dollars: number) => call(job(id) + '/price', 'PUT', { price_cents: cents(dollars) }),
+  outcome: (id: string, body: Record<string, unknown>) => call(job(id) + '/outcome', 'POST', body),
+  report: (id: string, reason: string, note: string) => call(job(id) + '/report', 'POST', { reason, note }),
+  watch: (id: string, on: boolean) => call(`/watch/${encodeURIComponent(id)}`, on ? 'PUT' : 'DELETE', on ? {} : undefined),
+  profile: (b: Record<string, unknown>) => call('/me', 'PUT', b),
+  contact: (id: string) => call<{ contact: { counterpart: string; name: string; phone: string } }>(job(id) + '/contact', 'GET'),
+  haulerProfile: (b: Record<string, unknown>) => call('/me/hauler', 'PUT', b),
+  channel: (channel: 'email' | 'sms', enabled: boolean, address: string) => call('/me/channels', 'PUT', { channel, enabled, address, consent_text: ALERT_TEXT }),
+  addSearch: (b: Record<string, unknown>) => call('/me/searches', 'POST', b),
+  removeSearch: (id: string) => call(`/me/searches/${encodeURIComponent(id)}`, 'DELETE'),
+  post: (b: Record<string, unknown>) => call<{ listing: { id: string } }>('/listings', 'POST', b),
+}
+
+/** Send one shrunk photo to the server and get back the address to store on the job. */
+export async function uploadPhoto(dataUrl: string): Promise<string> {
+  const blob = await (await fetch(dataUrl)).blob()
+  let res: Response
+  try {
+    res = await fetch('/api/uploads', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': blob.type || 'image/jpeg' }, body: blob })
+  } catch {
+    throw new ApiFail(0, 'offline', 'Could not reach the server. Check your connection and try again.')
+  }
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok || typeof data.url !== 'string') throw new ApiFail(res.status, 'upload_failed', data?.message ?? 'The photo could not be uploaded. Try a smaller one.')
+  return data.url
 }

@@ -25,7 +25,7 @@
 
 - Hosting: Vercel (demo) now; the owner is considering their own DigitalOcean server. `docs/SELF-HOSTING.md` covers it. Plain Postgres works (driver chosen in api/_lib/db.ts), so Neon is optional.
 
-- Launch plan (owner's decision): open to the USA and Canada from day one, free for haulers (Founding Hauler) with free email alerts, no texts yet. Haulers must sign up by email so they can be warned before paid plans start. Subscriptions turn on later with a published date. Nothing charges money until the owner connects Stripe.
+- Launch plan (owner's decision): open to the USA and Canada from day one, free for haulers (Founding Hauler) with free email alerts, no texts yet, and no early-access wait (nobody pays yet, so a Pro-only first 15 minutes would just leave new jobs unbid). Haulers must sign up by email so they can be warned before paid plans start. Subscriptions turn on later with a published date. Nothing charges money until the owner connects Stripe.
 
 - Competitor facts found so far (October 2026, vendor pages and reviews, re-check before using in an ad): BidForJunk states a flat 22% fee on won jobs; Curb-It haulers keep 80% per a review site; WastePlace charges a fee on win (rate not found); Thumbtack charges per lead. Do not name a company in an ad without re-checking its page that day.
 - Before saying a fact is unconfirmed, search this conversation's earlier research first (the transcript file) as well as the web.

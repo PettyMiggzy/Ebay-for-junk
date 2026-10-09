@@ -54,6 +54,8 @@ export interface Listing {
   lat: number
   lng: number
   createdAt: number
+  /** connected mode: when early access ends, straight from the server (absent in the demo, which uses createdAt plus 15 minutes) */
+  earlyUntil?: number
   endsAt: number
   getItNow: number
   floor: number

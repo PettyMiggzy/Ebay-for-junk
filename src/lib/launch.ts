@@ -3,8 +3,14 @@
  * VITE_SUBSCRIPTIONS_START (like 2026-12-01) is the day paid plans begin. It is shown to haulers so they are warned ahead of time.
  * The server has the matching switch in the database: npm run launch:free -- on 2026-12-01 (see scripts/launch.mjs).
  */
-export const LAUNCH_FREE = import.meta.env?.VITE_LAUNCH_FREE === '1'
-export const SUBS_START: string = import.meta.env?.VITE_SUBSCRIPTIONS_START ?? ''
+export let LAUNCH_FREE = import.meta.env?.VITE_LAUNCH_FREE === '1'
+export let SUBS_START: string = import.meta.env?.VITE_SUBSCRIPTIONS_START ?? ''
+
+/** When the site is connected to the server, the server's launch setting wins over the build-time one (see api/config.ts). */
+export function setLaunch(free: boolean, start: string | null) {
+  LAUNCH_FREE = free
+  SUBS_START = start ?? ''
+}
 
 export const subsStartLabel = () => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(SUBS_START)) return 'a date we will announce by email first'

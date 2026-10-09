@@ -121,6 +121,12 @@ export async function signup(db: Db, req: Request, b: Record<string, unknown>) {
   const terms = typeof b.terms_version === 'string' && b.terms_version.length <= 40 ? b.terms_version : 'v2-2026-10'
   const role = b.role === undefined ? 'customer' : b.role
   if (typeof role !== 'string' || !['customer', 'hauler', 'commercial'].includes(role)) throw new ApiError(400, 'bad_role', 'Choose a valid account type.')
+  // the home city decides which jobs a hauler can bid on, so it is checked before anything is created
+  let metro: string | null = null
+  if (b.metro_id !== undefined && b.metro_id !== null && b.metro_id !== '') {
+    if (typeof b.metro_id !== 'string' || !(await db.query('select 1 from jj.metros where id = $1', [b.metro_id.slice(0, 10)]))[0]) throw new ApiError(400, 'bad_city', 'Choose a city from the list.')
+    metro = b.metro_id
+  }
   const hash = await hashPassword(password)
   let account: { id: string; email: string; name: string; role: string }
   try {
@@ -128,6 +134,7 @@ export async function signup(db: Db, req: Request, b: Record<string, unknown>) {
   } catch (e) {
     throw fromDbError(e) ?? e
   }
+  if (metro) await db.query('update jj.accounts set metro_id = $2 where id = $1', [account.id, metro])
   // email alerts are opt-in. The wording they saw is stored with the consent record. If the plan does not allow email alerts, signing up still works.
   if (b.alerts === true) {
     try {

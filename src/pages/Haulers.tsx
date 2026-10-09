@@ -96,7 +96,7 @@ export function HaulerProfile() {
           <div className="big-av lg-av">{initials(h.name)}</div>
           <div className="grow">
             <h1 className="stencil title">{h.name} <TierBadge tier={h.tier} /></h1>
-            <div className="dim"><Stars v={h.rating} n={h.reviews} /> · {h.jobs} jobs · {h.years} yr{h.years === 1 ? '' : 's'} on the platform</div>
+            <div className="dim"><Stars v={h.rating} n={h.reviews} /> · {h.jobs} jobs{h.years > 0 ? ` · ${h.years} yr${h.years === 1 ? "" : "s"} on the platform` : ""}</div>
           </div>
           <SaveBtn id={h.id} />
         </div>

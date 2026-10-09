@@ -526,3 +526,23 @@ test('Verified badge: off by default, a hauler cannot give it to themselves, onl
   await pg.query('update jj.hauler_profiles set verified_at = null where account_id = $1', [ids.h1])
   assert.equal((await dir()).find((h) => h.id === ids.h1).verified, false)
 })
+
+test('free launch: new jobs have no early-access wait for plain haulers; paid mode keeps it', async () => {
+  await pg.query("update jj.settings set value = '1' where key = 'launch_free'")
+  const free = (await post({ title: 'Free launch couch' })) as any
+  assert.equal(await err(svc.placeBid(db, ids.h3, free.id, 17000)), 'NO_ERROR', 'a plain hauler can bid at once while launch is free')
+  await pg.query("update jj.settings set value = '0' where key = 'launch_free'")
+  const paid = (await post({ title: 'Paid mode couch' })) as any
+  assert.notEqual(await err(svc.placeBid(db, ids.h3, paid.id, 17000)), 'NO_ERROR', 'in paid mode the first 15 minutes stay Pro and Crew only')
+})
+
+test('hauler profile edits: only haulers, text is trimmed and capped, and rating, jobs and the Verified badge cannot be set', async () => {
+  assert.notEqual(await err(svc.updateHaulerProfile(db, ids.owner, { bio: 'hi' })), 'NO_ERROR', 'customers have no hauler profile')
+  const out = (await svc.updateHaulerProfile(db, ids.h3, { bio: '  Fast and fair  '.padEnd(5000, 'x'), services: ['Debris removal', 'Debris removal', 7, '', 'y'.repeat(500)], states: ['tx', 'ga'], insured: 'yes', licensed: true, fleet: 'f'.repeat(900), rating: 5, review_count: 999, jobs_completed: 999, verified: true, verified_at: '2020-01-01' } as any)) as any
+  assert.equal(out.bio.length, 600); assert.equal(out.services.length, 2); assert.deepEqual(out.states, ['TX', 'GA'])
+  assert.equal(out.insured, false, 'only a real true counts'); assert.equal(out.licensed, true); assert.equal(out.fleet.length, 200); assert.equal(out.verified, false)
+  const row = (await pg.query<any>('select rating, review_count, jobs_completed, verified_at from jj.hauler_profiles where account_id = $1', [ids.h3])).rows[0]
+  assert.equal(Number(row.rating), 0); assert.equal(row.review_count, 0); assert.equal(row.jobs_completed, 0); assert.equal(row.verified_at, null)
+  await pg.query('update jj.hauler_profiles set verified_at = now() where account_id = $1', [ids.h3])
+  assert.equal(((await svc.updateHaulerProfile(db, ids.h3, { bio: 'again' })) as any).verified, true, 'editing the profile keeps an earned badge')
+})
