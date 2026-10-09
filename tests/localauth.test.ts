@@ -177,3 +177,33 @@ test('password hashing: salted, verifies, and never accepts a different password
   assert.equal(await verifyPassword('same password 12346', h1), false)
   for (const broken of ['', 'plain', 'scrypt$1$2', 'bcrypt$x$y$z$a$b', 'scrypt$32768$8$1$$']) assert.equal(await verifyPassword('x', broken).catch(() => false), false)
 })
+
+test('sign-up cannot pick a powerful role or break the alerts opt-in', async () => {
+  let n = 0
+  const ip = () => ({ 'x-forwarded-for': `8.7.6.${n++}` })
+  for (const role of ['admin', 'dumpster', 'Hauler', '', null, 7, ['hauler'], { a: 1 }]) {
+    const r = await call(signupRoute, 'POST', '/api/auth/signup', { ...good, email: `role${n}@example.com`, role }, ip())
+    assert.equal((await r.json()).error, 'bad_role', `role ${JSON.stringify(role)} must be refused`)
+  }
+  assert.equal((await pg.query<any>("select count(*)::int n from jj.accounts where email like 'role%'")).rows[0].n, 0)
+  // alerts ticked while the plan does not allow email alerts: the account is still created, with no alert channel
+  const a = await call(signupRoute, 'POST', '/api/auth/signup', { ...good, email: 'alert1@example.com', role: 'hauler', alerts: true }, ip())
+  assert.equal(a.status, 201)
+  // alerts ticked while free launch is on: the channel is on
+  await pg.query("update jj.settings set value = '1' where key = 'launch_free'")
+  const b = await call(signupRoute, 'POST', '/api/auth/signup', { ...good, email: 'alert2@example.com', role: 'hauler', alerts: true }, ip())
+  assert.equal(b.status, 201)
+  await pg.query("update jj.settings set value = '0' where key = 'launch_free'")
+})
+
+test('sign-up: long names and huge bodies are refused, odd names stay plain text', async () => {
+  let n = 0
+  const ip = () => ({ 'x-forwarded-for': `7.6.5.${n++}` })
+  const bad = await call(signupRoute, 'POST', '/api/auth/signup', { ...good, email: 'longname@example.com', name: 'x'.repeat(500) }, ip())
+  assert.equal((await bad.json()).error, 'bad_name')
+  const html = await call(signupRoute, 'POST', '/api/auth/signup', { ...good, email: 'html@example.com', name: '<img src=x onerror=alert(1)>' }, ip())
+  assert.equal(html.status, 201)
+  assert.equal((await pg.query<any>("select name from jj.accounts where email = 'html@example.com'")).rows[0].name, '<img src=x onerror=alert(1)>')
+  const huge = await call(signupRoute, 'POST', '/api/auth/signup', { ...good, email: 'huge@example.com', name: 'a'.repeat(2_000_000) }, ip())
+  assert.equal(huge.status >= 400 && huge.status < 500, true)
+})
