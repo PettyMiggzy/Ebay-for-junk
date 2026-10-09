@@ -65,9 +65,11 @@ that disagreed with other sources, so check DigitalOcean's pricing page.
   password work once SMTP is set up (they send email). **The website talks to these endpoints when it is built with `VITE_REMOTE=1`** (the setup script sets it): real
   sign-up, jobs, bids, hiring, contact numbers, ratings, photo upload (stored in the `uploads` volume) and haulers list. Sample data is always
   off in that mode. Still local-only in that mode: dumpster partner pages and quote requests, crew members, and saved haulers.
-- **Changing an existing database needs a migration.** `db/schema.sql` uses `create table if not exists`, so it creates
-  everything on a new database but does not add columns to tables that already exist. Before real users arrive, new
-  columns are free (start from a new database). After that, every schema change needs a written migration.
+- **Changing an existing database.** `db/schema.sql` is safe to re-run: it creates what is missing and adds new columns
+  with `add column if not exists`. Anything it cannot do by itself (renaming or dropping a column, changing a type,
+  fixing data) goes in `db/migrations/NNNN_what_it_does.sql`. `npm run db:apply` runs the schema, then every migration that
+  has not run yet, each in its own transaction (a broken one is rolled back and stops the rest). Write migrations so they
+  are also safe on a brand-new database, and update `schema.sql` to the new shape in the same change.
 - **Run the server on localhost behind Caddy.** The support chat's rate limit trusts the `x-forwarded-for` header that
   the proxy sets. Do not expose port 3000 to the internet.
 - **Untested here:** the server, the Postgres driver, the schema script and the production build were tested against a
