@@ -217,6 +217,33 @@ create table if not exists jj.listing_blocks (
   primary key (listing_id, account_id)
 );
 
+-- Email confirmation and password reset. Only the SHA-256 of a link's token is stored; the token itself exists only in the email.
+alter table jj.accounts add column if not exists email_verified_at timestamptz;
+create table if not exists jj.email_tokens (
+  token_hash text primary key,
+  account_id uuid not null references jj.accounts(id) on delete cascade,
+  kind text not null check (kind in ('verify','reset')),
+  expires_at timestamptz not null,
+  used_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create index if not exists email_tokens_acct_idx on jj.email_tokens (account_id, kind, created_at);
+-- Account emails (confirm your email, reset your password) are not alerts, so they do not depend on alert consent and have their own queue.
+create table if not exists jj.system_mail (
+  id bigserial primary key,
+  to_email text not null,
+  subject text not null,
+  body text,                               -- cleared once sent, because it holds a one-time link
+  status text not null default 'pending' check (status in ('pending','sending','sent','failed')),
+  attempts int not null default 0,
+  last_error text,
+  claimed_at timestamptz,
+  next_try timestamptz not null default now(),
+  created_at timestamptz not null default now(),
+  sent_at timestamptz
+);
+create index if not exists system_mail_pending_idx on jj.system_mail (status, next_try);
+
 -- Photos people upload for their jobs. The files live on the server's disk (UPLOAD_DIR); this table only counts them per account.
 create table if not exists jj.uploads (
   name text primary key,

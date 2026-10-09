@@ -1,6 +1,7 @@
 import type { Db } from './db.js'
 import { ApiError } from './errors.js'
 import { int, str } from './http.js'
+import { requireVerified } from './localauth.js'
 
 const CATEGORIES = ['Furniture', 'Appliances', 'Mattress', 'Yard waste', 'Construction', 'Garage cleanout', 'Commercial cleanout', 'Electronics', 'Other']
 const SIZES = ['A few items', '1/4 truck', '1/2 truck', 'Full truck', 'Multiple loads']
@@ -83,6 +84,7 @@ export async function getListing(db: Db, id: string) {
 }
 
 export async function createListing(db: Db, ownerId: string, b: Record<string, unknown>) {
+  await requireVerified(db, ownerId)
   const photos = Array.isArray(b.photos) ? (b.photos as unknown[]).filter((u): u is string => typeof u === 'string' && (/^https:\/\//.test(u) || UPLOAD_URL.test(u))).slice(0, 6) : []
   const rows = await db.query(
     'select * from jj.create_listing($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)',
@@ -141,10 +143,12 @@ export async function reportListing(db: Db, accountId: string, listingId: string
 }
 
 export async function placeBid(db: Db, haulerId: string, listingId: string, amountCents: unknown) {
+  await requireVerified(db, haulerId)
   const rows = await db.query('select * from jj.place_bid($1,$2,$3)', [listingId, haulerId, int(amountCents, 'Bid', 1, 500000)])
   return rows[0]
 }
 export async function buyNow(db: Db, haulerId: string, listingId: string) {
+  await requireVerified(db, haulerId)
   return (await db.query('select * from jj.buy_now($1,$2)', [listingId, haulerId]))[0]
 }
 export async function acceptBid(db: Db, ownerId: string, listingId: string, bidId: string) {
@@ -152,6 +156,7 @@ export async function acceptBid(db: Db, ownerId: string, listingId: string, bidI
 }
 
 export async function makeOffer(db: Db, haulerId: string, listingId: string, b: Record<string, unknown>) {
+  await requireVerified(db, haulerId)
   const note = typeof b.note === 'string' ? b.note.trim().slice(0, 280) : ''
   return (await db.query('select * from jj.make_offer($1,$2,$3,$4)', [listingId, haulerId, int(b.amount_cents, 'Offer', 1, 1500000), note]))[0]
 }
@@ -198,7 +203,7 @@ export async function listHaulers(db: Db, q: DirQuery) {
 // ---------- the signed-in person ----------
 export async function getMe(db: Db, id: string) {
   const [acct, channels, watching, searches, profile] = await Promise.all([
-    db.query('select id, email, name, role, tier, metro_id, radius_mi, phone, strikes, company, industry, terms_version, last_visit from jj.accounts where id = $1', [id]),
+    db.query(`select id, email, name, role, tier, metro_id, radius_mi, phone, strikes, company, industry, terms_version, last_visit, (auth_id is null or auth_id not like 'local:%' or email_verified_at is not null) as email_verified from jj.accounts where id = $1`, [id]),
     db.query('select channel, address, enabled from jj.channels where account_id = $1', [id]),
     db.query('select listing_id from jj.watchlist where account_id = $1 order by created_at desc', [id]),
     db.query('select id, label, q, category, metro_id, radius_mi from jj.saved_searches where account_id = $1 order by created_at', [id]),

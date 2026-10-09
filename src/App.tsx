@@ -6,6 +6,7 @@ import { lazy, Suspense } from 'react'
 import Welcome from './pages/Welcome'
 import SignIn from './pages/SignIn'
 import DumpOptions from './pages/DumpOptions'
+import { ResetPassword, VerifyEmail } from './pages/AuthLinks'
 import Home from './pages/Home'
 const Browse = lazy(() => import('./pages/Browse'))
 const JobDetail = lazy(() => import('./pages/JobDetail'))
@@ -38,6 +39,8 @@ export default function App() {
           <Route path="jobs" element={<Browse />} />
           <Route path="join" element={REMOTE ? <SignIn /> : <Welcome />} />
           <Route path="signin" element={<SignIn />} />
+          <Route path="verify" element={<VerifyEmail />} />
+          <Route path="reset" element={<ResetPassword />} />
           <Route path="job/:id" element={<JobDetail />} />
           <Route path="post" element={<Post />} />
           <Route path="my/:id" element={<MyListing />} />

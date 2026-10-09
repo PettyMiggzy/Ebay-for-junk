@@ -147,6 +147,8 @@ export interface Profile {
   dumpster?: DumpsterPage
   terms?: Consent
   guest?: boolean
+  /** connected mode: false until the person clicks the link in their confirmation email */
+  emailVerified?: boolean
   channels: { email: boolean; sms: boolean }
   consent: { email?: Consent; sms?: Consent }
   role: Role

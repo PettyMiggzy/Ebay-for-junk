@@ -61,8 +61,8 @@ that disagreed with other sources, so check DigitalOcean's pricing page.
 ## Things to know
 - **Sign-in.** The server has its own email + password sign-in (`/api/auth/signup`, `login`, `logout`, `status`, `password`),
   with hashed passwords, cookie sessions, throttling and cross-site protection. An outside provider (`AUTH_JWKS_URL`,
-  `AUTH_ISSUER`, `AUTH_AUDIENCE`) also still works. Not built yet: confirming an email address and resetting a forgotten
-  password, because both need outgoing email. **The website talks to these endpoints when it is built with `VITE_REMOTE=1`** (the setup script sets it): real
+  `AUTH_ISSUER`, `AUTH_AUDIENCE`) also still works. Confirming an email address and resetting a forgotten
+  password work once SMTP is set up (they send email). **The website talks to these endpoints when it is built with `VITE_REMOTE=1`** (the setup script sets it): real
   sign-up, jobs, bids, hiring, contact numbers, ratings, photo upload (stored in the `uploads` volume) and haulers list. Sample data is always
   off in that mode. Still local-only in that mode: dumpster partner pages and quote requests, crew members, and saved haulers.
 - **Changing an existing database needs a migration.** `db/schema.sql` uses `create table if not exists`, so it creates
@@ -97,5 +97,9 @@ that disagreed with other sources, so check DigitalOcean's pricing page.
 Reported listings: `docker compose exec app node scripts/moderate.mjs list` shows them, `hide <listing-id> [why]` takes one down,
 `restore <listing-id>` puts it back, `dismiss <listing-id>` closes the reports. A listing with three reports (prohibited or scam,
 from accounts at least a day old) hides itself until you review it. Keep checking this list; the platform has no staff review step yet.
+
+Password help without email: `docker compose exec app node scripts/reset-link.mjs someone@example.com` prints a one-time reset link (60 minutes) for you to send to them yourself. Check it is really them first.
+
+Email confirmation turns on by itself once SMTP is set up (`SMTP_HOST`, `MAIL_FROM`, `SITE_URL`): new accounts must click the link in their email before posting or bidding. With no SMTP it stays off, because nobody could confirm.
 
 Verified badge: after you have looked at a hauler's license and insurance papers, run `docker compose exec app node scripts/verify-hauler.mjs on <email>` (`off <email>` removes it, `list` shows everyone). Nothing on the website can give a hauler this badge.

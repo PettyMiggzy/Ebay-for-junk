@@ -271,6 +271,8 @@ interface Ctx {
   setNote: (id: string, note: string) => void
   resetDemo: () => void
   toast: (text: string, tone?: Toast['tone']) => void
+  /** connected mode: pull the latest from the server now (used right after signing in) */
+  refresh: () => Promise<void>
 }
 
 const C = createContext<Ctx>(null as unknown as Ctx)
@@ -284,7 +286,7 @@ function profileFromServer(me: any, prev: Profile | null): Profile {
   const keep = prev && !prev.guest ? prev : null
   const tier = (a.tier as Tier) ?? 'free'
   return {
-    id: a.id, name: a.name, email: a.email, company: a.company ?? undefined, industry: a.industry ?? undefined,
+    id: a.id, name: a.name, email: a.email, emailVerified: a.email_verified !== false, company: a.company ?? undefined, industry: a.industry ?? undefined,
     role: a.role as Role, tier, metroId: a.metro_id ?? 'dal', radius: a.radius_mi, phone: a.phone ?? '', strikes: a.strikes,
     pub: hp ? { bio: hp.bio, services: hp.services, states: hp.states, insured: hp.insured, licensed: hp.licensed, fleet: hp.fleet } : { bio: '', services: [], states: [], insured: false, licensed: false, fleet: '' },
     saved: keep?.saved ?? [], watching: me.watching,
@@ -445,7 +447,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const value = useMemo<Ctx>(() => {
     const byId = (id: string) => sref.current.listings.find((l) => l.id === id)
     return {
-      state, profile, now, toasts, distance, inReach, maxRadius, gate, toast,
+      state, profile, now, toasts, distance, inReach, maxRadius, gate, toast, refresh: sync,
       acceptTerms: () => {
         dispatch({ t: 'profile', patch: { terms: { at: Date.now(), v: LEGAL_VERSION } } })
         if (REMOTE && !sref.current.profile?.guest) run(market.profile({ terms_version: LEGAL_VERSION }))
@@ -755,7 +757,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setNote: (id, note) => dispatch({ t: 'note', id, note }),
       resetDemo: () => dispatch({ t: 'reset', now: Date.now() }),
     }
-  }, [state, profile, now, toasts, distance, maxRadius, gate, toast])
+  }, [state, profile, now, toasts, distance, maxRadius, gate, toast, sync, run])
 
   return <C.Provider value={value}>{children}</C.Provider>
 }

@@ -4,13 +4,15 @@ import { ApiFail, auth, REMOTE } from '../lib/api'
 import { LEGAL_VERSION } from '../lib/legal'
 import { METROS } from '../lib/data'
 import { useSeo } from '../lib/seo'
+import { useApp } from '../lib/store'
 
-type Mode = 'in' | 'up'
+type Mode = 'in' | 'up' | 'forgot'
 
 /** Real sign-in against the server. Only reachable when the site is built with VITE_REMOTE=1. */
 export default function SignIn() {
   useSeo('Sign in', 'Sign in to Junk Junkies.', { noindex: true })
   const nav = useNavigate()
+  const { refresh } = useApp()
   const [mode, setMode] = useState<Mode>('in')
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
@@ -22,6 +24,7 @@ export default function SignIn() {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const [already, setAlready] = useState(false)
+  const [sentTo, setSentTo] = useState('')
 
   useEffect(() => {
     if (REMOTE) auth.status().then((s) => setAlready(s.signedIn)).catch(() => {})
@@ -42,8 +45,14 @@ export default function SignIn() {
     setErr('')
     setBusy(true)
     try {
+      if (mode === 'forgot') {
+        const r = await auth.forgot(email)
+        setSentTo(r.message)
+        return
+      }
       if (mode === 'in') await auth.login(email, password)
       else await auth.signup({ email, password, name: name.trim(), role, metro_id: metro, alerts, terms_version: LEGAL_VERSION })
+      await refresh()
       nav('/dashboard')
     } catch (x) {
       setErr(x instanceof ApiFail ? x.message : 'Something went wrong. Try again.')
@@ -54,7 +63,7 @@ export default function SignIn() {
 
   return (
     <div className="welcome wide">
-      <h1 className="center home-h1">{mode === 'in' ? 'Sign in' : 'Create your account'}</h1>
+      <h1 className="center home-h1">{mode === 'in' ? 'Sign in' : mode === 'forgot' ? 'Reset your password' : 'Create your account'}</h1>
       {already && <p className="center dim">You are already signed in on this device. <Link to="/dashboard">Go to your dashboard</Link></p>}
       <form className="card form" onSubmit={submit}>
         {mode === 'up' && (
@@ -74,9 +83,9 @@ export default function SignIn() {
           </>
         )}
         <label>Email<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={254} required autoComplete="email" /></label>
-        <label>Password<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} minLength={mode === 'up' ? 10 : 1} maxLength={128} required autoComplete={mode === 'up' ? 'new-password' : 'current-password'} />
+        {mode !== 'forgot' && <label>Password<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} minLength={mode === 'up' ? 10 : 1} maxLength={128} required autoComplete={mode === 'up' ? 'new-password' : 'current-password'} />
           {mode === 'up' && <span className="dim xs">At least 10 characters.</span>}
-        </label>
+        </label>}
         {mode === 'up' && (
           <>
             <label className="agree"><input type="checkbox" checked={alerts} onChange={(e) => setAlerts(e.target.checked)} /> <span>Email me about new jobs and bids. Free. You can turn it off any time.</span></label>
@@ -84,9 +93,11 @@ export default function SignIn() {
           </>
         )}
         {err && <p role="alert" className="err">{err}</p>}
-        <button className="btn lg" type="submit" disabled={busy || (mode === 'up' && !agree)}>{busy ? 'One moment…' : mode === 'in' ? 'Sign in' : 'Create account'}</button>
-        <button type="button" className="linkish" onClick={() => { setMode(mode === 'in' ? 'up' : 'in'); setErr('') }}>
-          {mode === 'in' ? 'New here? Create an account' : 'Already have an account? Sign in'}
+        {sentTo && <p role="status" className="dim">{sentTo}</p>}
+        <button className="btn lg" type="submit" disabled={busy || (mode === 'up' && !agree)}>{busy ? 'One moment…' : mode === 'in' ? 'Sign in' : mode === 'forgot' ? 'Email me a reset link' : 'Create account'}</button>
+        {mode === 'in' && <button type="button" className="linkish" onClick={() => { setMode('forgot'); setErr(''); setSentTo('') }}>Forgot your password?</button>}
+        <button type="button" className="linkish" onClick={() => { setMode(mode === 'in' ? 'up' : 'in'); setErr(''); setSentTo('') }}>
+          {mode === 'up' ? 'Already have an account? Sign in' : mode === 'forgot' ? 'Back to sign in' : 'New here? Create an account'}
         </button>
       </form>
     </div>

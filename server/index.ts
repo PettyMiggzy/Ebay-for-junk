@@ -14,7 +14,7 @@ import { dirname, extname, join, resolve, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { getDb, type Db } from '../api/_lib/db.js'
 import { closeExpired } from '../api/_lib/service.js'
-import { drainOnce, mailConfig, makeSender } from '../api/_lib/mail.js'
+import { drainOnce, drainSystemMail, mailConfig, makeSender } from '../api/_lib/mail.js'
 
 type Handler = (req: Request) => Response | Promise<Response>
 interface Route { pattern: RegExp; weight: number; mod: Record<string, Handler>; file: string }
@@ -169,7 +169,7 @@ export async function createApp(opts: AppOptions = {}): Promise<Server & { stopJ
     mailTimer = setInterval(() => {
       if (busy) return
       busy = true
-      drainOnce(opts.db ?? getDb(), send, env).catch((e) => console.error('email job failed', e instanceof Error ? e.message : e)).finally(() => { busy = false })
+      drainSystemMail(opts.db ?? getDb(), send).then(() => drainOnce(opts.db ?? getDb(), send, env)).catch((e) => console.error('email job failed', e instanceof Error ? e.message : e)).finally(() => { busy = false })
     }, 15_000)
     mailTimer.unref()
     console.log(`email sending is on (${mc.host}:${mc.port})`)

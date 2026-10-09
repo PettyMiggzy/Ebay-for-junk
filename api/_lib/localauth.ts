@@ -143,6 +143,7 @@ export async function signup(db: Db, req: Request, b: Record<string, unknown>) {
       if (!(fromDbError(e)?.code === 'channel_not_in_plan')) throw e
     }
   }
+  try { await sendVerifyEmail(db, account.id) } catch (e) { console.error('verification email not queued', e instanceof Error ? e.message : e) }   // signing up must still work
   return { account, token: await newSession(db, account.id) }
 }
 
@@ -192,4 +193,92 @@ export async function changePassword(db: Db, req: Request, accountId: string, b:
   // every other device is signed out; this one gets a fresh session
   await db.query('delete from jj.sessions where account_id = $1', [accountId])
   return newSession(db, accountId)
+}
+
+// ---------- confirming an email address and resetting a forgotten password ----------
+const VERIFY_HOURS = 48
+const RESET_MINUTES = 60
+
+/** The site address used in email links. It comes from SITE_URL only, never from the request, so a forged Host header cannot point a reset link at another site. */
+function siteUrl(): string {
+  const u = (process.env.SITE_URL ?? '').replace(/\/$/, '')
+  if (!/^https?:\/\/[^\s/]+$/.test(u)) throw new ApiError(501, 'email_not_set_up', 'Email is not set up on this server yet.')
+  return u
+}
+const siteName = () => (process.env.SITE_NAME ?? 'Junk Junkies').replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ').slice(0, 60)
+export const emailEnabled = () => !!process.env.SMTP_HOST && !!process.env.MAIL_FROM
+
+async function newToken(db: Db, accountId: string, kind: 'verify' | 'reset'): Promise<string> {
+  const token = randomBytes(32).toString('base64url')
+  await db.query("update jj.email_tokens set used_at = now() where account_id = $1 and kind = $2 and used_at is null", [accountId, kind])   // only the newest link works
+  await db.query("insert into jj.email_tokens (token_hash, account_id, kind, expires_at) values ($1,$2,$3, now() + make_interval(mins => $4))", [sha(token), accountId, kind, kind === 'verify' ? VERIFY_HOURS * 60 : RESET_MINUTES])
+  return token
+}
+const queueMail = (db: Db, to: string, subject: string, body: string) => db.query('insert into jj.system_mail (to_email, subject, body) values ($1,$2,$3)', [to, subject, body])
+
+/** Email the confirmation link. Quietly does nothing when email is not set up, so sign-up still works on a server without email. */
+export async function sendVerifyEmail(db: Db, accountId: string) {
+  if (!emailEnabled()) return false
+  const a = (await db.query<{ email: string; name: string }>('select email, name from jj.accounts where id = $1 and email_verified_at is null', [accountId]))[0]
+  if (!a) return false
+  const link = `${siteUrl()}/verify?token=${await newToken(db, accountId, 'verify')}`
+  await queueMail(db, a.email, `Confirm your email for ${siteName()}`, `Hi ${a.name.replace(/[\r\n]+/g, ' ').slice(0, 60)},\n\nConfirm your email address to start posting and bidding:\n\n${link}\n\nThe link works for ${VERIFY_HOURS} hours. If you did not create an account, ignore this email.`)
+  return true
+}
+
+export async function resendVerify(db: Db, accountId: string) {
+  if (!emailEnabled()) throw new ApiError(501, 'email_not_set_up', 'Email is not set up on this server yet.')
+  if ((await attempts(db, `verify-resend:${accountId}`, 3600)) >= 3) throw tooMany()
+  await note(db, `verify-resend:${accountId}`)
+  return { sent: await sendVerifyEmail(db, accountId) }
+}
+
+export async function verifyEmail(db: Db, b: Record<string, unknown>) {
+  if (typeof b.token !== 'string' || b.token.length < 20 || b.token.length > 100) throw new ApiError(400, 'bad_link', 'That link is not valid. Ask for a new one.')
+  const r = await db.query<{ account_id: string }>("update jj.email_tokens set used_at = now() where token_hash = $1 and kind = 'verify' and used_at is null and expires_at > now() returning account_id", [sha(b.token)])
+  if (!r[0]) throw new ApiError(400, 'bad_link', 'That link has expired or was already used. Ask for a new one.')
+  await db.query('update jj.accounts set email_verified_at = now() where id = $1 and email_verified_at is null', [r[0].account_id])
+  return { verified: true }
+}
+
+/** Always answers the same, so nobody can use this to find out which emails have accounts. */
+export async function forgotPassword(db: Db, req: Request, b: Record<string, unknown>) {
+  const same = { ok: true, message: 'If that email has an account, a reset link is on its way.' }
+  const ip = clientIp(req)
+  const email = typeof b.email === 'string' ? b.email.trim().toLowerCase().slice(0, 254) : ''
+  if ((await attempts(db, `forgot-ip:${ip}`, 3600)) >= 10 || (await attempts(db, `forgot-email:${email}`, 3600)) >= 3) throw tooMany()
+  await note(db, `forgot-ip:${ip}`)
+  await note(db, `forgot-email:${email}`)
+  if (!emailEnabled()) throw new ApiError(501, 'email_not_set_up', 'Email is not set up on this server yet. Ask the site owner to reset your password.')
+  const site = siteUrl()   // checked for every email, so a misconfigured server answers the same for known and unknown addresses
+  const a = (await db.query<{ id: string }>('select a.id from jj.accounts a join jj.credentials c on c.account_id = a.id where lower(a.email) = $1', [email]))[0]
+  if (a) {
+    const link = `${site}/reset?token=${await newToken(db, a.id, 'reset')}`
+    await queueMail(db, email, `Reset your ${siteName()} password`, `Someone asked to reset the password for this email address.\n\nChoose a new password:\n\n${link}\n\nThe link works for ${RESET_MINUTES} minutes and only once. If it was not you, ignore this email and your password stays the same.`)
+  }
+  return same
+}
+
+export async function resetPassword(db: Db, req: Request, b: Record<string, unknown>) {
+  const ip = clientIp(req)
+  if ((await attempts(db, `reset-ip:${ip}`, 3600)) >= 20) throw tooMany()
+  await note(db, `reset-ip:${ip}`)
+  if (typeof b.token !== 'string' || b.token.length < 20 || b.token.length > 100) throw new ApiError(400, 'bad_link', 'That link is not valid. Ask for a new one.')
+  const t = (await db.query<{ account_id: string; email: string }>("select t.account_id, a.email from jj.email_tokens t join jj.accounts a on a.id = t.account_id where t.token_hash = $1 and t.kind = 'reset' and t.used_at is null and t.expires_at > now()", [sha(b.token)]))[0]
+  if (!t) throw new ApiError(400, 'bad_link', 'That link has expired or was already used. Ask for a new one.')
+  const next = checkPassword(b.password, t.email)    // a weak password is refused BEFORE the link is spent
+  const used = await db.query("update jj.email_tokens set used_at = now() where token_hash = $1 and used_at is null returning 1", [sha(b.token)])
+  if (!used[0]) throw new ApiError(400, 'bad_link', 'That link has expired or was already used. Ask for a new one.')   // lost a race with a second click
+  await db.query('update jj.credentials set password_hash = $2, updated_at = now() where account_id = $1', [t.account_id, await hashPassword(next)])
+  await db.query('update jj.accounts set email_verified_at = coalesce(email_verified_at, now()) where id = $1', [t.account_id])   // they just proved they own the inbox
+  await db.query('delete from jj.sessions where account_id = $1', [t.account_id])                                              // every device is signed out
+  await db.query("update jj.email_tokens set used_at = now() where account_id = $1 and used_at is null", [t.account_id])
+  return { token: await newSession(db, t.account_id) }
+}
+
+/** When email is set up, accounts made with the built-in sign-in must confirm their email before posting or bidding. */
+export async function requireVerified(db: Db, accountId: string) {
+  if (!emailEnabled()) return
+  const a = (await db.query<{ auth_id: string | null; email_verified_at: string | null }>('select auth_id, email_verified_at from jj.accounts where id = $1', [accountId]))[0]
+  if (a && a.auth_id?.startsWith('local:') && !a.email_verified_at) throw new ApiError(403, 'verify_email', 'Confirm your email address first. We sent you a link when you signed up.')
 }

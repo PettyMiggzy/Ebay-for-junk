@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useApp } from '../lib/store'
-import { REMOTE } from '../lib/api'
+import { ApiFail, REMOTE, auth } from '../lib/api'
 import { DISCLAIMER, LEGAL_VERSION } from '../lib/legal'
 import { METROS, metroSlug } from '../lib/data'
 import { TierBadge, Stripe } from './ui'
@@ -60,6 +60,25 @@ export function Toasts() {
       ))}
     </div>
   )
+}
+
+/** Connected mode: reminds people to click the link in their confirmation email, which they need before posting or bidding. */
+function VerifyBanner() {
+  const { profile, toast } = useApp()
+  const [busy, setBusy] = useState(false)
+  if (!REMOTE || !profile || profile.guest || profile.emailVerified !== false) return null
+  const send = async () => {
+    setBusy(true)
+    try {
+      await auth.resend()
+      toast('Sent. Check your email.', 'ok')
+    } catch (e) {
+      toast(e instanceof ApiFail ? e.message : 'Something went wrong. Try again.', 'warn')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return <div className="pbar" role="status"><span>Confirm your email to post or bid. We sent you a link.</span> <button className="linkish" onClick={send} disabled={busy}>Send it again</button></div>
 }
 
 function PreviewBar() {
@@ -131,6 +150,7 @@ export default function Layout() {
         <Stripe />
       </header>
       <Ticker />
+      <VerifyBanner />
       <PreviewBar />
       <main id="main" className="wrap-in page"><Suspense fallback={<div className="dim center">Loading…</div>}><Outlet /></Suspense></main>
       <footer className="foot wrap-in">

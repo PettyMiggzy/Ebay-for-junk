@@ -99,3 +99,28 @@ export async function drainOnce(db: Db, send: (m: Outgoing) => Promise<void>, en
   }
   return r
 }
+
+/** Account emails (confirm your email, reset your password). Same safety as drainOnce: claimed before sending, 3 tries, and the one-time link is wiped once sent. */
+export async function drainSystemMail(db: Db, send: (m: Outgoing) => Promise<void>, limit = 20): Promise<DrainResult> {
+  const r: DrainResult = { sent: 0, failed: 0, retry: 0, skipped: 0 }
+  await db.query("update jj.system_mail set status = 'pending' where status = 'sending' and claimed_at < now() - interval '10 minutes'")
+  const rows = await db.query<{ id: number; to_email: string; subject: string; body: string | null; attempts: number }>(
+    `with pick as (select id from jj.system_mail where status = 'pending' and next_try <= now() order by id limit $1 for update skip locked)
+     update jj.system_mail q set status = 'sending', claimed_at = now(), attempts = q.attempts + 1 from pick where q.id = pick.id
+     returning q.id, q.to_email, q.subject, q.body, q.attempts`,
+    [limit],
+  )
+  for (const row of rows) {
+    try {
+      await send({ to: clean(row.to_email, 254), subject: clean(row.subject, 150), text: row.body ?? '' })
+      await db.query("update jj.system_mail set status = 'sent', sent_at = now(), body = null, last_error = null where id = $1", [row.id])
+      r.sent++
+    } catch (e) {
+      const reason = (e instanceof Error ? e.message : String(e)).slice(0, 300)
+      const giveUp = row.attempts >= 3
+      await db.query("update jj.system_mail set status = $2, last_error = $3, next_try = now() + make_interval(mins => $4), body = case when $2 = 'failed' then null else body end where id = $1", [row.id, giveUp ? 'failed' : 'pending', reason, row.attempts * 5])
+      giveUp ? r.failed++ : r.retry++
+    }
+  }
+  return r
+}

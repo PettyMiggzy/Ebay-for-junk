@@ -35,6 +35,10 @@ export const auth = {
   login: (email: string, password: string) => call<{ account: ServerAccount }>('/auth/login', 'POST', { email, password }),
   signup: (b: { email: string; password: string; name: string; role: 'customer' | 'hauler' | 'commercial'; metro_id: string; alerts: boolean; terms_version: string }) =>
     call<{ account: ServerAccount }>('/auth/signup', 'POST', { ...b, terms: true }),
+  verify: (token: string) => call<{ verified: boolean }>('/auth/verify', 'POST', { token }),
+  resend: () => call<{ sent: boolean }>('/auth/resend', 'POST', {}),
+  forgot: (email: string) => call<{ message: string }>('/auth/forgot', 'POST', { email }),
+  reset: (token: string, password: string) => call<{ ok: boolean }>('/auth/reset', 'POST', { token, password }),
   logout: () => call<{ ok: boolean }>('/auth/logout', 'POST', {}),
 }
 
