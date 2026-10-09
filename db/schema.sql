@@ -111,7 +111,7 @@ create table if not exists jj.notification_queue (
   id bigserial primary key,
   account_id uuid not null references jj.accounts(id) on delete cascade,
   channel text not null check (channel in ('email','sms')),
-  kind text not null,                     -- outbid | new_bid | won | awarded | new_job | new_offer | offer_declined | quiet | digest | rated | job_reopened
+  kind text not null,                     -- outbid | new_bid | won | awarded | new_job | new_offer | offer_declined | quiet | digest | rated | job_reopened | choose | adjustment_request | adjustment_answer
   payload jsonb not null default '{}',
   status text not null default 'pending' check (status in ('pending','sending','sent','failed')),
   created_at timestamptz not null default now(),
@@ -140,7 +140,7 @@ create table if not exists jj.listings (
   created_at timestamptz not null default now(),
   early_until timestamptz not null,       -- Pro and Crew bid first until this time
   ends_at timestamptz not null,
-  status text not null default 'open' check (status in ('open','awarded','closed','expired','cancelled')),
+  status text not null default 'open' check (status in ('open','choosing','awarded','closed','expired','cancelled')),
   commercial_company text,
   recurrence text,
   nudged_at timestamptz,                 -- when the owner was told 'no bids yet'
@@ -150,7 +150,8 @@ create table if not exists jj.listings (
   digest boolean not null default false, -- text/email the 3 lowest bids every 24 hours
   digest_at timestamptz,
   hidden boolean not null default false,  -- taken down pending review (reports or a moderator)
-  hidden_reason text
+  hidden_reason text,
+  pick_until timestamptz                  -- after the auction ends, the customer chooses until this time; then the lowest bid wins
 );
 create index if not exists listings_open_idx on jj.listings (status, ends_at);
 create index if not exists listings_metro_idx on jj.listings (metro_id, status);
@@ -193,7 +194,8 @@ create table if not exists jj.awards (
   status text not null default 'hired' check (status in ('hired','completed','customer_no_show')),
   completed_at timestamptz,
   rating int check (rating between 1 and 5),
-  review text check (char_length(review) <= 500)
+  review text check (char_length(review) <= 500),
+  original_cents int                       -- the price at hiring, kept when a price change was agreed
 );
 
 -- History of awards that fell through (hauler no-show or cancel), so nothing is lost when a job reopens.
@@ -384,7 +386,7 @@ begin
   select * into l from jj.listings where id = p_listing for update;
   if not found then raise exception 'listing_not_found'; end if;
   if l.owner_id <> p_owner then raise exception 'not_owner'; end if;
-  if l.status <> 'open' then raise exception 'auction_closed'; end if;
+  if l.status not in ('open','choosing') then raise exception 'auction_closed'; end if;
   select * into b from jj.bids where id = p_bid and listing_id = l.id;
   if not found then raise exception 'bid_not_found'; end if;
   insert into jj.awards (listing_id, hauler_id, amount_cents, via) values (l.id, b.hauler_id, b.amount_cents, 'accepted')
@@ -397,14 +399,25 @@ end $$;
 create or replace function jj.close_expired() returns int language plpgsql as $$
 declare r jj.listings; w jj.bids; n int := 0;
 begin
+  -- 1. An auction that ended with bids does not award by itself right away. The customer gets a window to choose
+  --    (a quarter of the auction length, at least 30 minutes, at most 24 hours), then the lowest bid wins.
   for r in select * from jj.listings where status = 'open' and ends_at <= now() order by ends_at for update skip locked loop
-    select * into w from jj.bids where listing_id = r.id order by amount_cents asc, created_at asc limit 1;
-    if found then
-      insert into jj.awards (listing_id, hauler_id, amount_cents, via, at) values (r.id, w.hauler_id, w.amount_cents, 'bid', r.ends_at);
-      update jj.listings set status = 'closed' where id = r.id;
+    if exists (select 1 from jj.bids where listing_id = r.id) then
+      update jj.listings set status = 'choosing',
+             pick_until = r.ends_at + least(interval '24 hours', greatest(interval '30 minutes', (r.ends_at - r.created_at) / 4))
+       where id = r.id;
+      update jj.offers set status = 'lapsed' where listing_id = r.id and status = 'pending';
+      perform jj._enqueue(r.owner_id, 'choose', jsonb_build_object('listing_id', r.id, 'title', r.title));
     else
       update jj.listings set status = 'expired' where id = r.id;
     end if;
+    n := n + 1;
+  end loop;
+  -- 2. A customer who did not choose in time gets the lowest bid (the earliest one if tied).
+  for r in select * from jj.listings where status = 'choosing' and pick_until <= now() order by pick_until for update skip locked loop
+    select * into w from jj.bids where listing_id = r.id order by amount_cents asc, created_at asc limit 1;
+    insert into jj.awards (listing_id, hauler_id, amount_cents, via, at) values (r.id, w.hauler_id, w.amount_cents, 'bid', r.pick_until);
+    update jj.listings set status = 'closed' where id = r.id;
     n := n + 1;
   end loop;
   perform jj.nudge_quiet();
@@ -623,6 +636,8 @@ begin
   select * into w from jj.awards where listing_id = l.id for update;
   if not found or w.status <> 'hired' or w.hauler_id <> p_hauler then raise exception 'not_hired'; end if;
   late := case when l.pickup_on is not null then l.pickup_on <= current_date + 1 else now() > w.at + interval '2 hours' end;
+  -- no strike when the customer refused a fair price change for a bigger pile
+  if late and exists (select 1 from jj.adjustments where listing_id = l.id and hauler_id = p_hauler and status = 'declined') then late := false; end if;
   if late then perform jj._strike(p_hauler); end if;
   return jj._reopen(l, w, 'hauler_cancelled');
 end $$;
@@ -717,6 +732,51 @@ begin
     update jj.listings set hidden = true, hidden_reason = 'reported' where id = l.id;
   end if;
   return r;
+end $$;
+
+-- ---------- price lock and "the pile changed" ----------
+-- After hiring, the price only changes if the customer agrees. A hauler who finds more than was described asks once,
+-- with a reason. If the customer says no, the hauler can walk away with no strike.
+create table if not exists jj.adjustments (
+  id uuid primary key default gen_random_uuid(),
+  listing_id uuid not null unique references jj.listings(id) on delete cascade,   -- one request per job
+  hauler_id uuid not null references jj.accounts(id),
+  amount_cents int not null check (amount_cents > 0),
+  note text not null check (char_length(note) between 10 and 500),
+  status text not null default 'pending' check (status in ('pending','accepted','declined')),
+  created_at timestamptz not null default now(),
+  answered_at timestamptz
+);
+
+create or replace function jj.request_adjustment(p_listing uuid, p_hauler uuid, p_amount int, p_note text) returns jj.adjustments language plpgsql as $$
+declare l jj.listings; w jj.awards; a jj.adjustments;
+begin
+  select * into l from jj.listings where id = p_listing for update;
+  if not found then raise exception 'listing_not_found'; end if;
+  select * into w from jj.awards where listing_id = l.id for update;
+  if not found or w.status <> 'hired' or w.hauler_id <> p_hauler then raise exception 'not_hired'; end if;
+  if char_length(trim(coalesce(p_note, ''))) < 10 then raise exception 'note_required'; end if;
+  if p_amount < w.amount_cents + 500 or p_amount > w.amount_cents * 2 then raise exception 'bad_adjustment'; end if;   -- at least $5 more, at most double
+  if exists (select 1 from jj.adjustments where listing_id = l.id) then raise exception 'adjustment_used'; end if;
+  insert into jj.adjustments (listing_id, hauler_id, amount_cents, note) values (l.id, p_hauler, p_amount, left(trim(p_note), 500)) returning * into a;
+  perform jj._enqueue(l.owner_id, 'adjustment_request', jsonb_build_object('listing_id', l.id, 'title', l.title, 'amount_cents', p_amount));
+  return a;
+end $$;
+
+create or replace function jj.answer_adjustment(p_listing uuid, p_owner uuid, p_accept boolean) returns jj.adjustments language plpgsql as $$
+declare l jj.listings; w jj.awards; a jj.adjustments;
+begin
+  select * into l from jj.listings where id = p_listing for update;
+  if not found then raise exception 'listing_not_found'; end if;
+  if l.owner_id <> p_owner then raise exception 'not_owner'; end if;
+  select * into w from jj.awards where listing_id = l.id for update;
+  if not found or w.status <> 'hired' then raise exception 'not_hired'; end if;
+  select * into a from jj.adjustments where listing_id = l.id and status = 'pending' for update;
+  if not found then raise exception 'adjustment_not_found'; end if;
+  update jj.adjustments set status = case when p_accept then 'accepted' else 'declined' end, answered_at = now() where id = a.id returning * into a;
+  if p_accept then update jj.awards set original_cents = coalesce(original_cents, amount_cents), amount_cents = a.amount_cents where listing_id = l.id; end if;
+  perform jj._enqueue(a.hauler_id, 'adjustment_answer', jsonb_build_object('listing_id', l.id, 'title', l.title, 'accepted', p_accept, 'amount_cents', a.amount_cents));
+  return a;
 end $$;
 
 -- Turn a channel on/off. Enforces the plan rules and records the consent wording.

@@ -1,6 +1,6 @@
 # Junk Junkies
 
-Junk-pickup auction marketplace for the USA and Canada. Customers post junk with photos and a **Get It Now** price; haulers bid it down; lowest bid wins when the timer ends.
+Junk-pickup auction marketplace for the USA and Canada. Customers post junk with photos and a **Get It Now** price; haulers bid it down; when the timer ends the customer picks from the lowest bids (the lowest bid wins if they do not).
 
 ## Run
 ```

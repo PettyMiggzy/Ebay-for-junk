@@ -406,3 +406,100 @@ test('reports: three different established accounts hide a listing; new accounts
   assert.equal(await err(svc.buyNow(db, ids.h3, id)), 'listing_hidden')
   assert.equal(await err(svc.makeOffer(db, ids.h3, id, { amount_cents: 40000 })), 'listing_hidden')
 })
+
+// ---------- the customer chooses after the auction; price changes after hiring ----------
+const endAuction = async (id: string) => { await pg.query("update jj.listings set ends_at = now() - interval '1 second' where id=$1", [id]); await db.query('select jj.close_expired()') }
+const listingRow = async (id: string) => (await pg.query<any>('select status, pick_until, ends_at, created_at from jj.listings where id=$1', [id])).rows[0]
+
+test('after the auction the customer chooses; nobody can bid; if they do not choose the lowest bid wins', async () => {
+  await pg.query('update jj.accounts set strikes = 0')
+  const id = await mk({ get_it_now_cents: 40000 })
+  await svc.placeBid(db, ids.h2, id, 30000)
+  const high = (await svc.placeBid(db, ids.h1, id, 20000)) as any   // the lowest
+  await svc.placeBid(db, ids.h3, id, 15000)
+  const bids = (await pg.query<any>('select id, hauler_id, amount_cents from jj.bids where listing_id=$1 order by amount_cents', [id])).rows
+  await endAuction(id)
+  const r = await listingRow(id)
+  assert.equal(r.status, 'choosing')
+  const window = (new Date(r.pick_until).getTime() - new Date(r.ends_at).getTime()) / 3600000
+  assert.ok(window >= 0.5 && window <= 24, `window ${window}h`)                                      // 48h auction: a quarter is 12h
+  assert.ok((await queue('choose')).some((q) => q.account_id === ids.owner && q.payload.listing_id === id))
+  assert.equal(await err(svc.placeBid(db, ids.h2, id, 10000)), 'auction_closed')                       // bidding is over
+  assert.equal(await err(svc.buyNow(db, ids.h2, id)), 'auction_closed')
+  assert.equal(await err(svc.makeOffer(db, ids.h2, id, { amount_cents: 90000 })), 'auction_closed')
+  assert.equal(await err(svc.cancelListing(db, ids.owner, id)), 'auction_closed')
+  assert.equal(await err(svc.raisePrice(db, ids.owner, id, 50000)), 'auction_closed')
+  assert.equal(await err(svc.acceptBid(db, ids.other, id, high.id)), 'not_owner')                      // only the owner chooses
+  assert.ok(!((await svc.listListings(db, {})) as any).listings.some((l: any) => l.id === id))        // not shown as an open job
+  // the customer picks the middle bid, not the lowest
+  const pick = bids[1]
+  await svc.acceptBid(db, ids.owner, id, pick.id)
+  const aw = (await pg.query<any>('select hauler_id, amount_cents, via from jj.awards where listing_id=$1', [id])).rows[0]
+  assert.equal(aw.hauler_id, pick.hauler_id); assert.equal(aw.amount_cents, 20000); assert.equal(aw.via, 'accepted')
+  assert.equal(await err(svc.acceptBid(db, ids.owner, id, bids[0].id)), 'auction_closed')              // cannot choose twice
+  await pg.query("update jj.listings set pick_until = now() - interval '1 second' where id=$1", [id])
+  await db.query('select jj.close_expired()')
+  assert.equal((await pg.query<any>('select count(*)::int n from jj.awards where listing_id=$1', [id])).rows[0].n, 1)   // the timer does not award a second time
+})
+
+test('a customer who never chooses gets the lowest bid, earliest first on a tie; short auctions get short windows', async () => {
+  const id = await mk({ get_it_now_cents: 40000, hours: 2 })
+  await svc.placeBid(db, ids.h1, id, 30000)
+  await svc.placeBid(db, ids.h2, id, 25000)
+  await endAuction(id)
+  const r = await listingRow(id)
+  assert.equal(Math.round((new Date(r.pick_until).getTime() - new Date(r.ends_at).getTime()) / 60000), 30)   // 2 hours / 4 = 30 minutes
+  await pg.query("update jj.listings set pick_until = now() - interval '1 second' where id=$1", [id])
+  await db.query('select jj.close_expired()')
+  const aw = (await pg.query<any>('select hauler_id, via from jj.awards where listing_id=$1', [id])).rows[0]
+  assert.equal(aw.hauler_id, ids.h2); assert.equal(aw.via, 'bid')
+  assert.equal(await status(id), 'closed')
+  const long = await mk({ get_it_now_cents: 40000, hours: 72 })
+  await svc.placeBid(db, ids.h1, long, 30000)
+  await pg.query("update jj.listings set created_at = now() - interval '72 hours' where id=$1", [long])   // as if it really ran for 72 hours
+  await endAuction(long)
+  const lr = await listingRow(long)
+  assert.equal(Math.round((new Date(lr.pick_until).getTime() - new Date(lr.ends_at).getTime()) / 3600000), 18)   // 72 / 4
+})
+
+test('price lock: a price change needs a reason, a sensible amount, the hired hauler, one request, and the customer to say yes', async () => {
+  await pg.query('update jj.accounts set strikes = 0')
+  const id = await hire({ get_it_now_cents: 30000, pickup_on: day(0), hours: 2 }, 'h1', 20000)
+  assert.equal(await err(svc.jobOutcome(db, ids.h2, id, { action: 'adjust_request', amount_cents: 25000, note: 'The pile is twice the size' })), 'not_hired')   // not the hired hauler
+  assert.equal(await err(svc.jobOutcome(db, ids.owner, id, { action: 'adjust_request', amount_cents: 25000, note: 'The pile is twice the size' })), 'not_hired')
+  assert.equal(await err(svc.jobOutcome(db, ids.h1, id, { action: 'adjust_request', amount_cents: 25000, note: 'big' })), 'note_required')
+  for (const bad of [20000, 20400, 100, 40001, -5, 0, 'lots', null, 25000.5]) assert.notEqual(await err(svc.jobOutcome(db, ids.h1, id, { action: 'adjust_request', amount_cents: bad, note: 'The pile is twice the size' })), 'NO_ERROR', String(bad))
+  await svc.jobOutcome(db, ids.h1, id, { action: 'adjust_request', amount_cents: 28000, note: 'The pile is twice the size of the photos' })
+  assert.ok((await queue('adjustment_request')).some((q) => q.account_id === ids.owner))
+  assert.equal(await err(svc.jobOutcome(db, ids.h1, id, { action: 'adjust_request', amount_cents: 29000, note: 'Trying a second time here' })), 'adjustment_used')
+  // nothing changes until the customer agrees, and only they can answer
+  assert.equal((await pg.query<any>('select amount_cents from jj.awards where listing_id=$1', [id])).rows[0].amount_cents, 20000)
+  assert.equal(await err(svc.jobOutcome(db, ids.h1, id, { action: 'adjust_answer', accept: true })), 'not_owner')   // the hauler cannot approve their own request
+  assert.equal(await err(svc.jobOutcome(db, ids.other, id, { action: 'adjust_answer', accept: true })), 'not_owner')
+  assert.notEqual(await err(svc.jobOutcome(db, ids.owner, id, { action: 'adjust_answer', accept: 'yes' })), 'NO_ERROR')
+  // seen only by the two sides
+  assert.equal(((await svc.getAdjustment(db, ids.owner, id)) as any).amount_cents, 28000)
+  assert.equal(((await svc.getAdjustment(db, ids.h1, id)) as any).status, 'pending')
+  assert.equal(await svc.getAdjustment(db, ids.h2, id), null)
+  await svc.jobOutcome(db, ids.owner, id, { action: 'adjust_answer', accept: true })
+  const aw = (await pg.query<any>('select amount_cents, original_cents from jj.awards where listing_id=$1', [id])).rows[0]
+  assert.equal(aw.amount_cents, 28000); assert.equal(aw.original_cents, 20000)
+  assert.ok((await queue('adjustment_answer')).some((q) => q.account_id === ids.h1 && q.payload.accepted === true))
+  assert.equal(await err(svc.jobOutcome(db, ids.owner, id, { action: 'adjust_answer', accept: false })), 'adjustment_not_found')   // already answered
+})
+
+test('if the customer declines a price change the hauler may still do the job, or leave without a strike', async () => {
+  await pg.query('update jj.accounts set strikes = 0')
+  const id = await hire({ get_it_now_cents: 30000, pickup_on: day(0), hours: 2 }, 'h1', 20000)
+  await svc.jobOutcome(db, ids.h1, id, { action: 'adjust_request', amount_cents: 26000, note: 'There are two extra mattresses in the garage' })
+  await svc.jobOutcome(db, ids.owner, id, { action: 'adjust_answer', accept: false })
+  assert.equal((await pg.query<any>('select amount_cents from jj.awards where listing_id=$1', [id])).rows[0].amount_cents, 20000)   // the price held
+  assert.equal(((await pg.query<any>('select strikes from jj.accounts where id=$1', [ids.h1])).rows[0]).strikes, 0)
+  await svc.jobOutcome(db, ids.h1, id, { action: 'hauler_cancel' })                                    // pickup is today, which is normally a strike
+  assert.equal(((await pg.query<any>('select strikes from jj.accounts where id=$1', [ids.h1])).rows[0]).strikes, 0)
+  assert.equal(await status(id), 'open')
+  // without a declined request, the same late cancel still costs a strike
+  const id2 = await hire({ get_it_now_cents: 30000, pickup_on: day(0), hours: 2 }, 'h1', 19000)
+  await svc.jobOutcome(db, ids.h1, id2, { action: 'hauler_cancel' })
+  assert.equal(((await pg.query<any>('select strikes from jj.accounts where id=$1', [ids.h1])).rows[0]).strikes, 1)
+})

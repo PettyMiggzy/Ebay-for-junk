@@ -19,7 +19,7 @@
 
 ## Project facts
 - Brand: neon green (#39FF14), white, black, graffiti "Junk Junkies". Serves the USA and Canada.
-- Reverse auction: customer sets a Get It Now ceiling, haulers bid down by at least 2% (minimum $5), lowest bid wins. Only Crew works outside its home state or province.
+- Reverse auction: customer sets a Get It Now ceiling, haulers bid down by at least 2% (minimum $5). When the auction ends the customer chooses (window = a quarter of the auction length, 30 minutes to 24 hours); if they do not, the lowest bid wins. The hired price is locked unless the customer accepts one price-change request. Only Crew works outside its home state or province.
 - Prices the app suggests are in src/lib/data.ts with their sources. Fix them there, not in the UI.
 - Verify with `npm run verify` (typecheck, tests, API route load check) and `npm run build` before pushing. Use `.js` extensions on relative imports in /api.
 

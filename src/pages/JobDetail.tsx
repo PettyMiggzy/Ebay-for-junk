@@ -114,7 +114,8 @@ export default function JobDetail() {
             <HaulerHiredPanel l={l} />
           ) : l.status !== 'open' ? (
             <div>
-              <h3 className="stencil">{l.status === 'expired' ? 'Expired with no bids' : 'Job awarded'}</h3>
+              <h3 className="stencil">{l.status === 'expired' ? 'Expired with no bids' : l.status === 'choosing' ? 'The customer is choosing' : l.status === 'cancelled' ? 'Cancelled' : 'Job awarded'}</h3>
+              {l.status === 'choosing' && <p className="dim sm">The auction ended. The customer is picking from the lowest bids. If they do not choose in time, the lowest bid wins.</p>}
               {l.winner && <p>Won by <b>{l.winner.haulerId === profile?.id ? 'you' : l.winner.haulerName}</b> at <b>{money(l.winner.amount)}</b></p>}
             </div>
           ) : (
@@ -123,7 +124,7 @@ export default function JobDetail() {
                 <div><div className="dim xs stencil">{low === null ? 'STARTING AT' : 'LOW BID'}</div><div className="huge num">{money(price)}</div></div>
                 <Countdown to={l.endsAt} label="ends" />
               </div>
-              <div className="dim sm">{l.bids.length} bid{l.bids.length === 1 ? '' : 's'} · lowest bid wins when the timer hits zero · each bid beats the low by 2% (min $5)</div>
+              <div className="dim sm">{l.bids.length} bid{l.bids.length === 1 ? '' : 's'} · the customer picks when the timer ends, or the lowest bid wins · each bid beats the low by 2% (min $5)</div>
               {myLow !== null && <div className={`status ${youLow ? 'ok' : 'bad'}`}>{youLow ? "You're low" : `Outbid. Your best is ${money(myLow)}`}</div>}
               <Stripe />
               {g.ok ? (

@@ -15,7 +15,7 @@ export default function Landing() {
         <div className="grid3">
           <div className="card"><div className="step-n">1</div><b className="stencil">Post it</b><p className="dim">Snap photos of the junk, set the most you will pay, and choose how long the auction runs.</p></div>
           <div className="card"><div className="step-n">2</div><b className="stencil">Haulers bid it down</b><p className="dim">Local haulers compete in a live countdown. Every bid has to beat the last one.</p></div>
-          <div className="card"><div className="step-n">3</div><b className="stencil">Lowest bid wins</b><p className="dim">Take the winning bid when time is up, or accept any bid early. Done.</p></div>
+          <div className="card"><div className="step-n">3</div><b className="stencil">You pick</b><p className="dim">Choose from the lowest bids and each hauler's rating, or accept any bid early. If you do not choose, the lowest bid wins.</p></div>
         </div>
       </section>
       <section>

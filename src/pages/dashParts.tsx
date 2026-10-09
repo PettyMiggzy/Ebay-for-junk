@@ -15,7 +15,7 @@ export function CustomerDashboard() {
   const { state, profile, now } = useApp()
   const [tab, setTab] = useState<Tab>('open')
   const mine = state.listings.filter((l) => l.ownerId === profile!.id)
-  const open = mine.filter((l) => l.status === 'open')
+  const open = mine.filter((l) => l.status === 'open' || l.status === 'choosing')
   const hired = mine.filter((l) => l.status === 'awarded' || l.status === 'closed').filter((l) => l.winner)
   const past = mine.filter((l) => !open.includes(l) && !hired.includes(l))
   const offers = open.reduce((n, l) => n + (l.bids.length ? 0 : (l.offers ?? []).filter((o) => o.status === 'pending').length), 0)
@@ -25,12 +25,14 @@ export function CustomerDashboard() {
 
   const attention: { key: string; to: string; icon: string; text: string }[] = []
   for (const l of open) {
+    if (l.status === 'choosing') { attention.push({ key: 'c' + l.id, to: `/my/${l.id}`, icon: 'gavel', text: `Pick your hauler for "${l.title}". ${l.bids.length} bids, low ${money(lowBid(l)!)}` }); continue }
     const pending = l.bids.length ? 0 : (l.offers ?? []).filter((o) => o.status === 'pending').length
     if (pending) attention.push({ key: 'o' + l.id, to: `/my/${l.id}`, icon: 'tag', text: `${pending} offer${pending > 1 ? 's' : ''} waiting on "${l.title}"` })
     else if (!l.bids.length && now - l.createdAt > (l.endsAt - l.createdAt) * 0.25) attention.push({ key: 'q' + l.id, to: `/my/${l.id}`, icon: 'bolt', text: `No bids yet on "${l.title}". Consider raising your price` })
     else if (l.bids.length && l.endsAt - now < 3 * 3600000) attention.push({ key: 'e' + l.id, to: `/my/${l.id}`, icon: 'gavel', text: `"${l.title}" ends soon. Low bid is ${money(lowBid(l)!)}` })
   }
   for (const l of hired) {
+    if (l.adjustment?.status === 'pending' && (l.winner!.status ?? 'hired') === 'hired') attention.push({ key: 'a' + l.id, to: `/my/${l.id}`, icon: 'tag', text: `${l.winner!.haulerName} asked to change the price on "${l.title}" to ${money(l.adjustment.amount)}` })
     const d = scheduledFor(l)
     const t = new Date(now); t.setHours(0, 0, 0, 0)
     if (d !== null && (d === t.getTime() || d === t.getTime() + 86400000)) attention.push({ key: 'p' + l.id, to: `/my/${l.id}`, icon: 'truck', text: `${l.winner!.haulerName} picks up "${l.title}" ${pickupLabel(l.pickupOn).toLowerCase()}` })
@@ -83,7 +85,7 @@ function JobRow({ l }: { l: Listing }) {
           <div className="dim sm">{l.bids.length ? `${l.bids.length} bids · low ${money(currentPrice(l))}` : offers ? `${offers} offer${offers > 1 ? 's' : ''} waiting` : l.status === 'open' ? 'waiting for bids' : l.status}</div>
         )}
       </div>
-      {l.status === 'open' ? <Countdown to={l.endsAt} /> : <span className="badge b-pro">{l.status === 'closed' ? 'HIRED' : l.status.toUpperCase()}</span>}
+      {l.status === 'open' ? <Countdown to={l.endsAt} /> : l.status === 'choosing' ? <span className="badge b-pro">PICK A HAULER</span> : <span className="badge b-pro">{l.status === 'closed' ? 'HIRED' : l.status.toUpperCase()}</span>}
       <Icon n="chevron" />
     </Link>
   )

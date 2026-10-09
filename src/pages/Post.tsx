@@ -61,6 +61,14 @@ export default function Post() {
       toast('Could not read that photo. Try a JPG or PNG.', 'warn')
     }
   }
+  // "Hire fast": price and auto-hire both set to the going rate, so the first fair bid hires instantly
+  const fastHire = () => {
+    const want = suggestedPrice(size, category, access)
+    setPrice(String(want))
+    setAuto(String(want))
+    if (pickup === 'any') setHours('4')
+    toast(`Set to ${money(want)} with instant hire. The first hauler who bids under it is hired.`, 'ok')
+  }
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
     const er: Record<string, string> = {}
@@ -93,7 +101,7 @@ export default function Post() {
   return (
     <form className="post" onSubmit={submit} noValidate>
       <h1 className="stencil title">{biz ? 'Post a business job' : 'Post your junk'}</h1>
-      <p className="dim">Add photos, set the most you'll pay, and haulers bid it down. Lowest bid wins.</p>
+      <p className="dim">Add photos, set the most you'll pay, and haulers bid it down, and you pick.</p>
       <div className="card form">
         <div>
           <div className="stencil xs">PHOTOS</div>
@@ -161,6 +169,11 @@ export default function Post() {
           {err.pickup && <span className="err">{err.pickup}</span>}
           {pickup !== 'any' && <p className="dim sm">Haulers see {pickupLabel(pickup === 'today' ? dayStr(0) : pickup === 'tomorrow' ? dayStr(1) : pickDate)} on your job. The auction has to end before then, so short auctions are available.</p>}
         </fieldset>
+        <div className="card fastcard">
+          <b>Want it gone fast?</b>
+          <span className="dim sm">Tap to price it at what haulers usually charge and hire the first fair bid on the spot.</span>
+          <button type="button" className="btn ghost" onClick={fastHire}>Hire fast at the going rate · {money(suggestedPrice(size, category, access))}</button>
+        </div>
         <label>Auto-hire (optional)<div className="money"><span>$</span><input inputMode="numeric" value={auto} onChange={(e) => setAuto(e.target.value.replace(/\D/g, ''))} placeholder={price ? String(Math.round(Number(price) * 0.8)) : 'e.g. 120'} /></div>{err.auto && <span className="err">{err.auto}</span>}</label>
         <p className="dim sm">Auto-hire: the first hauler to bid this much or less is hired on the spot, no waiting. Leave blank to choose yourself. Haulers see this price, so it also brings bids faster.</p>
         <label>Your phone number<input inputMode="tel" value={phone} onChange={(e) => setPhoneIn(e.target.value)} placeholder="(555) 123-4567" />{err.phone && <span className="err">{err.phone}</span>}</label>
@@ -170,7 +183,7 @@ export default function Post() {
           Send me the 3 lowest bids every 24 hours
         </label>
         {digest && <p className="dim sm">We send these by email or text, whichever you turn on in Account. Nothing is sent unless you opt in there.</p>}
-        <p className="dim sm">Get It Now is the most you'll pay. Any hauler can claim it instantly at that price until the first bid comes in. After that, bids go lower and the lowest bid wins.</p>
+        <p className="dim sm">Get It Now is the most you'll pay. Any hauler can claim it instantly at that price until the first bid comes in. After that, bids go lower. When the auction ends you choose from the lowest bids, and if you do not, the lowest bid wins.</p>
         <label className="check">
           <input type="checkbox" checked={rules} onChange={(e) => { setRules(e.target.checked); setErr((x) => ({ ...x, rules: '' })) }} />
           <span>I confirm everything here is mine to get rid of, and none of it is hazardous waste (paint, chemicals, fuel, asbestos), medical waste, a firearm or ammunition, or stolen. <Link to="/terms" target="_blank">Rules</Link></span>

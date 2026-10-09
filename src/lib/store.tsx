@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react'
 import type { Bid, CrewMember, DumpsterPage, Lead, Listing, Notice, Prefs, Profile, Role, SavedSearch, Tier, Toast, Offer } from './types'
 import { DEMO } from './demo'
-import { EARLY_MS, effectiveTier, dayStr, fakePhone, MAX_OPEN, MAX_STRIKES, MIN_PRICE, customerNoShowOpen, lateCancel, noShowOpen, OFFER_MAX_MULT, OFFER_MIN_OVER, RAISE_MAX_MULT, maxNextBid, bidStep, priceVerdict, suggestedPrice, FAKE_HAULERS, METROS, TIERS, defaultSizes, floorFor, makeDemo, makeListing, makeSeed, metroById, tierRank } from './data'
+import { EARLY_MS, pickWindowMs, effectiveTier, dayStr, fakePhone, MAX_OPEN, MAX_STRIKES, MIN_PRICE, customerNoShowOpen, lateCancel, noShowOpen, OFFER_MAX_MULT, OFFER_MIN_OVER, RAISE_MAX_MULT, maxNextBid, bidStep, priceVerdict, suggestedPrice, FAKE_HAULERS, METROS, TIERS, defaultSizes, floorFor, makeDemo, makeListing, makeSeed, metroById, tierRank } from './data'
 import { miles, uid } from './util'
 import { LEGAL_VERSION } from './legal'
 
@@ -32,6 +32,8 @@ type Action =
   | { t: 'offerAnswer'; id: string; offerId: string; accept: boolean; at: number }
   | { t: 'raise'; id: string; price: number; now: number }
   | { t: 'cancel'; id: string }
+  | { t: 'adjustReq'; id: string; amount: number; note: string; at: number }
+  | { t: 'adjustAns'; id: string; accept: boolean }
   | { t: 'complete'; id: string; rating: number; review: string }
   | { t: 'reopen'; id: string; now: number }
   | { t: 'custNoShow'; id: string }
@@ -80,6 +82,17 @@ function reducer(s: State, a: Action): State {
           return { ...l, status: 'open' as const, winner: undefined, bids: l.bids.filter((b) => b.haulerId !== gone), offers: (l.offers ?? []).filter((o) => o.haulerId !== gone), blocked: [...(l.blocked ?? []), gone], endsAt: a.now + 24 * 3600000, pickupOn: l.pickupOn && l.pickupOn < dayStr(0) ? undefined : l.pickupOn }
         }),
       }
+    case 'adjustReq':
+      return { ...s, listings: s.listings.map((l) => (l.id === a.id && l.winner && (l.winner.status ?? 'hired') === 'hired' && !l.adjustment ? { ...l, adjustment: { amount: a.amount, note: a.note, status: 'pending' as const, at: a.at } } : l)) }
+    case 'adjustAns':
+      return {
+        ...s,
+        listings: s.listings.map((l) => {
+          if (l.id !== a.id || !l.winner || l.adjustment?.status !== 'pending') return l
+          const adjustment = { ...l.adjustment, status: a.accept ? ('accepted' as const) : ('declined' as const) }
+          return a.accept ? { ...l, adjustment, winner: { ...l.winner, originalAmount: l.winner.originalAmount ?? l.winner.amount, amount: l.adjustment.amount } } : { ...l, adjustment }
+        }),
+      }
     case 'cancel':
       return { ...s, listings: s.listings.map((l) => (l.id === a.id && l.status === 'open' && !l.bids.length ? { ...l, status: 'cancelled' as const, offers: lapse(l.offers) } : l)) }
     case 'buy': {
@@ -103,7 +116,7 @@ function reducer(s: State, a: Action): State {
       return {
         ...s,
         listings: s.listings.map((l) => {
-          if (l.id !== a.id || l.status !== 'open') return l
+          if (l.id !== a.id || (l.status !== 'open' && l.status !== 'choosing')) return l
           const b = l.bids.find((x) => x.id === a.bidId)
           return b ? { ...l, status: 'awarded', winner: { haulerId: b.haulerId, haulerName: b.haulerName, amount: b.amount, at: a.at, via: 'accepted' } } : l
         }),
@@ -152,8 +165,13 @@ function reducer(s: State, a: Action): State {
         if (l.status === 'open' && a.now >= l.endsAt) {
           changed = true
           if (!l.bids.length) return { ...l, status: 'expired' as const }
+          // with bids, the customer gets a window to choose before the lowest bid wins
+          return { ...l, status: 'choosing' as const, pickUntil: l.endsAt + pickWindowMs(l.createdAt, l.endsAt), offers: lapse(l.offers) }
+        }
+        if (l.status === 'choosing' && l.pickUntil !== undefined && a.now >= l.pickUntil) {
+          changed = true
           const low = l.bids.reduce((x, y) => (y.amount < x.amount ? y : x))
-          return { ...l, status: 'closed' as const, winner: { haulerId: low.haulerId, haulerName: low.haulerName, amount: low.amount, at: l.endsAt, via: 'bid' as const } }
+          return { ...l, status: 'closed' as const, winner: { haulerId: low.haulerId, haulerName: low.haulerName, amount: low.amount, at: l.pickUntil, via: 'bid' as const } }
         }
         return l
       })
@@ -232,6 +250,8 @@ interface Ctx {
   completeJob: (id: string, rating: number, review: string) => { ok: boolean; error?: string }
   reportNoShow: (id: string) => { ok: boolean; error?: string }
   haulerCancel: (id: string) => { ok: boolean; error?: string }
+  requestAdjustment: (id: string, amount: number, note: string) => { ok: boolean; error?: string }
+  answerAdjustment: (id: string, accept: boolean) => { ok: boolean; error?: string }
   reportCustomerNoShow: (id: string) => { ok: boolean; error?: string }
   makeOffer: (id: string, amount: number, note: string) => { ok: boolean; error?: string }
   answerOffer: (id: string, offerId: string, accept: boolean) => void
@@ -473,10 +493,30 @@ export function AppProvider({ children }: { children: ReactNode }) {
         const l = byId(id)
         const p = sref.current.profile
         if (!l || !p || l.winner?.haulerId !== p.id || (l.winner.status ?? 'hired') !== 'hired') return { ok: false, error: 'This job is not in the hired state for you' }
-        const late = lateCancel(l.pickupOn, l.winner.at, Date.now())
+        // no strike when the customer refused a price change for a bigger pile
+        const late = lateCancel(l.pickupOn, l.winner.at, Date.now()) && l.adjustment?.status !== 'declined'
         dispatch({ t: 'reopen', id, now: Date.now() })
         if (late) dispatch({ t: 'profile', patch: { strikes: (p.strikes ?? 0) + 1 } })
         toast(late ? 'Cancelled. That was late, so it counts as a strike' : 'Cancelled with no strike. The job is open again', late ? 'warn' : 'ok')
+        return { ok: true }
+      },
+      requestAdjustment: (id, amount, note) => {
+        const l = byId(id)
+        const p = sref.current.profile
+        if (!l || !p || l.winner?.haulerId !== p.id || (l.winner.status ?? 'hired') !== 'hired') return { ok: false, error: 'This job is not in the hired state for you' }
+        if (l.adjustment) return { ok: false, error: 'A price change was already asked for on this job' }
+        if (note.trim().length < 10) return { ok: false, error: 'Explain what changed, in at least 10 characters' }
+        if (!Number.isFinite(amount) || amount !== Math.floor(amount) || amount < l.winner.amount + OFFER_MIN_OVER || amount > l.winner.amount * 2) return { ok: false, error: `A price change must be at least ${'$' + OFFER_MIN_OVER} more and at most double the hired price` }
+        dispatch({ t: 'adjustReq', id, amount, note: note.trim().slice(0, 500), at: Date.now() })
+        toast('Sent. The price only changes if the customer says yes', 'ok')
+        return { ok: true }
+      },
+      answerAdjustment: (id, accept) => {
+        const l = byId(id)
+        if (!l || l.ownerId !== sref.current.profile?.id) return { ok: false, error: 'Listing not found' }
+        if (l.adjustment?.status !== 'pending') return { ok: false, error: 'There is no price change waiting for an answer' }
+        dispatch({ t: 'adjustAns', id, accept })
+        toast(accept ? 'Price change accepted' : 'Declined. The hired price stands', 'ok')
         return { ok: true }
       },
       reportCustomerNoShow: (id) => {

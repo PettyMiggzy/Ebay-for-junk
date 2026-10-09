@@ -147,9 +147,9 @@ function ActiveBids() {
           return (
             <Link to={`/job/${l.id}`} key={l.id} className="card bidcard">
               <img className="mini" src={l.photos[0]} alt="" />
-              <div className="grow"><b>{l.title}</b><div className="dim sm">{l.city}, {l.region} · <Countdown to={l.endsAt} /></div></div>
+              <div className="grow"><b>{l.title}</b><div className="dim sm">{l.city}, {l.region} · {l.status === 'choosing' ? 'auction ended' : <Countdown to={l.endsAt} />}</div></div>
               <div className="num big">{money(mine)}</div>
-              <span className={`chip ${lowest ? 'good' : 'bad'}`}>{lowest ? "You're low" : 'Outbid'}</span>
+              <span className={`chip ${l.status === 'choosing' ? '' : lowest ? 'good' : 'bad'}`}>{l.status === 'choosing' ? 'Customer choosing' : lowest ? "You're low" : 'Outbid'}</span>
             </Link>
           )
         })}</div>

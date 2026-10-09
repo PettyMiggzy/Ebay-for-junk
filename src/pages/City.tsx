@@ -14,7 +14,7 @@ export default function City() {
   const name = m ? `${m.city}, ${m.region}` : ''
   useSeo(
     m ? `Junk removal in ${name}: post it, get bids` : 'Junk removal',
-    m ? `Need junk, furniture or debris hauled in ${name}? Post photos, local haulers bid, and the lowest bid wins. Also dumpster rentals and cleanup crews for businesses.` : 'Junk removal',
+    m ? `Need junk, furniture or debris hauled in ${name}? Post photos, local haulers bid, and you pick the winner. Also dumpster rentals and cleanup crews for businesses.` : 'Junk removal',
     {
       noindex: !m,
       jsonLd: m && {
@@ -32,7 +32,7 @@ export default function City() {
   return (
     <div className="city">
       <h1 className="stencil title">Junk removal in {name}</h1>
-      <p className="lead">Post photos of what you need hauled, set the most you will pay, and local {m.city} haulers bid it down. Lowest bid wins. No phone tag, no waiting for a quote.</p>
+      <p className="lead">Post photos of what you need hauled, set the most you will pay, and local {m.city} haulers bid it down, and you pick. No phone tag, no waiting for a quote.</p>
       <div className="row gap wrap"><Link className="btn lg" to="/post">Post your junk free</Link><Link className="btn ghost lg" to="/haulers">Find a hauler in {m.region}</Link></div>
       <Stripe />
       <section className="stats">

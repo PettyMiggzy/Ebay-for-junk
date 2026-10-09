@@ -33,6 +33,8 @@ export interface Winner {
   via: 'bid' | 'buy' | 'accepted' | 'offer' | 'auto'
   /** hired until the customer confirms the pickup (and rates) or someone reports a no-show */
   status?: 'hired' | 'completed' | 'customer_no_show'
+  /** the price at hiring, kept when the customer agreed to a price change */
+  originalAmount?: number
   rating?: number
   review?: string
 }
@@ -57,6 +59,10 @@ export interface Listing {
   floor: number
   bids: Bid[]
   offers?: Offer[]
+  /** after the auction ends the customer chooses until this time, then the lowest bid wins */
+  pickUntil?: number
+  /** the hired hauler asked for a new price because the pile was bigger than described */
+  adjustment?: { amount: number; note: string; status: 'pending' | 'accepted' | 'declined'; at: number }
   /** haulers who dropped this job and cannot bid on it again */
   blocked?: string[]
   /** ids from SPECIAL_ITEMS the customer said are in the pile */
@@ -67,7 +73,7 @@ export interface Listing {
   autoAccept?: number
   /** the customer wants the 3 lowest bids every 24 hours */
   digest?: boolean
-  status: 'open' | 'awarded' | 'closed' | 'expired' | 'cancelled'
+  status: 'open' | 'choosing' | 'awarded' | 'closed' | 'expired' | 'cancelled'
   winner?: Winner
   ownerId: string
   ownerName: string

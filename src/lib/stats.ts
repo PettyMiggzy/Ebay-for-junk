@@ -7,7 +7,7 @@ const BASE = DEMO ? { won: 6, earned: 740, closed: 16, rating: 4.7, reviews: 142
 
 export function hauleStats(listings: Listing[], p: Profile, now: number) {
   const mine = listings.filter((l) => l.bids.some((b) => b.haulerId === p.id))
-  const active = mine.filter((l) => l.status === 'open')
+  const active = mine.filter((l) => l.status === 'open' || l.status === 'choosing')
   const wins = listings.filter((l) => l.winner?.haulerId === p.id)
   const losses = mine.filter((l) => l.status !== 'open' && l.winner && l.winner.haulerId !== p.id)
   const won = BASE.won + wins.length

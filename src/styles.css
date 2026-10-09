@@ -263,3 +263,4 @@ label.chip{cursor:pointer;user-select:none}
 label.check{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.4}
 label.check input{margin-top:3px}
 .lead{font-size:18px;color:#ddd;margin:6px 0 14px}
+.fastcard{display:flex;flex-direction:column;gap:8px;border-color:var(--g,#39ff14)}

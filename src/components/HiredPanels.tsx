@@ -44,7 +44,7 @@ function Rate({ l, onDone }: { l: Listing; onDone: () => void }) {
 
 /** Customer's view of a hired job: who, how to reach them, and what to do when the pickup is done or goes wrong. */
 export function CustomerHiredPanel({ l }: { l: Listing }) {
-  const { now, reportNoShow } = useApp()
+  const { now, reportNoShow, answerAdjustment } = useApp()
   const [rate, setRate] = useState(false)
   const [noShow, setNoShow] = useState(false)
   const [err, setErr] = useState('')
@@ -68,6 +68,15 @@ export function CustomerHiredPanel({ l }: { l: Listing }) {
           {!canReport && <p className="dim xs">You can report a no-show after the pickup day has passed{l.pickupOn ? '' : ' (48 hours after hiring)'}.</p>}
         </>
       )}
+      {w.originalAmount !== undefined && <div className="dim sm">Price changed from {money(w.originalAmount)} to {money(w.amount)} (you agreed).</div>}
+      {l.adjustment?.status === 'pending' && st === 'hired' && (
+        <div className="card quietcard warn">
+          <b>{w.haulerName} asked for {money(l.adjustment.amount)} instead of {money(w.amount)}.</b>
+          <span className="dim"> “{l.adjustment.note}” The price only changes if you say yes. If you say no, the hired price stands.</span>
+          <div className="row gap wrap"><button className="btn" onClick={() => answerAdjustment(l.id, true)}>Accept {money(l.adjustment.amount)}</button><button className="btn ghost" onClick={() => answerAdjustment(l.id, false)}>No, keep {money(w.amount)}</button></div>
+        </div>
+      )}
+      {l.adjustment?.status === 'declined' && st === 'hired' && <div className="dim sm">You declined the price change, so the hired price stands.</div>}
       {st === 'completed' && <div className="status ok">Done. You rated {w.rating} of 5{w.review ? `: “${w.review}”` : ''}</div>}
       {st === 'customer_no_show' && <div className="status bad">The hauler reported that nobody was there for this pickup.</div>}
       <Modal open={rate} onClose={() => setRate(false)} title="Rate your hauler"><Rate l={l} onDone={() => setRate(false)} /></Modal>
@@ -82,8 +91,11 @@ export function CustomerHiredPanel({ l }: { l: Listing }) {
 
 /** Hauler's view when they won: who the customer is, how to reach them, and the way out. */
 export function HaulerHiredPanel({ l }: { l: Listing }) {
-  const { now, haulerCancel, reportCustomerNoShow } = useApp()
+  const { now, haulerCancel, reportCustomerNoShow, requestAdjustment } = useApp()
   const [cancel, setCancel] = useState(false)
+  const [adj, setAdj] = useState(false)
+  const [adjAmt, setAdjAmt] = useState('')
+  const [adjNote, setAdjNote] = useState('')
   const [err, setErr] = useState('')
   const w = l.winner
   if (!w) return null
@@ -104,6 +116,23 @@ export function HaulerHiredPanel({ l }: { l: Listing }) {
           </div>
           {!canReport && <p className="dim xs">Reporting a no-show opens on the pickup day{l.pickupOn ? '' : ' (48 hours after hiring)'}.</p>}
           {err && <div className="err" role="alert">{err}</div>}
+          {w.originalAmount !== undefined && <div className="dim sm">Price changed from {money(w.originalAmount)} to {money(w.amount)} (the customer agreed).</div>}
+          {!l.adjustment ? (
+            !adj ? <button type="button" className="link" onClick={() => setAdj(true)}>Pile bigger than described? Ask for a new price</button> : (
+              <div className="stack">
+                <p className="dim sm">The price only changes if the customer says yes. You can ask once, for up to double the hired price.</p>
+                <div className="money"><span>$</span><input inputMode="numeric" value={adjAmt} onChange={(e) => { setAdjAmt(e.target.value.replace(/\D/g, '')); setErr('') }} placeholder={String(w.amount + 25)} aria-label="New price" /></div>
+                <textarea className="offer-note" maxLength={500} value={adjNote} onChange={(e) => setAdjNote(e.target.value)} placeholder="What is different from the photos or description?" aria-label="Reason" />
+                <div className="row gap"><button type="button" className="btn" onClick={() => { const r = requestAdjustment(l.id, Number(adjAmt), adjNote); if (r.ok) setAdj(false); else setErr(r.error ?? '') }}>Send to customer</button><button type="button" className="btn ghost" onClick={() => setAdj(false)}>Cancel</button></div>
+              </div>
+            )
+          ) : (
+            <div className={`status ${l.adjustment.status === 'declined' ? 'bad' : 'ok'}`}>
+              {l.adjustment.status === 'pending' && `You asked for ${money(l.adjustment.amount)}. Waiting for the customer.`}
+              {l.adjustment.status === 'accepted' && `The customer agreed to ${money(l.adjustment.amount)}.`}
+              {l.adjustment.status === 'declined' && `The customer said no. Do the job at ${money(w.amount)}, or drop it with no strike.`}
+            </div>
+          )}
         </>
       )}
       {st === 'completed' && <div className="status ok">Completed. The customer rated you {w.rating} of 5{w.review ? `: “${w.review}”` : ''}</div>}

@@ -53,6 +53,9 @@ export function render(kind: string, p: Record<string, any>, env: RenderEnv): { 
     }
     case 'rated': subject = `You were rated ${clean(p.rating, 1)} of 5`; body = `A customer rated your job "${t}" ${clean(p.rating, 1)} of 5.\n\n${job}`; break
     case 'job_reopened': subject = `Your job is open again: ${t}`; body = `Your hauler for "${t}" did not work out, so the job is open for bids again for 24 hours. The other bids are still there, so you can hire the next hauler right away.\n\n${mine}`; break
+    case 'choose': subject = `Pick your hauler: ${t}`; body = `The auction for "${t}" ended and you have bids. Pick the hauler you want. If you do not choose in time, the lowest bid wins.\n\n${mine}`; break
+    case 'adjustment_request': subject = `Price change asked on ${t}`; body = `Your hauler found more than was described on "${t}" and asked for ${money(p.amount_cents)}. You can accept or decline. The price only changes if you say yes.\n\n${mine}`; break
+    case 'adjustment_answer': subject = p.accepted ? `Price change accepted: ${t}` : `Price change declined: ${t}`; body = p.accepted ? `The customer accepted ${money(p.amount_cents)} for "${t}".\n\n${job}` : `The customer declined the new price on "${t}". You can still do the job at the hired price, or drop it with no strike.\n\n${job}`; break
     default: return null
   }
   const foot = `\n\n--\nYou get this because you turned on email alerts at ${env.name}. Turn them off any time: ${env.site}/account${env.address ? `\n${env.name}, ${clean(env.address, 200)}` : ''}`

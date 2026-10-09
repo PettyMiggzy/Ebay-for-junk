@@ -103,6 +103,16 @@ export async function cancelListing(db: Db, ownerId: string, listingId: string) 
   return (await db.query('select * from jj.cancel_listing($1,$2)', [listingId, ownerId]))[0]
 }
 
+/** The price-change request on a hired job, for the customer and the hired hauler only. */
+export async function getAdjustment(db: Db, accountId: string, listingId: string) {
+  return (await db.query(
+    `select a.id, a.amount_cents, a.note, a.status, a.created_at, a.answered_at
+       from jj.adjustments a join jj.listings l on l.id = a.listing_id
+      where a.listing_id = $1 and (l.owner_id = $2 or a.hauler_id = $2)`,
+    [listingId, accountId],
+  ))[0] ?? null
+}
+
 export async function jobContact(db: Db, accountId: string, listingId: string) {
   return (await db.query('select * from jj.job_contact($1,$2)', [listingId, accountId]))[0]
 }
@@ -113,7 +123,11 @@ export async function jobOutcome(db: Db, accountId: string, listingId: string, b
     case 'no_show': return { listing: (await db.query('select * from jj.report_no_show($1,$2)', [listingId, accountId]))[0] }
     case 'hauler_cancel': return { listing: (await db.query('select * from jj.hauler_cancel($1,$2)', [listingId, accountId]))[0] }
     case 'customer_no_show': return { award: (await db.query('select * from jj.report_customer_no_show($1,$2)', [listingId, accountId]))[0] }
-    default: throw new ApiError(400, 'bad_input', 'Action must be complete, no_show, hauler_cancel or customer_no_show.')
+    case 'adjust_request': return { adjustment: (await db.query('select * from jj.request_adjustment($1,$2,$3,$4)', [listingId, accountId, int(b.amount_cents, 'New price', 1, 5000000), typeof b.note === 'string' ? b.note : '']))[0] }
+    case 'adjust_answer':
+      if (typeof b.accept !== 'boolean') throw new ApiError(400, 'bad_input', 'accept must be true or false.')
+      return { adjustment: (await db.query('select * from jj.answer_adjustment($1,$2,$3)', [listingId, accountId, b.accept]))[0] }
+    default: throw new ApiError(400, 'bad_input', 'Action must be complete, no_show, hauler_cancel, customer_no_show, adjust_request or adjust_answer.')
   }
 }
 

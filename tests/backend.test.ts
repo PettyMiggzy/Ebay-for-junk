@@ -132,6 +132,11 @@ test('closing: lowest bid wins, ties go to the earliest, no bids expires', async
   const idle = await newListing(20000)
   await pg.query("update jj.listings set ends_at = now() - interval '1 second' where id = any($1::uuid[])", [[win, idle]])
   assert.ok((await svc.closeExpired(db)) >= 2)
+  // with bids, the auction does not award at once: the customer gets a window to choose
+  assert.equal((await sqlRows('select status from jj.listings where id=$1', [win]))[0].status, 'choosing')
+  assert.equal((await sqlRows('select count(*)::int n from jj.awards where listing_id=$1', [win]))[0].n, 0)
+  await pg.query("update jj.listings set pick_until = now() - interval '1 second' where id = $1", [win])
+  assert.ok((await svc.closeExpired(db)) >= 1)
   const aw = (await sqlRows('select * from jj.awards where listing_id=$1', [win]))[0]
   assert.equal(aw.hauler_id, ids.hauler2); assert.equal(aw.amount_cents, 12000); assert.equal(aw.via, 'bid')
   assert.equal((await sqlRows('select status from jj.listings where id=$1', [idle]))[0].status, 'expired')

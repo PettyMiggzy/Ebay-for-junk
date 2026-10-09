@@ -43,6 +43,8 @@ export const fakePhone = (seed: string) => {
   return `(214) 555-01${String(h % 100).padStart(2, '0')}`
 }
 export const MAX_STRIKES = 3
+/** After an auction ends with bids, the customer has a quarter of the auction length to choose (30 minutes to 24 hours). Mirrors jj.close_expired. */
+export const pickWindowMs = (createdAt: number, endsAt: number) => Math.min(24 * 3600000, Math.max(30 * 60000, (endsAt - createdAt) / 4))
 /** No-show reports open once the pickup day has passed, or 48 hours after hiring when the customer said any day. Mirrors jj.report_no_show. */
 export const noShowOpen = (pickupOn: string | undefined, hiredAt: number, now: number) => (pickupOn ? pickupOn < dayStr(0) : now > hiredAt + 48 * 3600000)
 /** Same timing, but the pickup day itself counts (a hauler can report a customer who was not there). Mirrors jj.report_customer_no_show. */
@@ -297,6 +299,14 @@ export function makeDemo(base: Listing[], now: number): { listings: Listing[]; l
     ownerId: me.id, ownerName: me.name, status: 'awarded', getItNow: 140, floor: floorFor(140), pickupOn: dayStr(1), autoAccept: undefined,
     bids: [{ id: uid(), haulerId: hauler1.id, haulerName: hauler1.name, rating: hauler1.rating, tier: hauler1.tier, amount: 95, at: now - 5 * 3600000 }],
     winner: { haulerId: hauler1.id, haulerName: hauler1.name, amount: 95, at: now - 3 * 3600000, via: 'accepted' },
+    adjustment: { amount: 130, note: 'Two extra mattresses and a dresser are in the garage too.', status: 'pending', at: now - 30 * 60000 },
+  }))
+  // an ended auction waiting for the customer to choose, so the "Pick your hauler" screen has something to show
+  const pickBid = (h: HaulerSeed, amount: number, mins: number): Bid => ({ id: uid(), haulerId: h.id, haulerName: h.name, rating: h.rating, tier: h.tier, amount, at: now - mins * 60000 })
+  mine.push(done(2, {
+    ownerId: me.id, ownerName: me.name, status: 'choosing', getItNow: 320, floor: floorFor(320), pickupOn: undefined, autoAccept: undefined,
+    title: 'Garage cleanout, two car', createdAt: now - 50 * 3600000, endsAt: now - 90 * 60000, pickUntil: now + 4 * 3600000,
+    bids: [pickBid(bidders[0], 285, 3000), pickBid(bidders[2], 250, 1500), pickBid(bidders[4], 230, 400), pickBid(bidders[1], 270, 2200)],
   }))
   const wonBid = (amount: number, ago: number): Bid => ({ id: uid(), haulerId: me.id, haulerName: me.name, rating: 4.7, tier: 'pro', amount, at: now - ago * 60000 })
   mine.push(done(0, { status: 'closed', getItNow: 150, floor: floorFor(150), pickupOn: dayStr(0), autoAccept: undefined, bids: [wonBid(115, 400)], winner: { haulerId: me.id, haulerName: me.name, amount: 115, at: now - 2 * 3600000, via: 'bid' } }))

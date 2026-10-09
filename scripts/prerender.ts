@@ -18,9 +18,9 @@ const cityLinks = METROS.map((m) => `<a href="/junk-removal/${metroSlug(m)}">${e
 const pages: Page[] = [
   {
     path: '/', title: 'Junk Junkies | Junk removal bids across the USA and Canada',
-    desc: 'Post your junk, local haulers bid it down, and the lowest bid wins. Also recommended haulers, commercial cleanup and dumpster rentals. Serving the USA and Canada.',
-    h1: 'Post your junk. Haulers bid it down. Lowest bid wins.',
-    body: `<p>Junk Junkies is a marketplace for junk removal across the USA and Canada. Customers post photos, local haulers bid, and the lowest bid wins.</p><h2>Junk removal near you</h2><p>${cityLinks}</p><h2>Questions</h2>${faqHtml(FAQ)}`,
+    desc: 'Post your junk, local haulers bid it down, and you pick the winner. Also recommended haulers, commercial cleanup and dumpster rentals. Serving the USA and Canada.',
+    h1: 'Post your junk. Haulers bid it down. You pick.',
+    body: `<p>Junk Junkies is a marketplace for junk removal across the USA and Canada. Customers post photos, local haulers bid, and the customer picks.</p><h2>Junk removal near you</h2><p>${cityLinks}</p><h2>Questions</h2>${faqHtml(FAQ)}`,
     jsonLd: { '@context': 'https://schema.org', '@graph': [{ '@type': 'Organization', name: 'Junk Junkies', areaServed: ['US', 'CA'] }, { '@type': 'WebSite', name: 'Junk Junkies' }, faqLd(FAQ)] },
   },
   { path: '/haulers', title: 'Recommended haulers by state | Junk Junkies', desc: 'Find junk removal, post-construction cleanup and debris haulers by state or province across the USA and Canada. Featured Crew haulers at the top.', h1: 'Recommended haulers', body: `<p>Browse haulers by state or province and service, including post-construction cleanup, debris removal and move-outs.</p><p>${esc(DISCLAIMER)}</p>` },
@@ -34,9 +34,9 @@ const pages: Page[] = [
     const name = `${m.city}, ${m.region}`
     return {
       path: `/junk-removal/${metroSlug(m)}`, title: `Junk removal in ${name}: post it, get bids | Junk Junkies`,
-      desc: `Need junk, furniture or debris hauled in ${name}? Post photos, local haulers bid, and the lowest bid wins. Also dumpster rentals and cleanup crews for businesses.`,
+      desc: `Need junk, furniture or debris hauled in ${name}? Post photos, local haulers bid, and you pick the winner. Also dumpster rentals and cleanup crews for businesses.`,
       h1: `Junk removal in ${name}`,
-      body: `<p>Post photos of what you need hauled, set the most you will pay, and local ${esc(m.city)} haulers bid it down. Lowest bid wins.</p><h2>Questions</h2>${faqHtml(FAQ.slice(0, 5))}<p>${cityLinks}</p>`,
+      body: `<p>Post photos of what you need hauled, set the most you will pay, and local ${esc(m.city)} haulers bid it down, and you pick.</p><h2>Questions</h2>${faqHtml(FAQ.slice(0, 5))}<p>${cityLinks}</p>`,
       jsonLd: { '@context': 'https://schema.org', '@graph': [{ '@type': 'Service', name: `Junk removal bidding in ${name}`, serviceType: 'Junk removal marketplace', areaServed: { '@type': 'City', name: m.city }, provider: { '@type': 'Organization', name: 'Junk Junkies' } }, faqLd(FAQ.slice(0, 5))] },
     }
   }),

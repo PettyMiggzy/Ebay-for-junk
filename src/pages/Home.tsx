@@ -8,7 +8,7 @@ import Icon from '../components/Icon'
 
 export default function Home() {
   const { profile } = useApp()
-  useSeo('Junk removal bids across the USA and Canada', 'Post your junk, local haulers bid it down, and the lowest bid wins. Also recommended haulers, commercial cleanup and dumpster rentals. Serving the USA and Canada.', {
+  useSeo('Junk removal bids across the USA and Canada', 'Post your junk, local haulers bid it down, and you pick the winner. Also recommended haulers, commercial cleanup and dumpster rentals. Serving the USA and Canada.', {
     jsonLd: { '@context': 'https://schema.org', '@graph': [
       { '@type': 'Organization', name: 'Junk Junkies', areaServed: ['US', 'CA'] },
       { '@type': 'WebSite', name: 'Junk Junkies' },
@@ -19,7 +19,7 @@ export default function Home() {
   return (
     <div className="welcome wide">
       <LogoAnim />
-      <h1 className="center home-h1">Post your junk. Haulers bid it down. Lowest bid wins.</h1>
+      <h1 className="center home-h1">Post your junk. Haulers bid it down. You pick.</h1>
       <p className="center dim">Serving the USA and Canada</p>
       <div className="cta-grid">
         <Link className="btn lg" to={hauler ? '/jobs' : '/post'}>{hauler ? 'Browse jobs' : 'Post your junk'}</Link>

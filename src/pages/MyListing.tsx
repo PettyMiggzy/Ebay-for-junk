@@ -24,6 +24,7 @@ export default function MyListing() {
   const offers = (l.offers ?? []).filter((o) => o.status === 'pending' || o.status === 'accepted').sort((a, b) => a.amount - b.amount)
   const chosenOffer = offers.find((o) => o.id === pickOffer)
   const open = l.status === 'open'
+  const choosing = l.status === 'choosing'
   const want = suggestedPrice(l.size, l.category, l.access)
   const quiet = open && !bids.length
   const tooLow = quiet && priceVerdict(l.getItNow, want) !== 'good'
@@ -44,11 +45,17 @@ export default function MyListing() {
             {l.autoAccept !== undefined && <span className="badge b-pro">AUTO-HIRE {money(l.autoAccept)}</span>}
             {l.digest && <span className="badge">3 LOWEST BIDS EVERY 24H</span>}
           </div>
-          {l.status === 'open' ? <Countdown to={l.endsAt} label="ends" /> : <span className="badge b-pro">{l.status.toUpperCase()}</span>}
+          {l.status === 'open' ? <Countdown to={l.endsAt} label="ends" /> : choosing ? <Countdown to={l.pickUntil ?? now} label="to choose" /> : <span className="badge b-pro">{l.status.toUpperCase()}</span>}
         </div>
       </div>
       <Stripe />
       {l.winner && <CustomerHiredPanel l={l} />}
+      {choosing && (
+        <div className="card quietcard warn">
+          <b>The auction ended. Pick your hauler.</b>
+          <span className="dim"> Here are the lowest bids with each hauler's rating. Tap Accept on the one you want. If you do not choose in time, the lowest bid wins automatically.</span>
+        </div>
+      )}
       {quiet && (
         <div className={`card quietcard ${tooLow ? 'warn' : ''}`}>
           <b>{tooLow ? 'No bids yet, and your price may be too low.' : 'No bids yet.'}</b>
@@ -87,11 +94,11 @@ export default function MyListing() {
           {bids.map((b, i) => (
             <div key={b.id} className={`card bidcard ${i === 0 ? 'best' : ''}`}>
               <div className="grow">
-                <div className="row gap wrap"><b>{b.haulerName}</b><TierBadge tier={b.tier} />{i === 0 && <span className="badge b-pro">LOWEST</span>}</div>
+                <div className="row gap wrap"><b>{b.haulerName}</b><TierBadge tier={b.tier} />{i === 0 && <span className="badge b-pro">LOWEST</span>}{choosing && i > 0 && i < 3 && <span className="badge">TOP 3</span>}</div>
                 <div className="dim sm"><Stars v={b.rating} /> · {ago(now - b.at)}</div>
               </div>
               <div className="big num">{money(b.amount)}</div>
-              {l.status === 'open' && <button className="btn" onClick={() => setPick(b.id)}>Accept</button>}
+              {(l.status === 'open' || choosing) && <button className="btn" onClick={() => setPick(b.id)}>{choosing ? 'Choose' : 'Accept'}</button>}
             </div>
           ))}
         </div>
@@ -108,7 +115,7 @@ export default function MyListing() {
         <div className="row gap"><button className="btn" onClick={() => { const r = cancelListing(l.id); if (r.ok) setCancel(false); else setCancelErr(r.error ?? '') }}>Cancel job</button><button className="btn ghost" onClick={() => setCancel(false)}>Keep it</button></div>
       </Modal>
       <Modal open={raise} onClose={() => setRaise(false)} title="Raise your price">
-        <p className="dim sm">Your price is {money(l.getItNow)}. Similar jobs usually run about {money(want)}. Haulers still bid down from your new price, and the lowest bid wins. You can raise it up to {RAISE_MAX_MULT} times.</p>
+        <p className="dim sm">Your price is {money(l.getItNow)}. Similar jobs usually run about {money(want)}. Haulers still bid down from your new price, and you choose the winner. You can raise it up to {RAISE_MAX_MULT} times.</p>
         <div className="money"><span>$</span><input inputMode="numeric" value={newPrice} onChange={(e) => { setNewPrice(e.target.value.replace(/\D/g, '')); setRaiseErr('') }} aria-label="New price" /></div>
         {raiseErr && <div className="err" role="alert">{raiseErr}</div>}
         <div className="row gap"><button className="btn" onClick={doRaise}>Raise price</button><button className="btn ghost" onClick={() => setRaise(false)}>Cancel</button></div>

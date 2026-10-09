@@ -23,7 +23,7 @@ After the award: a phone number is required to post or bid (`accounts.phone`, di
 Low-priced jobs: offers (`jj.make_offer`, `accept_offer`, `decline_offer`), owner price raises (`jj.raise_price`) and a one-time "no bids yet" nudge (`jj.nudge_quiet`, run from `close_expired`). Customers and businesses always receive notices about their own listings; hauler plans only gate hauler alerts.
 - Reverse auction: a bid must be lower than the current low bid (or the Get It Now price if none) and not below the floor (35% of Get It Now, min $25).
 - **Get It Now** is available only until the first bid, then it disappears (eBay style). Decide whether you want this or "anytime".
-- Lowest bid wins at the end; ties go to the earliest bid. No bids = expired. The customer can accept any bid early.
+- When the auction ends with bids it moves to `choosing`: the customer picks any bid until `pick_until` (a quarter of the auction length, 30 minutes to 24 hours). If they do not, the lowest bid wins (earliest first on a tie). No bids = expired. The customer can accept any bid early. After hiring, one price-change request per job (`jj.request_adjustment`, `answer_adjustment`): only the customer can approve it, and a declined request lets the hauler leave with no strike.
 - Bidding needs a paid plan. The first 15 minutes after posting are Pro/Crew only. Distance is checked against the hauler's radius, capped by plan (25 / 100 / 150 mi).
 - Email alerts need Pro+, text alerts need Crew. Turning a channel on writes the exact consent wording, version and time to `jj.consents` (append-only). Messages are only queued for channels that are on AND allowed by the current plan.
 

@@ -13,5 +13,5 @@ test('the terms version is the same in the website and the server, so consent re
 
 test('the terms cover what a marketplace needs: not a store, reports, no money held, strikes, free launch notice', () => {
   const t = read('../src/pages/Legal.tsx')
-  for (const must of ['Junk Junkies is not a store', 'Reports and removal', 'We do not hold or move your money', 'After a job is hired', 'Free launch', 'firearms, ammunition']) assert.ok(t.includes(must), must)
+  for (const must of ['Junk Junkies is not a store', 'Reports and removal', 'We do not hold or move your money', 'After a job is hired', 'Free launch', 'firearms, ammunition', 'the customer has a limited time to choose', 'only if the customer accepts']) assert.ok(t.includes(must), must)
 })
