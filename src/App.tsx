@@ -18,6 +18,8 @@ const Privacy = lazy(() => import('./pages/Legal').then((m) => ({ default: m.Pri
 const Dumpsters = lazy(() => import('./pages/Dumpsters'))
 const DumpsterProfile = lazy(() => import('./pages/Dumpsters').then((m) => ({ default: m.DumpsterProfile })))
 const City = lazy(() => import('./pages/City'))
+const ForHaulers = lazy(() => import('./pages/ForHaulers'))
+const GetBids = lazy(() => import('./pages/GetBids'))
 
 function NotFound() {
   useSeo('Page not found', 'That page could not be found.', { noindex: true })
@@ -40,6 +42,8 @@ export default function App() {
           <Route path="haulers" element={<Haulers />} />
           <Route path="hauler/:id" element={<HaulerProfile />} />
           <Route path="pricing" element={<Pricing />} />
+          <Route path="for-haulers" element={<ForHaulers />} />
+          <Route path="get-bids" element={<GetBids />} />
           <Route path="dumpsters" element={<Dumpsters />} />
           <Route path="dumpsters/:id" element={<DumpsterProfile />} />
           <Route path="junk-removal/:slug" element={<City />} />

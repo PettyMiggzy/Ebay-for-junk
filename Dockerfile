@@ -19,7 +19,7 @@ RUN npm ci --omit=dev && npm cache clean --force
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/build-server ./build-server
 COPY db ./db
-COPY scripts/apply-schema.mjs scripts/launch.mjs scripts/report.mjs scripts/export-emails.mjs ./scripts/
+COPY scripts/apply-schema.mjs scripts/launch.mjs scripts/report.mjs scripts/export-emails.mjs scripts/moderate.mjs ./scripts/
 USER node
 EXPOSE 3000
 CMD ["node", "build-server/server/index.js"]

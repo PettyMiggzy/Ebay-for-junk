@@ -228,6 +228,7 @@ interface Ctx {
   acceptBid: (id: string, bidId: string) => void
   cancelListing: (id: string) => { ok: boolean; error?: string }
   setPhone: (phone: string) => { ok: boolean; error?: string }
+  reportListing: (id: string, reason: string, note: string) => { ok: boolean; error?: string }
   completeJob: (id: string, rating: number, review: string) => { ok: boolean; error?: string }
   reportNoShow: (id: string) => { ok: boolean; error?: string }
   haulerCancel: (id: string) => { ok: boolean; error?: string }
@@ -431,6 +432,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
       acceptBid: (id, bidId) => {
         dispatch({ t: 'accept', id, bidId, at: Date.now() })
         toast('Bid accepted. Hauler notified.', 'ok')
+      },
+      reportListing: (id, reason, note) => {
+        const p = sref.current.profile
+        const l = byId(id)
+        if (!p || !l) return { ok: false, error: 'Listing not found' }
+        if (l.ownerId === p.id) return { ok: false, error: 'You cannot report your own listing' }
+        if (!['prohibited', 'scam', 'wrong_info', 'other'].includes(reason)) return { ok: false, error: 'Pick a reason for the report' }
+        if ((p.reported ?? []).length >= 10) return { ok: false, error: 'You have sent a lot of reports. Try again tomorrow' }
+        dispatch({ t: 'profile', patch: { reported: [...new Set([...(p.reported ?? []), id])] } })
+        void note
+        toast('Thanks. We will review this listing.', 'ok')
+        return { ok: true }
       },
       setPhone: (phone) => {
         const digits = phone.replace(/\D/g, '')

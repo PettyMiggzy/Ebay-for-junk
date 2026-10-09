@@ -44,7 +44,7 @@ export async function listListings(db: Db, q: ListQuery) {
             count(*) over()::int as total
        from jj.listing_summary s
        left join jj.metros m on m.id = $1
-      where s.status = 'open'
+      where s.status = 'open' and not s.hidden
         and ($2::text is null or s.category = $2)
         and (not $3::boolean or s.commercial_company is not null)
         and ($1::text is null or $4::int is null or jj.miles(m.lat, m.lng, s.lat, s.lng) <= $4)
@@ -64,7 +64,7 @@ export async function getListing(db: Db, id: string) {
   const rows = await db.query(
     `select id, title, description, category, size, access, metro_id, lat, lng, get_it_now_cents, floor_cents, created_at, ends_at, early_until,
             early_access, status, low_cents, bid_count, commercial_company, recurrence, special, pickup_on, auto_accept_cents
-       from jj.listing_summary where id = $1`,
+       from jj.listing_summary where id = $1 and not hidden`,
     [id],
   )
   if (!rows[0]) throw new ApiError(404, 'listing_not_found', 'Listing not found.')
@@ -117,6 +117,13 @@ export async function jobOutcome(db: Db, accountId: string, listingId: string, b
   }
 }
 
+export async function reportListing(db: Db, accountId: string, listingId: string, b: Record<string, unknown>) {
+  const reason = typeof b.reason === 'string' ? b.reason : ''
+  const note = typeof b.note === 'string' ? b.note.trim().slice(0, 500) : ''
+  const r = (await db.query('select * from jj.report_listing($1,$2,$3,$4)', [listingId, accountId, reason, note]))[0]
+  return { ok: true, id: r.id }
+}
+
 export async function placeBid(db: Db, haulerId: string, listingId: string, amountCents: unknown) {
   const rows = await db.query('select * from jj.place_bid($1,$2,$3)', [listingId, haulerId, int(amountCents, 'Bid', 1, 500000)])
   return rows[0]
@@ -150,7 +157,7 @@ export async function raisePrice(db: Db, ownerId: string, listingId: string, pri
   return (await db.query('select * from jj.raise_price($1,$2,$3)', [listingId, ownerId, int(priceCents, 'Price', 2000, 5000000)]))[0]
 }
 
-export const CONSENT_VERSION = 'v1-2026-10'
+export const CONSENT_VERSION = 'v2-2026-10'
 export async function setChannel(db: Db, accountId: string, b: Record<string, unknown>) {
   const channel = pick(b.channel, 'channel', ['email', 'sms'])
   const enabled = b.enabled === true

@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { test } from 'node:test'
+import { CONSENT_VERSION } from '../api/_lib/service.js'
+
+const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8')
+
+test('the terms version is the same in the website and the server, so consent records match what people accepted', () => {
+  const site = read('../src/lib/legal.ts').match(/LEGAL_VERSION = '([^']+)'/)![1]
+  assert.equal(CONSENT_VERSION, site)
+  assert.match(read('../api/_lib/localauth.ts'), new RegExp(`: '${site}'`))
+})
+
+test('the terms cover what a marketplace needs: not a store, reports, no money held, strikes, free launch notice', () => {
+  const t = read('../src/pages/Legal.tsx')
+  for (const must of ['Junk Junkies is not a store', 'Reports and removal', 'We do not hold or move your money', 'After a job is hired', 'Free launch', 'firearms, ammunition']) assert.ok(t.includes(must), must)
+})

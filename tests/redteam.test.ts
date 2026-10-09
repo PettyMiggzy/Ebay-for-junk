@@ -364,3 +364,45 @@ test('a user cannot clear their own strikes or change their plan through the pro
   const s = await svc.updateMe(db, ids.h3, { strikes: 0, tier: 'crew', phone: '2145550188' } as any) as any
   assert.equal(s.strikes, 2); assert.equal(s.tier, 'hauler')
 })
+
+// ---------- reports and takedowns ----------
+test('reports: need an account, not your own listing, a real reason; one report per person; 10 a day', async () => {
+  const id = await mk()
+  await pg.query("update jj.accounts set created_at = now() - interval '3 days'")
+  assert.equal(await err(svc.reportListing(db, ids.owner, id, { reason: 'scam' })), 'own_listing')
+  for (const bad of ['', 'spam', "scam'; drop table jj.reports;--", 5, null, undefined]) assert.equal(await err(svc.reportListing(db, ids.h1, id, { reason: bad })), 'bad_reason', String(bad))
+  assert.equal(await err(svc.reportListing(db, ids.h1, '00000000-0000-0000-0000-000000000000', { reason: 'scam' })), 'listing_not_found')
+  await svc.reportListing(db, ids.h1, id, { reason: 'scam', note: 'x'.repeat(2000) })
+  await svc.reportListing(db, ids.h1, id, { reason: 'wrong_info' })                                  // the same person again changes their report, it does not count twice
+  assert.equal((await pg.query<any>('select count(*)::int n from jj.reports where listing_id=$1', [id])).rows[0].n, 1)
+  assert.equal((await pg.query<any>('select length(note) n from jj.reports where listing_id=$1', [id])).rows[0].n, 0)
+  const many: string[] = []
+  for (let i = 0; i < 11; i++) many.push(await mk())
+  let last = ''
+  for (const m of many) last = await err(svc.reportListing(db, ids.h2, m, { reason: 'other' }))
+  assert.equal(last, 'too_many_reports')
+})
+
+test('reports: three different established accounts hide a listing; new accounts and other reasons cannot', async () => {
+  await pg.query('delete from jj.reports')                                                           // the daily limit has its own test above
+  await pg.query("update jj.accounts set created_at = now() - interval '3 days'")
+  const id = await mk({ get_it_now_cents: 30000 })
+  await svc.reportListing(db, ids.h1, id, { reason: 'prohibited' })
+  await svc.reportListing(db, ids.h2, id, { reason: 'scam' })
+  assert.equal(((await pg.query<any>('select hidden from jj.listings where id=$1', [id])).rows[0]).hidden, false)   // two is not enough
+  // a brand-new account cannot be the third
+  const fresh = (await pg.query<any>("insert into jj.accounts (email,name,role,tier,metro_id,phone) values ('fresh@t.dev','fresh','hauler','pro','dal','2145550100') returning id")).rows[0].id
+  await svc.reportListing(db, fresh, id, { reason: 'scam' })
+  assert.equal(((await pg.query<any>('select hidden from jj.listings where id=$1', [id])).rows[0]).hidden, false)
+  // reports that are only "wrong info" do not count toward a takedown
+  await svc.reportListing(db, ids.other, id, { reason: 'wrong_info' })
+  assert.equal(((await pg.query<any>('select hidden from jj.listings where id=$1', [id])).rows[0]).hidden, false)
+  await svc.reportListing(db, ids.other, id, { reason: 'prohibited' })                                // the third established reporter
+  assert.equal(((await pg.query<any>('select hidden from jj.listings where id=$1', [id])).rows[0]).hidden, true)
+  // hidden means gone for everyone: not listed, not viewable, no bids, no offers, no Get It Now
+  assert.ok(!((await svc.listListings(db, {})) as any).listings.some((l: any) => l.id === id))
+  assert.equal(await err(svc.getListing(db, id)), 'Listing not found.')
+  assert.equal(await err(svc.placeBid(db, ids.h3, id, 20000)), 'listing_hidden')
+  assert.equal(await err(svc.buyNow(db, ids.h3, id)), 'listing_hidden')
+  assert.equal(await err(svc.makeOffer(db, ids.h3, id, { amount_cents: 40000 })), 'listing_hidden')
+})

@@ -91,3 +91,8 @@ that disagreed with other sources, so check DigitalOcean's pricing page.
   numbers, haulers and open jobs by state or province, and jobs with no bids after 24 hours, so you can phone the right
   people. `docker compose exec app node scripts/export-emails.mjs --role hauler > haulers.csv` gives you the list for the
   "paid plans start on ..." announcement.
+
+## Moderation
+Reported listings: `docker compose exec app node scripts/moderate.mjs list` shows them, `hide <listing-id> [why]` takes one down,
+`restore <listing-id>` puts it back, `dismiss <listing-id>` closes the reports. A listing with three reports (prohibited or scam,
+from accounts at least a day old) hides itself until you review it. Keep checking this list; the platform has no staff review step yet.

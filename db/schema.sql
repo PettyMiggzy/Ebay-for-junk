@@ -148,7 +148,9 @@ create table if not exists jj.listings (
   pickup_on date,                        -- the day the customer needs it gone (null = any day)
   auto_accept_cents int,                 -- the first bid at or under this hires the hauler instantly
   digest boolean not null default false, -- text/email the 3 lowest bids every 24 hours
-  digest_at timestamptz
+  digest_at timestamptz,
+  hidden boolean not null default false,  -- taken down pending review (reports or a moderator)
+  hidden_reason text
 );
 create index if not exists listings_open_idx on jj.listings (status, ends_at);
 create index if not exists listings_metro_idx on jj.listings (metro_id, status);
@@ -271,6 +273,7 @@ create or replace function jj._bid_gate(l jj.listings, h jj.accounts) returns vo
 declare m jj.metros; lm jj.metros;
 begin
   if l.status <> 'open' or now() >= l.ends_at then raise exception 'auction_closed'; end if;
+  if l.hidden then raise exception 'listing_hidden'; end if;
   if l.owner_id = h.id then raise exception 'own_listing'; end if;
   if h.strikes >= 3 then raise exception 'suspended'; end if;
   if exists (select 1 from jj.listing_blocks where listing_id = l.id and account_id = h.id) then raise exception 'blocked_from_job'; end if;
@@ -680,6 +683,40 @@ begin
   insert into jj.credentials (account_id, password_hash) values (a.id, p_hash);
   insert into jj.consents (account_id, kind, granted, version, source) values (a.id, 'terms', true, p_terms, 'signup'), (a.id, 'privacy', true, p_terms, 'signup');
   return a;
+end $$;
+
+-- ---------- reports and takedowns ----------
+create table if not exists jj.reports (
+  id bigserial primary key,
+  listing_id uuid not null references jj.listings(id) on delete cascade,
+  reporter_id uuid not null references jj.accounts(id) on delete cascade,
+  reason text not null check (reason in ('prohibited','scam','wrong_info','other')),
+  note text not null default '' check (char_length(note) <= 500),
+  status text not null default 'open' check (status in ('open','actioned','dismissed')),
+  created_at timestamptz not null default now(),
+  unique (listing_id, reporter_id)
+);
+create index if not exists reports_open_idx on jj.reports (status, created_at);
+
+-- Anyone signed in can report a listing. Three different people (accounts at least a day old) reporting it as prohibited or a scam
+-- takes it down until a person reviews it (npm run moderate). A reporter can file 10 reports a day.
+create or replace function jj.report_listing(p_listing uuid, p_reporter uuid, p_reason text, p_note text) returns jj.reports language plpgsql as $$
+declare l jj.listings; r jj.reports; n int;
+begin
+  select * into l from jj.listings where id = p_listing;
+  if not found then raise exception 'listing_not_found'; end if;
+  if l.owner_id = p_reporter then raise exception 'own_listing'; end if;
+  if p_reason not in ('prohibited','scam','wrong_info','other') then raise exception 'bad_reason'; end if;
+  if (select count(*) from jj.reports where reporter_id = p_reporter and created_at > now() - interval '1 day') >= 10 then raise exception 'too_many_reports'; end if;
+  insert into jj.reports (listing_id, reporter_id, reason, note) values (l.id, p_reporter, p_reason, left(coalesce(p_note, ''), 500))
+    on conflict (listing_id, reporter_id) do update set reason = excluded.reason, note = excluded.note, status = 'open'
+    returning * into r;
+  select count(*) into n from jj.reports x join jj.accounts a on a.id = x.reporter_id
+   where x.listing_id = l.id and x.status = 'open' and x.reason in ('prohibited','scam') and a.created_at < now() - interval '1 day';
+  if n >= 3 and not l.hidden then
+    update jj.listings set hidden = true, hidden_reason = 'reported' where id = l.id;
+  end if;
+  return r;
 end $$;
 
 -- Turn a channel on/off. Enforces the plan rules and records the consent wording.

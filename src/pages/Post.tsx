@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ACCESS, CATEGORIES, METROS, PROJECT_TYPES, REPEATS, SIZES, MIN_PRICE, SPECIAL_ITEMS, dayStr, floorFor, pickupLabel, priceVerdict, suggestedPrice } from '../lib/data'
 import { money } from '../lib/util'
 import { useApp } from '../lib/store'
@@ -30,13 +30,14 @@ function shrink(file: File): Promise<string> {
 export default function Post() {
   const { profile, postListing, toast, setPhone } = useApp()
   const nav = useNavigate()
+  const [qs] = useSearchParams()
   const [photos, setPhotos] = useState<string[]>([])
-  const [title, setTitle] = useState('')
+  const [title, setTitle] = useState(() => (qs.get('title') ?? '').slice(0, 60))
   const [desc, setDesc] = useState('')
   const [category, setCategory] = useState(CATEGORIES[0])
   const [size, setSize] = useState(SIZES[0])
   const [access, setAccess] = useState(ACCESS[0])
-  const [metroId, setMetroId] = useState(profile!.metroId)
+  const [metroId, setMetroId] = useState(() => (METROS.some((m) => m.id === qs.get('metro')) ? (qs.get('metro') as string) : profile!.metroId))
   const [price, setPrice] = useState('')
   const [hours, setHours] = useState('48')
   const [special, setSpecial] = useState<string[]>([])
@@ -44,6 +45,7 @@ export default function Post() {
   const [pickDate, setPickDate] = useState(dayStr(3))
   const [auto, setAuto] = useState('')
   const [digest, setDigest] = useState(false)
+  const [rules, setRules] = useState(false)
   const [phone, setPhoneIn] = useState(profile!.phone)
   const [project, setProject] = useState(PROJECT_TYPES[0])
   const [repeat, setRepeat] = useState(REPEATS[0])
@@ -71,6 +73,7 @@ export default function Post() {
     if (pickup === 'date' && (pickDate < dayStr(0) || pickDate > dayStr(30))) er.pickup = 'Pick a day from today to 30 days out.'
     // the auction has to finish by the end of the pickup day
     if (pickupOn && Date.now() + Number(hours) * 3600000 > new Date(pickupOn + 'T23:59:59').getTime()) er.hours = 'The auction has to finish by the end of your pickup day. Pick a shorter auction.'
+    if (!rules) er.rules = 'Please confirm the pile follows the rules.'
     if (phone.replace(/\D/g, '').length < 10) er.phone = 'Add a phone number so your hauler can reach you after you hire them.'
     const autoN = auto === '' ? undefined : Number(auto)
     if (autoN !== undefined && (!Number.isFinite(autoN) || autoN > n || autoN < floorFor(n))) er.auto = `Auto-hire must be between ${money(floorFor(n))} and your price of ${money(n)}.`
@@ -168,6 +171,11 @@ export default function Post() {
         </label>
         {digest && <p className="dim sm">We send these by email or text, whichever you turn on in Account. Nothing is sent unless you opt in there.</p>}
         <p className="dim sm">Get It Now is the most you'll pay. Any hauler can claim it instantly at that price until the first bid comes in. After that, bids go lower and the lowest bid wins.</p>
+        <label className="check">
+          <input type="checkbox" checked={rules} onChange={(e) => { setRules(e.target.checked); setErr((x) => ({ ...x, rules: '' })) }} />
+          <span>I confirm everything here is mine to get rid of, and none of it is hazardous waste (paint, chemicals, fuel, asbestos), medical waste, a firearm or ammunition, or stolen. <Link to="/terms" target="_blank">Rules</Link></span>
+        </label>
+        {err.rules && <span className="err">{err.rules}</span>}
         <button className="btn lg" type="submit">Post it</button>
         <p className="dim xs">{DISCLAIMER}</p>
       </div>

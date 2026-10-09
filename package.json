@@ -16,6 +16,7 @@
     "dev:server": "tsx server/index.ts",
     "db:apply": "node scripts/apply-schema.mjs",
     "launch:free": "node scripts/launch.mjs",
+    "moderate": "node scripts/moderate.mjs",
     "check:api": "node scripts/check-api-load.mjs",
     "verify": "npm run typecheck && npm test && npm run check:api"
   },

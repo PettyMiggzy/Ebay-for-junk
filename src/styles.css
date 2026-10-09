@@ -257,3 +257,9 @@ label.chip{cursor:pointer;user-select:none}
 .specialcard{display:flex;flex-direction:column;gap:8px;margin:12px 0;border-color:#ffb020}
 .tg-pick{background:#fff;color:#000}.tg-auto{background:#ff6a00;color:#000}
 .launchnote{border-color:var(--g,#39ff14);margin:12px 0;font-size:14px;line-height:1.4}
+.feecompare{display:flex;flex-direction:column;gap:10px;margin:16px 0}
+.fc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.fc-cut{border-color:#ff5a4d}.fc-flat{border-color:var(--g,#39ff14)}
+label.check{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.4}
+label.check input{margin-top:3px}
+.lead{font-size:18px;color:#ddd;margin:6px 0 14px}

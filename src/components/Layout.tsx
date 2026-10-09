@@ -140,7 +140,7 @@ export default function Layout() {
           {METROS.map((m) => <Link key={m.id} to={`/junk-removal/${metroSlug(m)}`}>{m.city}</Link>)}
         </nav>
         <p className="dim sm">
-          <Link to="/terms">Terms of Service</Link> · <Link to="/privacy">Privacy Policy</Link> · <Link to="/dumpsters">Dumpster rentals</Link>
+          <Link to="/terms">Terms of Service</Link> · <Link to="/privacy">Privacy Policy</Link> · <Link to="/dumpsters">Dumpster rentals</Link> · <Link to="/for-haulers">For haulers</Link> · <Link to="/get-bids">Get bids</Link>
         </p>
       </footer>
       <nav className="tabbar" aria-label="Main mobile">

@@ -6,6 +6,7 @@ import { useApp } from '../lib/store'
 import { LaunchNote, Modal, Stripe } from '../components/ui'
 import { LAUNCH_FREE, subsStartLabel } from '../lib/launch'
 import { useSeo } from '../lib/seo'
+import { FeeCompare } from '../components/FeeCompare'
 import { Link } from 'react-router-dom'
 import Icon from '../components/Icon'
 
@@ -46,6 +47,7 @@ export default function Pricing() {
           )
         })}
       </div>
+      <FeeCompare />
       <section className="card tier pop-lite">
         <h2 className="stencil">Dumpster rental companies</h2>
         <div className="price num">$99.99<span className="dim sm">/mo</span></div>

@@ -12,7 +12,7 @@ export default function JobDetail() {
   const { id } = useParams()
   const nav = useNavigate()
   const [sp, setSp] = useSearchParams()
-  const { state, profile, now, distance, gate, placeBid, buyNow, makeOffer, setRole } = useApp()
+  const { state, profile, now, distance, gate, placeBid, buyNow, makeOffer, setRole, reportListing } = useApp()
   const l = state.listings.find((x) => x.id === id)
   const [amt, setAmt] = useState('')
   const [err, setErr] = useState('')
@@ -22,6 +22,10 @@ export default function JobDetail() {
   const [offerNote, setOfferNote] = useState('')
   const [offerErr, setOfferErr] = useState('')
   const [offerOpen, setOfferOpen] = useState(false)
+  const [reportOpen, setReportOpen] = useState(false)
+  const [reason, setReason] = useState('prohibited')
+  const [reportNote, setReportNote] = useState('')
+  const [reportErr, setReportErr] = useState('')
 
   useEffect(() => {
     if (sp.get('buy') === '1') {
@@ -168,7 +172,20 @@ export default function JobDetail() {
           )}
         </aside>
       </div>
+      {profile && !isOwner && <button className="link" onClick={() => { setReportErr(''); setReportOpen(true) }} disabled={profile.reported?.includes(l.id)}>{profile.reported?.includes(l.id) ? 'You reported this listing' : 'Report this listing'}</button>}
       <p className="dim xs">{DISCLAIMER}</p>
+      <Modal open={reportOpen} onClose={() => setReportOpen(false)} title="Report this listing">
+        <p className="dim sm">Tell us what is wrong. Three reports from different people take a listing down until we review it.</p>
+        <label className="fl">Reason<select value={reason} onChange={(e) => setReason(e.target.value)}>
+          <option value="prohibited">Hazardous, illegal or stolen items</option>
+          <option value="scam">Looks like a scam or fake</option>
+          <option value="wrong_info">The description or photos are wrong</option>
+          <option value="other">Something else</option>
+        </select></label>
+        <textarea className="offer-note" maxLength={500} value={reportNote} onChange={(e) => setReportNote(e.target.value)} placeholder="What did you see? (optional)" aria-label="Details" />
+        {reportErr && <div className="err" role="alert">{reportErr}</div>}
+        <div className="row gap"><button className="btn" onClick={() => { const r = reportListing(l.id, reason, reportNote); if (r.ok) setReportOpen(false); else setReportErr(r.error ?? '') }}>Send report</button><button className="btn ghost" onClick={() => setReportOpen(false)}>Cancel</button></div>
+      </Modal>
       <Modal open={buy} onClose={() => setBuy(false)} title="Claim this job?">
         <p>You're locking in <b>{l.title}</b> for <b>{money(l.getItNow)}</b> right now. The auction ends and the customer is notified.</p>
         <div className="row gap"><button className="btn" onClick={confirmBuy}>Claim for {money(l.getItNow)}</button><button className="btn ghost" onClick={() => setBuy(false)}>Cancel</button></div>

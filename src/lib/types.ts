@@ -149,6 +149,8 @@ export interface Profile {
   featuredShown: number
   /** no-shows and late cancels; 3 suspends bidding and posting (mirrors accounts.strikes) */
   strikes?: number
+  /** listing ids this person reported */
+  reported?: string[]
 }
 
 export interface Metro {
