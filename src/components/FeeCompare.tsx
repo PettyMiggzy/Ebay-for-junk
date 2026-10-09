@@ -28,7 +28,7 @@ export function FeeCompare() {
           <div key={p.t} className="card fc-flat"><div className="dim xs stencil">{p.name.toUpperCase()} PLAN</div><div className="huge num">{LAUNCH_FREE ? '$0 now' : '$' + p.price}</div><div className="dim sm">{LAUNCH_FREE ? `then ${'$' + p.price}/mo, any number of jobs` : 'per month, any number of jobs'}</div><div className="dim sm">You keep {money(earn - p.price)}</div></div>
         ))}
       </div>
-      <p className="dim xs">An example with a number you choose. It is not a statement about any company's fees. We never take a cut of your jobs; you and your customer settle the price directly.</p>
+      <p className="dim xs">Some bidding apps keep around 20% of each job you win, so the slider starts there. Use your own number. Fees differ by company and change over time, so check any company's current terms. We never take a cut of your jobs; you and your customer settle the price directly.</p>
     </section>
   )
 }
