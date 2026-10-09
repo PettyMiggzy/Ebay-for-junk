@@ -1,8 +1,10 @@
 import { Link, Route, Routes } from 'react-router-dom'
 import Layout from './components/Layout'
+import { REMOTE } from './lib/api'
 import { useSeo } from './lib/seo'
 import { lazy, Suspense } from 'react'
 import Welcome from './pages/Welcome'
+import SignIn from './pages/SignIn'
 import Home from './pages/Home'
 const Browse = lazy(() => import('./pages/Browse'))
 const JobDetail = lazy(() => import('./pages/JobDetail'))
@@ -33,7 +35,8 @@ export default function App() {
         <Route element={<Layout />}>
           <Route index element={<Home />} />
           <Route path="jobs" element={<Browse />} />
-          <Route path="join" element={<Welcome />} />
+          <Route path="join" element={REMOTE ? <SignIn /> : <Welcome />} />
+          <Route path="signin" element={<SignIn />} />
           <Route path="job/:id" element={<JobDetail />} />
           <Route path="post" element={<Post />} />
           <Route path="my/:id" element={<MyListing />} />

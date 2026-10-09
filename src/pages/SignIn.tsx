@@ -1,0 +1,86 @@
+import { useEffect, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { ApiFail, auth, REMOTE } from '../lib/api'
+import { LEGAL_VERSION } from '../lib/legal'
+import { useSeo } from '../lib/seo'
+
+type Mode = 'in' | 'up'
+
+/** Real sign-in against the server. Only reachable when the site is built with VITE_REMOTE=1. */
+export default function SignIn() {
+  useSeo('Sign in', 'Sign in to Junk Junkies.', { noindex: true })
+  const nav = useNavigate()
+  const [mode, setMode] = useState<Mode>('in')
+  const [name, setName] = useState('')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [role, setRole] = useState<'customer' | 'hauler' | 'commercial'>('hauler')
+  const [alerts, setAlerts] = useState(true)
+  const [agree, setAgree] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const [already, setAlready] = useState(false)
+
+  useEffect(() => {
+    if (REMOTE) auth.status().then((s) => setAlready(s.signedIn)).catch(() => {})
+  }, [])
+
+  if (!REMOTE) {
+    return (
+      <div className="welcome wide">
+        <h1 className="center home-h1">Sign-in opens soon</h1>
+        <p className="center dim">Accounts are not open yet. You can explore the whole site without one. <Link to="/">Back to jobs</Link></p>
+      </div>
+    )
+  }
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (busy) return
+    setErr('')
+    setBusy(true)
+    try {
+      if (mode === 'in') await auth.login(email, password)
+      else await auth.signup({ email, password, name: name.trim(), role, alerts, terms_version: LEGAL_VERSION })
+      nav('/dashboard')
+    } catch (x) {
+      setErr(x instanceof ApiFail ? x.message : 'Something went wrong. Try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="welcome wide">
+      <h1 className="center home-h1">{mode === 'in' ? 'Sign in' : 'Create your account'}</h1>
+      {already && <p className="center dim">You are already signed in on this device. <Link to="/dashboard">Go to your dashboard</Link></p>}
+      <form className="card form" onSubmit={submit}>
+        {mode === 'up' && (
+          <>
+            <div className="picks">
+              <button type="button" className={`pick ${role === 'hauler' ? 'on' : ''}`} onClick={() => setRole('hauler')}><b className="stencil">I haul junk</b><span className="dim sm">Browse and bid on jobs</span></button>
+              <button type="button" className={`pick ${role === 'customer' ? 'on' : ''}`} onClick={() => setRole('customer')}><b className="stencil">I have junk</b><span className="dim sm">Post it and get bids</span></button>
+              <button type="button" className={`pick ${role === 'commercial' ? 'on' : ''}`} onClick={() => setRole('commercial')}><b className="stencil">I run a business</b><span className="dim sm">Builders, property managers</span></button>
+            </div>
+            <label>Your name or company<input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} required autoComplete="name" /></label>
+          </>
+        )}
+        <label>Email<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={254} required autoComplete="email" /></label>
+        <label>Password<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} minLength={mode === 'up' ? 10 : 1} maxLength={128} required autoComplete={mode === 'up' ? 'new-password' : 'current-password'} />
+          {mode === 'up' && <span className="dim xs">At least 10 characters.</span>}
+        </label>
+        {mode === 'up' && (
+          <>
+            <label className="agree"><input type="checkbox" checked={alerts} onChange={(e) => setAlerts(e.target.checked)} /> <span>Email me about new jobs and bids. Free. You can turn it off any time.</span></label>
+            <label className="agree"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} required /> <span>I agree to the <Link to="/terms" target="_blank">Terms of Service</Link> and <Link to="/privacy" target="_blank">Privacy Policy</Link>.</span></label>
+          </>
+        )}
+        {err && <p role="alert" className="err">{err}</p>}
+        <button className="btn lg" type="submit" disabled={busy || (mode === 'up' && !agree)}>{busy ? 'One moment…' : mode === 'in' ? 'Sign in' : 'Create account'}</button>
+        <button type="button" className="linkish" onClick={() => { setMode(mode === 'in' ? 'up' : 'in'); setErr('') }}>
+          {mode === 'in' ? 'New here? Create an account' : 'Already have an account? Sign in'}
+        </button>
+      </form>
+    </div>
+  )
+}
