@@ -17,6 +17,7 @@
     "db:apply": "node scripts/apply-schema.mjs",
     "launch:free": "node scripts/launch.mjs",
     "moderate": "node scripts/moderate.mjs",
+    "verify:hauler": "node scripts/verify-hauler.mjs",
     "check:api": "node scripts/check-api-load.mjs",
     "verify": "npm run typecheck && npm test && npm run check:api"
   },

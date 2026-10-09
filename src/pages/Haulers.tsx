@@ -4,7 +4,7 @@ import { REGIONS, SERVICES } from '../lib/data'
 import { buildDirectory, initials } from '../lib/directory'
 import { useApp } from '../lib/store'
 import type { HaulerPublic } from '../lib/types'
-import { Stars, Stripe, TierBadge } from '../components/ui'
+import { Stars, Stripe, TierBadge, VerifiedBadge } from '../components/ui'
 import { useSeo } from '../lib/seo'
 import { DISCLAIMER } from '../lib/legal'
 import Icon from '../components/Icon'
@@ -27,7 +27,7 @@ export function HaulerCard({ h }: { h: HaulerPublic }) {
           <Link to={`/hauler/${h.id}`}><h3 className="ltitle">{h.name}</h3></Link>
           <div className="dim sm"><Stars v={h.rating} n={h.reviews} /> · {h.jobs} jobs</div>
         </div>
-        <TierBadge tier={h.tier} />
+        <div className="col end gap"><TierBadge tier={h.tier} />{h.verified && <VerifiedBadge />}</div>
       </div>
       <p className="dim sm clamp">{h.bio}</p>
       <div className="row wrap gap">{h.states.map((s) => <span key={s} className="pill">{REGIONS[s] ?? s}</span>)}</div>
@@ -108,7 +108,7 @@ export function HaulerProfile() {
           <div><div className="dim xs stencil">EQUIPMENT</div><div>{h.fleet}</div></div>
         </div>
         <div><div className="dim xs stencil">SERVICES</div><div className="row wrap gap">{h.services.length ? h.services.map((s) => <span key={s} className="chip good">{s}</span>) : <span className="dim">Not listed yet</span>}</div></div>
-        <div className="row wrap gap"><span className={`chip ${h.insured ? 'good' : ''}`}>{h.insured ? 'Insured (self-reported)' : 'Insurance not listed'}</span><span className={`chip ${h.licensed ? 'good' : ''}`}>{h.licensed ? 'Licensed (self-reported)' : 'License not listed'}</span></div>
+        <div className="row wrap gap">{h.verified && <VerifiedBadge long />}<span className={`chip ${h.insured ? 'good' : ''}`}>{h.insured ? (h.verified ? 'Insured' : 'Insured (self-reported)') : 'Insurance not listed'}</span><span className={`chip ${h.licensed ? 'good' : ''}`}>{h.licensed ? 'Licensed (self-reported)' : 'License not listed'}</span></div>
         <p className="dim xs">{DISCLAIMER}</p>
         {profile && profile.role !== 'hauler' && <Link className="btn lg" to="/post">Post a job for bids</Link>}
       </div>

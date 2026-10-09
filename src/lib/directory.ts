@@ -6,6 +6,7 @@ export function buildDirectory(profile: Profile | null, listings: Listing[], now
   const seeded: HaulerPublic[] = FAKE_HAULERS.map((h) => ({
     id: h.id, name: h.name, tier: h.tier, rating: h.rating, reviews: h.reviews, jobs: h.wins * 9 + 20, years: h.years,
     bio: h.bio, services: h.services, states: h.states, insured: h.insured, licensed: h.licensed, fleet: h.fleet,
+    verified: h.insured && h.licensed,   // demo only: sample haulers with both papers show the badge
   }))
   if (profile && profile.role === 'hauler' && tierRank(profile.tier) >= tierRank('hauler')) {
     const s = hauleStats(listings, profile, now)

@@ -265,3 +265,4 @@ label.check input{margin-top:3px}
 .lead{font-size:18px;color:#ddd;margin:6px 0 14px}
 .fastcard{display:flex;flex-direction:column;gap:8px;border-color:var(--g,#39ff14)}
 .linkish{background:none;border:0;color:var(--neon,#39ff14);text-decoration:underline;padding:.6rem 0;font:inherit;cursor:pointer}
+.b-verified{background:#fff;color:#000;border:2px solid var(--g)}

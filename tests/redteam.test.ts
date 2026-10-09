@@ -503,3 +503,26 @@ test('if the customer declines a price change the hauler may still do the job, o
   await svc.jobOutcome(db, ids.h1, id2, { action: 'hauler_cancel' })
   assert.equal(((await pg.query<any>('select strikes from jj.accounts where id=$1', [ids.h1])).rows[0]).strikes, 1)
 })
+
+test('Verified badge: off by default, a hauler cannot give it to themselves, only the owner can set it, and re-applying the schema keeps it', async () => {
+  const dir = async () => (await svc.listHaulers(db, {})) as any[]
+  await pg.query('insert into jj.hauler_profiles (account_id) values ($1) on conflict do nothing', [ids.h1])
+  assert.equal((await dir()).find((h) => h.id === ids.h1).verified, false)
+  // every way a signed-in hauler can write to their own account ignores or rejects a verified field
+  for (const attack of [{ verified: true }, { verified_at: new Date().toISOString() }, { name: 'x', verified: true }, { bio: "x'; update jj.hauler_profiles set verified_at = now(); --" }]) {
+    await err(svc.updateMe(db, ids.h1, attack as any))
+  }
+  assert.equal((await dir()).find((h) => h.id === ids.h1).verified, false)
+  assert.equal(((await svc.getMe(db, ids.h1)) as any).hauler_profile.verified, false)
+  // the owner sets it by hand (this is what scripts/verify-hauler.mjs does)
+  await pg.query('update jj.hauler_profiles set verified_at = now() where account_id = $1', [ids.h1])
+  assert.equal((await dir()).find((h) => h.id === ids.h1).verified, true)
+  assert.equal((await dir()).find((h) => h.id === ids.h2)?.verified ?? false, false)
+  // running the schema again on a live database does not lose it
+  const { readFileSync } = await import('node:fs')
+  await pg.exec(readFileSync(new URL('../db/schema.sql', import.meta.url), 'utf8'))
+  assert.equal((await dir()).find((h) => h.id === ids.h1).verified, true)
+  // taking it away works
+  await pg.query('update jj.hauler_profiles set verified_at = null where account_id = $1', [ids.h1])
+  assert.equal((await dir()).find((h) => h.id === ids.h1).verified, false)
+})

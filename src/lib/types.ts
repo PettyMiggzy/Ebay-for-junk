@@ -88,6 +88,8 @@ export interface PublicProfile {
   insured: boolean
   licensed: boolean
   fleet: string
+  /** The owner looked at their license and insurance papers. Only the server can set this; the demo marks some sample haulers. */
+  verified?: boolean
 }
 
 export interface HaulerPublic extends PublicProfile {

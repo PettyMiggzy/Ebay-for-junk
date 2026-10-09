@@ -200,7 +200,7 @@ export async function getMe(db: Db, id: string) {
     db.query('select channel, address, enabled from jj.channels where account_id = $1', [id]),
     db.query('select listing_id from jj.watchlist where account_id = $1 order by created_at desc', [id]),
     db.query('select id, label, q, category, metro_id, radius_mi from jj.saved_searches where account_id = $1 order by created_at', [id]),
-    db.query('select bio, services, states, insured, licensed, fleet from jj.hauler_profiles where account_id = $1', [id]),
+    db.query('select bio, services, states, insured, licensed, fleet, (verified_at is not null) as verified from jj.hauler_profiles where account_id = $1', [id]),
   ])
   if (!acct[0]) throw new ApiError(404, 'account_not_found', 'Account not found.')
   return { account: acct[0], channels, watching: watching.map((w) => w.listing_id), searches, hauler_profile: profile[0] ?? null }

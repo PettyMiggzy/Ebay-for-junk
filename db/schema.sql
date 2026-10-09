@@ -57,6 +57,9 @@ create table if not exists jj.hauler_profiles (
   review_count int not null default 0,
   jobs_completed int not null default 0
 );
+-- verified_at is set only by the owner, by hand, after checking the hauler's license and insurance papers (scripts/verify-hauler.mjs).
+-- No API route writes it. Existing databases get the column from this line.
+alter table jj.hauler_profiles add column if not exists verified_at timestamptz;
 
 create table if not exists jj.crew_members (
   id uuid primary key default gen_random_uuid(),
@@ -266,7 +269,8 @@ from jj.listings l;
 
 create or replace view jj.hauler_directory as
 select a.id, a.name, a.tier, (a.tier = 'crew') as featured,
-       p.bio, p.services, p.states, p.insured, p.licensed, p.fleet, p.rating, p.review_count, p.jobs_completed
+       p.bio, p.services, p.states, p.insured, p.licensed, p.fleet, p.rating, p.review_count, p.jobs_completed,
+       (p.verified_at is not null) as verified
 from jj.accounts a join jj.hauler_profiles p on p.account_id = a.id
 where jj.tier_rank(a.tier) >= 1;
 

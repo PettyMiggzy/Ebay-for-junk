@@ -96,3 +96,5 @@ that disagreed with other sources, so check DigitalOcean's pricing page.
 Reported listings: `docker compose exec app node scripts/moderate.mjs list` shows them, `hide <listing-id> [why]` takes one down,
 `restore <listing-id>` puts it back, `dismiss <listing-id>` closes the reports. A listing with three reports (prohibited or scam,
 from accounts at least a day old) hides itself until you review it. Keep checking this list; the platform has no staff review step yet.
+
+Verified badge: after you have looked at a hauler's license and insurance papers, run `docker compose exec app node scripts/verify-hauler.mjs on <email>` (`off <email>` removes it, `list` shows everyone). Nothing on the website can give a hauler this badge.

@@ -14,6 +14,11 @@ export function TierBadge({ tier }: { tier: Tier }) {
   return <span className={`badge b-${tier}`}>{TIERS[tier].name.toUpperCase()}</span>
 }
 
+/** Shown only when the owner has checked this hauler's license and insurance papers by hand. */
+export function VerifiedBadge({ long }: { long?: boolean }) {
+  return <span className="badge b-verified" title="Junk Junkies checked this hauler's license and insurance papers">{long ? '✓ PAPERS CHECKED BY JUNK JUNKIES' : '✓ VERIFIED'}</span>
+}
+
 export function Stars({ v, n }: { v: number; n?: number }) {
   return (
     <span className="stars" aria-label={`${v} stars`}>

@@ -220,7 +220,7 @@ function ProBlock() {
       </section>
       <section>
         <h3 className="stencil">Your profile, as customers see it</h3>
-        <div className="card row gap profile-prev"><img src="/img/logo-sm.png" alt="" className="avatar" /><div><b>{profile!.name}</b> <TierBadge tier={profile!.tier} /><div className="dim sm"><Stars v={s.rating} n={s.reviews} /> · Verified · {s.won} jobs</div></div></div>
+        <div className="card row gap profile-prev"><img src="/img/logo-sm.png" alt="" className="avatar" /><div><b>{profile!.name}</b> <TierBadge tier={profile!.tier} /><div className="dim sm"><Stars v={s.rating} n={s.reviews} /> · {s.won} jobs</div></div></div>
       </section>
     </>
   )
