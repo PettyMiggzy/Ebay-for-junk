@@ -146,3 +146,43 @@ Test plan once real jobs exist: per job size, compare % hired, time to first
 bid, hired price vs ceiling, completion and re-book rate. Candidate changes:
 an instant-price path for small jobs, and weighting rating over price in the
 "best bid" badge.
+
+## 9. Landfills, dumpster companies and "free dump" pages (research, Oct 2026)
+
+Landfill / transfer station data:
+- No free API found that has both locations and tipping fees.
+- EPA Facility Registry System: free state CSV/shapefile downloads with
+  facility name, address and coordinates, but no fees (EPA Envirofacts).
+- Fees live in scattered official rate sheets (CalRecycle study of all 98
+  California public landfills; LA County Sanitation Districts; Morris County NJ
+  MCMUA). Aggregators exist (Wastenaut has an API, price not found; a
+  "dumpstercontrols" site lists state averages, terms unknown).
+- Earth911: no official developer API page found. Only a third-party Apify
+  scraper of its public locator; do not use (scraping may break its terms).
+- OpenStreetMap has the tag amenity=waste_transfer_station (wiki confirmed).
+  Data is ODbL: credit OpenStreetMap, and a database built from it must stay
+  under ODbL. Could not test coverage: the Overpass API was unreachable from
+  the build sandbox. Test from the real server before relying on it.
+- Houston and Dallas bulk-pickup schedules: no public API found. Dallas has a
+  Socrata open-data portal and GIS hub; whether a bulk-pickup layer exists is
+  unchecked. Texas TCEQ publishes registered solid-waste entities on
+  data.texas.gov.
+
+Pulling in dumpster companies:
+- Google Places: terms let you store only the place ID (and lat/lng for up to
+  30 days). Names, phones, ratings must be fetched live with Google attribution.
+  Bulk-pulling listings into our own directory likely breaks the terms (secondary
+  summaries; have a lawyer read the current text).
+- So: do not scrape or bulk-copy. Better paths: companies add themselves
+  (page exists), the owner enters a few by hand after calling them, and each
+  listing has a "claim this listing" step.
+- How comparison sites earn: DumpsterComparison.com says haulers pay it, free to
+  consumers (rate not published). Others sell leads per lead. Weight limits are
+  the trap: a $350 quote with a 1-ton limit can cost more than $420 with 3 tons,
+  so show cost with the weight limit. No commission data found for Dumpsters.com.
+
+Built from this: /dump-sites/houston-tx, a page of Houston's free city drop-off
+sites (rules from the official page, read 2026-10-09, with what is unconfirmed
+listed on the page). Houston's own sites being free for residents is honest
+content that earns trust and search traffic, and it ends in "rather not haul
+it? post it". More cities only after reading their official pages.

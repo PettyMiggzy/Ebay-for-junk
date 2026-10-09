@@ -5,6 +5,7 @@ import { useSeo } from './lib/seo'
 import { lazy, Suspense } from 'react'
 import Welcome from './pages/Welcome'
 import SignIn from './pages/SignIn'
+import DumpOptions from './pages/DumpOptions'
 import Home from './pages/Home'
 const Browse = lazy(() => import('./pages/Browse'))
 const JobDetail = lazy(() => import('./pages/JobDetail'))
@@ -50,6 +51,7 @@ export default function App() {
           <Route path="dumpsters" element={<Dumpsters />} />
           <Route path="dumpsters/:id" element={<DumpsterProfile />} />
           <Route path="junk-removal/:slug" element={<City />} />
+          <Route path="dump-sites/:slug" element={<DumpOptions />} />
           <Route path="terms" element={<Terms />} />
           <Route path="privacy" element={<Privacy />} />
           <Route path="*" element={<NotFound />} />

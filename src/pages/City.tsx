@@ -1,5 +1,6 @@
 import { Link, useParams } from 'react-router-dom'
 import { METROS, metroBySlug, metroSlug } from '../lib/data'
+import { dumpOptionFor } from '../lib/dumpOptions'
 import { FAQ } from '../lib/faq'
 import { FAQ_NOTE } from './Landing'
 import { buildDirectory } from '../lib/directory'
@@ -51,6 +52,7 @@ export default function City() {
         <h2 className="stencil">Business jobs and dumpsters in {m.city}</h2>
         <p>Contractors, property managers and offices can post post-construction cleanup, debris removal and recurring cleanouts. Need a container instead? <Link to="/dumpsters">Compare dumpster rental companies</Link> near {m.city}.</p>
       </section>
+      {dumpOptionFor(m.id) && <section><h2 className="stencil">Want to dump it yourself?</h2><p>See the <Link to={`/dump-sites/${metroSlug(m)}`}>free dump sites in {m.city}</Link>, who can use them and what to bring.</p></section>}
       <section>
         <h2 className="stencil">Questions</h2>
         {FAQ.slice(0, 5).map((f) => <details key={f.q} className="card faq"><summary>{f.q}</summary><p>{f.a}</p></details>)}

@@ -3,6 +3,7 @@
 // React replaces the static content when the app loads.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { METROS, metroSlug } from '../src/lib/data'
+import { DUMP_OPTIONS } from '../src/lib/dumpOptions'
 import { FAQ } from '../src/lib/faq'
 import { DISCLAIMER } from '../src/lib/legal'
 
@@ -30,6 +31,16 @@ const pages: Page[] = [
   { path: '/get-bids', title: 'Get your junk hauled. Free to post, haulers bid | Junk Junkies', desc: 'Post your junk for free. Local haulers bid and you pick the one you like. Serving the USA and Canada.', h1: 'Junk gone. Pick your price.', body: '<p>Post it free. Local haulers bid. You choose.</p>' },
   { path: '/terms', title: 'Terms of Service | Junk Junkies', desc: 'The terms for using Junk Junkies, the junk removal and dumpster rental marketplace for the USA and Canada.', h1: 'Terms of Service', body: `<p>${esc(DISCLAIMER)}</p>` },
   { path: '/privacy', title: 'Privacy Policy | Junk Junkies', desc: 'How Junk Junkies collects, uses and protects your information, including text and email alert consent.', h1: 'Privacy Policy', body: '<p>We do not sell your personal information. Text and email alerts are opt-in.</p>' },
+  ...DUMP_OPTIONS.flatMap((d): Page[] => {
+    const m = METROS.find((x) => x.id === d.metroId)
+    if (!m) return []
+    return [{
+      path: `/dump-sites/${metroSlug(m)}`, title: `Free dump sites in ${m.city}: rules and locations | Junk Junkies`,
+      desc: `Where ${m.city}, ${m.region} residents can drop off junk themselves, who can use it and what to bring. Rather not haul it? Post it and local haulers bid.`,
+      h1: `Free dump sites in ${m.city}`,
+      body: `<p>${esc(d.summary)}</p><ul>${d.sites.map((s) => `<li>${esc(s.name)}: ${esc(s.address)}</li>`).join('')}</ul><h2>Rules to know</h2><ul>${d.rules.map((r) => `<li>${esc(r)}</li>`).join('')}</ul><h2>What we could not confirm</h2><ul>${d.unconfirmed.map((r) => `<li>${esc(r)}</li>`).join('')}</ul><p>Read on ${esc(d.checkedOn)} from official city pages. Check them before you go.</p>`,
+    }]
+  }),
   ...METROS.map((m): Page => {
     const name = `${m.city}, ${m.region}`
     return {
