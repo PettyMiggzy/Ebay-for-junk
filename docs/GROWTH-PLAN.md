@@ -112,3 +112,37 @@ Features worth adding, in order (my reasoning from the above):
 6. Concierge launch: owner or Aaron posts real local jobs and calls haulers.
 Not recommended yet: a platform guarantee or damage insurance (it makes us
 liable, which the owner does not want; ask a lawyer first).
+
+## 8. Is bidding the right model? (research, Oct 2026)
+
+Short answer: no independent data says bidding is best, or worst. Do not treat
+it as settled. Test it with the Marketplace health report.
+
+Found:
+- Only 7 of 50 junk companies called (14%) gave a firm price before a visit;
+  national franchises 0 (Dropcurb's own audit, and Dropcurb sells instant
+  pricing). 1-800-GOT-JUNK says volume must be seen in person.
+- No head-to-head data on which quoting style converts better.
+- Reverse auctions in construction: a 2004 study warns of a race to the
+  lowest bid, cut corners and margins. The low-price pressure is the known
+  risk. No study of junk removal or home-service auctions found.
+- Competitors already bid: Curb-It (photo, bids, in-app pay, Portland OR plus
+  some areas, app listing looks old) and BidForJunk (Canada; says 22% fee on
+  wins, 128 haulers and 30 customers served, all self-reported). BidForJunk's
+  Windsor and Halifax pages say it is now "BidForJunk Pro", aimed at property
+  managers: a possible sign that consumer bidding alone was not enough.
+- Instant price: Dropcurb curbside $79 first item; LoadUp area fee $50-$80
+  per third parties. No take rates published by either.
+- Thumbtack/Angi: moving toward instant book / fixed price for simple
+  services, but the reasons are third-party inference, not company statements.
+
+My reasoning (not sourced): instant fixed price suits small single-item jobs;
+firm photo quotes suit truckloads; bidding suits mid-size jobs where prices
+vary. A hybrid is likeliest. We already have Get It Now (customer's price
+ceiling that a hauler can take at once) and customer-picks-winner, which soften
+the race to the bottom.
+
+Test plan once real jobs exist: per job size, compare % hired, time to first
+bid, hired price vs ceiling, completion and re-book rate. Candidate changes:
+an instant-price path for small jobs, and weighting rating over price in the
+"best bid" badge.
