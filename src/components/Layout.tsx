@@ -106,7 +106,10 @@ function PreviewBar() {
 export default function Layout() {
   const { profile, setRole } = useApp()
   const loc = useLocation()
-  useEffect(() => window.scrollTo(0, 0), [loc.pathname])
+  // a block body on purpose: React treats anything an effect returns as its cleanup, and some browsers and extensions make scrollTo return a value
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [loc.pathname])
   useEffect(() => {
     if (/^\/(dashboard|account|post|my|job)(\/|$)/.test(loc.pathname)) {
       document.title = 'Junk Junkies'

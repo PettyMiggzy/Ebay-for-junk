@@ -52,7 +52,9 @@ export default function Browse() {
       visit.current()
     }
   }, [])
-  useEffect(() => setShown(PAGE), [q, cat, sort, watchOnly, newOnly, radius, p.metroId])
+  useEffect(() => {
+    setShown(PAGE)
+  }, [q, cat, sort, watchOnly, newOnly, radius, p.metroId])
 
   const open = useMemo(
     () => state.listings.filter((l) => l.status === 'open' && l.endsAt > now && inReach(l)),
