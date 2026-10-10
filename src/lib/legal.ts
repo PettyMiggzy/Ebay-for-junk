@@ -2,7 +2,7 @@ export const LEGAL_VERSION = 'v2-2026-10'
 // api/_lib/service.ts (CONSENT_VERSION) and api/_lib/localauth.ts must carry the same value. tests/legal.test.ts checks it.
 
 // Bracketed fields are placeholders the business must fill in before launch.
-export const CONTACT = { email: '[support email]', address: '[mailing address]', state: '[governing state]' }
+export const CONTACT = { email: 'bahmed3170@gmail.com', address: '6516 Tampa Lane, Indianapolis, IN 46241', state: '[governing state]' }
 
 export const SMS_CONSENT =
   'I agree to receive recurring automated text messages from Junk Junkies at the mobile number above, such as new-job alerts, outbid notices and win notifications. Consent is not a condition of purchase or of using Junk Junkies. Message frequency varies. Message and data rates may apply. Reply STOP to cancel at any time, or HELP for help.'
