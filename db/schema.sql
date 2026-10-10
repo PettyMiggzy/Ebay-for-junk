@@ -748,7 +748,7 @@ returns jj.accounts language plpgsql as $$
 declare a jj.accounts;
 begin
   if char_length(trim(p_name)) not between 2 and 60 then raise exception 'bad_name'; end if;
-  if p_role not in ('customer','hauler','commercial') then raise exception 'bad_role'; end if;
+  if p_role not in ('customer','hauler','commercial','dumpster') then raise exception 'bad_role'; end if;
   begin
     insert into jj.accounts (email, name, role, auth_id, terms_version, terms_at)
       values (lower(trim(p_email)), trim(p_name), p_role, 'local:' || gen_random_uuid(), p_terms, now()) returning * into a;
@@ -959,6 +959,86 @@ create table if not exists jj.dumpster_leads (
   created_at timestamptz not null default now()
 );
 create index if not exists dumpster_leads_company_idx on jj.dumpster_leads (company_id, created_at desc);
+
+-- Dumpster partners: free during the launch. A company's phone number is shown on its page only if it agrees to give
+-- Junk Junkies customers 10% off (or, once paid plans start, pays the partner fee). Everything else is shown either way.
+alter table jj.dumpster_companies add column if not exists discount_ok boolean not null default false;
+alter table jj.dumpster_companies add column if not exists discount_at timestamptz;
+alter table jj.dumpster_leads alter column phone drop not null;
+alter table jj.dumpster_leads drop constraint if exists dumpster_leads_contact_check;
+alter table jj.dumpster_leads add constraint dumpster_leads_contact_check check (phone is not null or email is not null);
+
+create or replace function jj.save_dumpster(p_id uuid, p jsonb) returns jj.dumpster_companies language plpgsql as $$
+declare a jj.accounts; c jj.dumpster_companies; digits text; el jsonb; mid text; seen int[] := '{}'; yd int; pub boolean; disc boolean;
+begin
+  select * into a from jj.accounts where id = p_id for update;
+  if not found then raise exception 'account_not_found'; end if;
+  if a.role <> 'dumpster' then raise exception 'not_dumpster'; end if;
+  if jsonb_typeof(p) is distinct from 'object' then raise exception 'bad_dumpster'; end if;
+  if jsonb_typeof(p->'company') is distinct from 'string' or char_length(trim(p->>'company')) not between 2 and 80 then raise exception 'bad_dumpster'; end if;
+  if jsonb_typeof(coalesce(p->'sizes', '[]'::jsonb)) is distinct from 'array' or jsonb_typeof(coalesce(p->'metro_ids', '[]'::jsonb)) is distinct from 'array' then raise exception 'bad_dumpster'; end if;
+  if jsonb_array_length(coalesce(p->'metro_ids', '[]'::jsonb)) > 10 or jsonb_array_length(coalesce(p->'sizes', '[]'::jsonb)) > 5 then raise exception 'bad_dumpster'; end if;
+  digits := regexp_replace(coalesce(p->>'phone', ''), '\D', '', 'g');
+  if digits <> '' and char_length(digits) not between 10 and 15 then raise exception 'bad_phone'; end if;
+  for mid in select jsonb_array_elements_text(coalesce(p->'metro_ids', '[]'::jsonb)) loop
+    if not exists (select 1 from jj.metros where id = mid) then raise exception 'unknown_city'; end if;
+  end loop;
+  for el in select * from jsonb_array_elements(coalesce(p->'sizes', '[]'::jsonb)) loop
+    if jsonb_typeof(el) is distinct from 'object' or (el->>'yards') !~ '^\d{1,2}$' or (el->>'price_cents') !~ '^\d{4,7}$' or (el->>'rental_days') !~ '^\d{1,2}$' or (el->>'included_tons') !~ '^\d{1,2}$' then raise exception 'bad_dumpster'; end if;
+    yd := (el->>'yards')::int;
+    if yd not in (10, 15, 20, 30, 40) or yd = any(seen) or (el->>'price_cents')::int < 5000 or (el->>'price_cents')::int > 500000 or (el->>'rental_days')::int not between 1 and 30 or (el->>'included_tons')::int not between 1 and 20 then raise exception 'bad_dumpster'; end if;
+    seen := seen || yd;
+  end loop;
+  if coalesce(p->>'delivery_cents', '0') !~ '^\d{1,6}$' or coalesce(p->>'extra_day_cents', '0') !~ '^\d{1,6}$' then raise exception 'bad_dumpster'; end if;
+  pub := coalesce((p->>'published')::boolean, false);
+  disc := coalesce((p->>'discount_ok')::boolean, false);
+  if disc and digits = '' then raise exception 'dumpster_phone_required'; end if;
+  if pub and not (jj.launch_free() or disc) then raise exception 'dumpster_plan_required'; end if;
+  if pub and (jsonb_array_length(coalesce(p->'sizes', '[]'::jsonb)) = 0 or jsonb_array_length(coalesce(p->'metro_ids', '[]'::jsonb)) = 0) then raise exception 'dumpster_incomplete'; end if;
+  insert into jj.dumpster_companies (account_id, company, tagline, about, phone, website, metro_ids, delivery_cents, extra_day_cents, published, discount_ok, discount_at)
+    values (p_id, trim(p->>'company'), left(coalesce(p->>'tagline', ''), 120), left(coalesce(p->>'about', ''), 800), digits, left(coalesce(p->>'website', ''), 120),
+            (select coalesce(array_agg(distinct m), '{}') from jsonb_array_elements_text(coalesce(p->'metro_ids', '[]'::jsonb)) m),
+            coalesce(p->>'delivery_cents', '0')::int, coalesce(p->>'extra_day_cents', '0')::int, pub, disc, case when disc then now() end)
+    on conflict (account_id) do update set company = excluded.company, tagline = excluded.tagline, about = excluded.about, phone = excluded.phone,
+      website = excluded.website, metro_ids = excluded.metro_ids, delivery_cents = excluded.delivery_cents, extra_day_cents = excluded.extra_day_cents,
+      published = excluded.published, discount_at = case when excluded.discount_ok and not jj.dumpster_companies.discount_ok then now() when excluded.discount_ok then jj.dumpster_companies.discount_at end,
+      discount_ok = excluded.discount_ok, updated_at = now()
+    returning * into c;
+  delete from jj.dumpster_sizes where account_id = p_id;
+  insert into jj.dumpster_sizes (account_id, yards, price_cents, rental_days, included_tons)
+    select p_id, (e->>'yards')::int, (e->>'price_cents')::int, (e->>'rental_days')::int, (e->>'included_tons')::int from jsonb_array_elements(coalesce(p->'sizes', '[]'::jsonb)) e;
+  return c;
+end $$;
+
+-- What visitors may see: published companies only, and the phone number only if the company agreed to the 10% discount.
+create or replace view jj.dumpster_public as
+select c.account_id as id, c.company, c.tagline, c.about, case when c.discount_ok then c.phone else '' end as phone, c.website, c.metro_ids,
+       c.delivery_cents, c.extra_day_cents, c.discount_ok
+  from jj.dumpster_companies c join jj.accounts a on a.id = c.account_id
+ where c.published and a.strikes < 3;
+
+-- A signed-in customer asks a company for a quote: spam-limited, and only for what the company actually serves.
+create or replace function jj.add_dumpster_lead(p_account uuid, p_company uuid, p_name text, p_phone text, p_email text, p_metro text, p_yards int, p_needed date, p_msg text)
+returns jj.dumpster_leads language plpgsql as $$
+declare c jj.dumpster_companies; l jj.dumpster_leads; digits text := regexp_replace(coalesce(p_phone, ''), '\D', '', 'g'); em text := nullif(trim(coalesce(p_email, '')), '');
+begin
+  select * into c from jj.dumpster_companies where account_id = p_company and published;
+  if not found then raise exception 'company_not_found'; end if;
+  if p_account = p_company then raise exception 'own_listing'; end if;
+  if char_length(trim(coalesce(p_name, ''))) not between 2 and 60 then raise exception 'bad_name'; end if;
+  if digits <> '' and char_length(digits) not between 10 and 15 then raise exception 'bad_phone'; end if;
+  if em is not null and em !~ '^[^\s@,;<>"()]+@[^\s@,;<>"()]+\.[^\s@,;<>"()]+$' then raise exception 'bad_email'; end if;
+  if digits = '' and em is null then raise exception 'contact_required'; end if;
+  if not (p_metro = any(c.metro_ids)) then raise exception 'unknown_city'; end if;
+  if p_yards is not null and not exists (select 1 from jj.dumpster_sizes where account_id = p_company and yards = p_yards) then raise exception 'bad_dumpster'; end if;
+  if p_needed is not null and (p_needed < current_date or p_needed > current_date + 365) then raise exception 'bad_date'; end if;
+  if exists (select 1 from jj.dumpster_leads where company_id = p_company and lower(name) = lower(trim(p_name)) and coalesce(phone, '') = digits and coalesce(email, '') = coalesce(em, '') and created_at > now() - interval '24 hours') then raise exception 'duplicate_request'; end if;
+  if (select count(*) from jj.dumpster_leads x where x.company_id <> p_company and x.created_at > now() - interval '24 hours' and lower(x.name) = lower(trim(p_name)) and coalesce(x.phone, '') = digits) >= 5 then raise exception 'too_many_requests'; end if;
+  insert into jj.dumpster_leads (company_id, name, phone, email, metro_id, yards, needed_by, message)
+    values (p_company, trim(p_name), nullif(digits, ''), em, p_metro, p_yards, p_needed, left(coalesce(p_msg, ''), 400)) returning * into l;
+  perform jj._enqueue(p_company, 'dumpster_lead', jsonb_build_object('lead_id', l.id, 'name', l.name, 'city', (select city from jj.metros where id = p_metro), 'yards', p_yards, 'needed_by', p_needed));
+  return l;
+end $$;
 
 -- ---------- accounts from the login provider, profile updates, plan changes ----------
 alter table jj.accounts add column if not exists last_visit timestamptz;

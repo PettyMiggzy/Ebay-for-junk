@@ -6,6 +6,9 @@ export const REMOTE = import.meta.env?.VITE_REMOTE === '1'
 
 export type ServerAccount = { id: string; email: string; name: string; role: string }
 
+export type ServerDumpster = { id: string; company: string; tagline: string; about: string; phone: string; website: string; metro_ids: string[]; delivery_cents: number; extra_day_cents: number; discount_ok: boolean; published?: boolean; sizes: { yards: number; price_cents: number; rental_days: number; included_tons: number }[] }
+export type ServerLead = { id: string; name: string; phone: string | null; email: string | null; metro_id: string; yards: number | null; needed_by: string | null; message: string | null; created_at: string }
+
 export class ApiFail extends Error {
   constructor(public status: number, public code: string, message: string) {
     super(message)
@@ -33,7 +36,7 @@ async function call<T>(path: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE', 
 export const auth = {
   status: () => call<{ enabled: boolean; signedIn: boolean }>('/auth/status', 'GET'),
   login: (email: string, password: string) => call<{ account: ServerAccount }>('/auth/login', 'POST', { email, password }),
-  signup: (b: { email: string; password: string; name: string; role: 'customer' | 'hauler' | 'commercial'; metro_id: string; radius_mi?: number; alerts: boolean; terms_version: string }) =>
+  signup: (b: { email: string; password: string; name: string; role: 'customer' | 'hauler' | 'commercial' | 'dumpster'; metro_id: string; radius_mi?: number; alerts: boolean; terms_version: string }) =>
     call<{ account: ServerAccount }>('/auth/signup', 'POST', { ...b, terms: true }),
   verify: (token: string) => call<{ verified: boolean }>('/auth/verify', 'POST', { token }),
   resend: () => call<{ sent: boolean }>('/auth/resend', 'POST', {}),
@@ -63,6 +66,11 @@ export const market = {
   profile: (b: Record<string, unknown>) => call('/me', 'PUT', b),
   contact: (id: string) => call<{ contact: { counterpart: string; name: string; phone: string | null; email: string | null } }>(job(id) + '/contact', 'GET'),
   haulerProfile: (b: Record<string, unknown>) => call('/me/hauler', 'PUT', b),
+  dumpsters: (q: { metro?: string; yards?: number } = {}) => call<{ companies: ServerDumpster[] }>('/dumpsters' + (q.metro || q.yards ? `?${new URLSearchParams({ ...(q.metro ? { metro: q.metro } : {}), ...(q.yards ? { yards: String(q.yards) } : {}) })}` : ''), 'GET'),
+  dumpster: (id: string) => call<{ company: ServerDumpster }>(`/dumpsters/${id}`, 'GET'),
+  dumpsterLead: (id: string, b: { name: string; phone: string; email: string; metro_id: string; yards: number; needed_by: string | null; message: string }) => call(`/dumpsters/${id}/leads`, 'POST', b),
+  myDumpster: () => call<{ company: ServerDumpster | null; leads: ServerLead[] }>('/me/dumpster', 'GET'),
+  saveMyDumpster: (b: unknown) => call<{ company: ServerDumpster | null; leads: ServerLead[] }>('/me/dumpster', 'PUT', b),
   areas: (areas: { metro_id: string; radius_mi: number }[]) => call('/me/areas', 'PUT', { areas }),
   channel: (channel: 'email' | 'sms', enabled: boolean, address: string) => call('/me/channels', 'PUT', { channel, enabled, address, consent_text: ALERT_TEXT }),
   addSearch: (b: Record<string, unknown>) => call('/me/searches', 'POST', b),

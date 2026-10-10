@@ -520,7 +520,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       },
       setRole: (role) => {
         const p = sref.current.profile!
-        if (REMOTE && role !== 'dumpster') run(market.profile({ role }))
+        if (REMOTE) run(market.profile({ role }))
         dispatch({ t: 'profile', patch: { role, ...(role === 'dumpster' && !p.dumpster ? { dumpster: { id: 'me', company: p.company || p.name, tagline: '', about: '', phone: '', website: '', metros: [p.metroId], sizes: defaultSizes(), delivery: 0, extraDay: 15, published: false } } : {}) } })
       },
       setTier: (tier) => {

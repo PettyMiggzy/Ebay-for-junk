@@ -1,0 +1,97 @@
+/** Dumpster partners on the server: free launch, phone shown only with the 10% discount deal, quote requests, abuse limits. */
+import assert from 'node:assert/strict'
+import { before, test } from 'node:test'
+import type { Db } from '../api/_lib/db.js'
+import { setDb } from '../api/_lib/db.js'
+import * as svc from '../api/_lib/service.js'
+import { render } from '../api/_lib/mail.js'
+import { err, freshDb } from './helpers.js'
+
+let db: Db
+let pg: Awaited<ReturnType<typeof freshDb>>['pg']
+const ids: Record<string, string> = {}
+const acct = async (k: string, role: string) => { ids[k] = (await pg.query<{ id: string }>('insert into jj.accounts (email,name,role,tier,metro_id) values ($1,$2,$3,$4,$5) returning id', [`${k}@t.dev`, k, role, 'free', 'dal'])).rows[0].id }
+const page = (extra: Record<string, unknown> = {}) => ({
+  company: 'Lone Star Roll-Offs', tagline: 'Same day', about: 'Roll-offs', phone: '(214) 555-0101', website: 'example.com', metro_ids: ['dal'],
+  sizes: [{ yards: 20, price_cents: 35000, rental_days: 7, included_tons: 2 }], delivery_cents: 0, extra_day_cents: 1500, published: true, discount_ok: true, ...extra,
+})
+const free = (on: boolean) => pg.query("update jj.settings set value=$1 where key='launch_free'", [on ? '1' : '0'])
+
+before(async () => {
+  ;({ pg, db } = await freshDb())
+  setDb(db)
+  await acct('co', 'dumpster'); await acct('co2', 'dumpster'); await acct('cust', 'customer'); await acct('hauler', 'hauler')
+})
+
+test('only dumpster accounts can save a company page, and bad input is refused', async () => {
+  assert.equal(await err(svc.saveDumpster(db, ids.cust, page())), 'not_dumpster')
+  assert.equal(await err(svc.saveDumpster(db, ids.hauler, page())), 'not_dumpster')
+  for (const bad of [page({ company: 'x' }), page({ sizes: [{ yards: 25, price_cents: 35000, rental_days: 7, included_tons: 2 }] }), page({ sizes: [{ yards: 20, price_cents: 1, rental_days: 7, included_tons: 2 }] }),
+    page({ sizes: [{ yards: 20, price_cents: 35000, rental_days: 7, included_tons: 2 }, { yards: 20, price_cents: 36000, rental_days: 7, included_tons: 2 }] }), page({ metro_ids: ['nope'] }), page({ phone: '123' }),
+    page({ delivery_cents: -5 }), page({ sizes: 'x' }), page({ metro_ids: [] }), page({ sizes: [] })]) {
+    assert.notEqual(await err(svc.saveDumpster(db, ids.co, bad as any)), 'NO_ERROR')
+  }
+  assert.equal((await pg.query<any>('select count(*)::int n from jj.dumpster_companies')).rows[0].n, 0)
+})
+
+test('publishing: free during the launch; after it, only with the 10% discount deal', async () => {
+  await free(true)
+  assert.equal(await err(svc.saveDumpster(db, ids.co, page({ discount_ok: false }))), 'NO_ERROR')
+  await free(false)
+  assert.equal(await err(svc.saveDumpster(db, ids.co2, page({ discount_ok: false }))), 'dumpster_plan_required')
+  assert.equal(await err(svc.saveDumpster(db, ids.co2, page({ discount_ok: true, phone: '' }))), 'dumpster_phone_required')
+  assert.equal(await err(svc.saveDumpster(db, ids.co2, page({ discount_ok: true }))), 'NO_ERROR')
+  await free(true)
+})
+
+test('the phone number is public only for companies that agreed to the discount; drafts are hidden', async () => {
+  const list = (await svc.listDumpsters(db, {})) as any[]
+  const noDisc = list.find((c) => c.id === ids.co), disc = list.find((c) => c.id === ids.co2)
+  assert.equal(noDisc.phone, '', 'no discount, no phone'); assert.equal(disc.phone, '2145550101'); assert.equal(disc.discount_ok, true)
+  await svc.saveDumpster(db, ids.co2, page({ published: false }))
+  assert.equal(((await svc.listDumpsters(db, {})) as any[]).some((c) => c.id === ids.co2), false, 'a draft is not listed')
+  assert.equal(await err(svc.getDumpster(db, ids.co2)), 'That company is not listed.')
+  await svc.saveDumpster(db, ids.co2, page())
+  assert.equal(((await svc.listDumpsters(db, { metro: 'hou' })) as any[]).length, 0)
+  assert.equal(((await svc.listDumpsters(db, { yards: 15 })) as any[]).length, 0)
+  assert.equal(((await svc.listDumpsters(db, { metro: 'dal', yards: 20 })) as any[]).length, 2)
+})
+
+test('quote requests: signed-in people only, valid city and size, a way to reach them, no duplicates or spam, only the company sees them', async () => {
+  await pg.query('delete from jj.notification_queue')
+  await pg.query("insert into jj.channels (account_id, channel, address, enabled) values ($1,'email','co2@t.dev',true)", [ids.co2])
+  const ok = { name: 'Dana', phone: '', email: 'dana@x.com', metro_id: 'dal', yards: 20, message: 'Kitchen remodel' }
+  for (const bad of [{ ...ok, name: 'D' }, { ...ok, email: 'a@b.com,c@d.com' }, { ...ok, email: '', phone: '' }, { ...ok, phone: '12', email: '' }, { ...ok, metro_id: 'hou' }, { ...ok, yards: 30 }, { ...ok, needed_by: '2001-01-01' }]) {
+    assert.notEqual(await err(svc.addDumpsterLead(db, ids.cust, ids.co2, bad)), 'NO_ERROR', JSON.stringify(bad))
+  }
+  assert.equal(await err(svc.addDumpsterLead(db, ids.cust, ids.co2, ok)), 'NO_ERROR')
+  assert.equal(await err(svc.addDumpsterLead(db, ids.cust, ids.co2, ok)), 'duplicate_request')
+  assert.equal(await err(svc.addDumpsterLead(db, ids.co2, ids.co2, ok)), 'own_listing')
+  await svc.saveDumpster(db, ids.co2, page({ published: false }))
+  assert.equal(await err(svc.addDumpsterLead(db, ids.cust, ids.co2, { ...ok, name: 'Eve' })), 'company_not_found', 'drafts take no requests')
+  await svc.saveDumpster(db, ids.co2, page())
+  // the company sees its own requests with the contact details; nobody else's list shows them
+  const mine = (await svc.myDumpster(db, ids.co2)) as any
+  assert.equal(mine.leads.length, 1); assert.equal(mine.leads[0].email, 'dana@x.com'); assert.equal(mine.leads[0].phone, null)
+  assert.equal(((await svc.myDumpster(db, ids.co)) as any).leads.length, 0)
+  assert.equal(((await svc.myDumpster(db, ids.cust)) as any).company, null)
+  // the company is alerted, without the customer's contact details in the email
+  const q = (await pg.query<any>("select payload from jj.notification_queue where kind='dumpster_lead'")).rows
+  assert.equal(q.length, 1)
+  const m = render('dumpster_lead', q[0].payload, { site: 'https://s.test', name: 'JJ' })!
+  assert.match(m.subject, /Dana/); assert.doesNotMatch(m.text, /dana@x\.com/)
+  // one person cannot carpet-bomb every company
+  for (let i = 0; i < 6; i++) {
+    await acct(`c${i}`, 'dumpster'); await svc.saveDumpster(db, ids[`c${i}`], page({ company: `Co ${i}` }))
+  }
+  let blocked = 0
+  for (let i = 0; i < 6; i++) if ((await err(svc.addDumpsterLead(db, ids.cust, ids[`c${i}`], { ...ok, name: 'Bulk Bob', email: '', phone: '2145550199' }))) === 'too_many_requests') blocked++
+  assert.ok(blocked >= 1, 'more than 5 companies in a day is refused')
+})
+
+test('a dumpster company can sign up directly', async () => {
+  const signup = (await import('../api/auth/signup.js')).POST
+  const r = await signup(new Request('http://site.test/api/auth/signup', { method: 'POST', headers: { 'content-type': 'application/json', host: 'site.test', origin: 'http://site.test', 'x-forwarded-for': '77.1.1.1' }, body: JSON.stringify({ email: 'newco@example.com', password: 'a decent long password', name: 'New Co Rentals', terms: true, role: 'dumpster', metro_id: 'dal' }) }))
+  assert.equal(r.status, 201)
+  assert.equal((await pg.query<any>("select role from jj.accounts where email='newco@example.com'")).rows[0].role, 'dumpster')
+})

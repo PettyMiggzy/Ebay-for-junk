@@ -1,9 +1,11 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { DEMO } from '../lib/demo'
 import { DUMPSTERS, DUMPSTER_YARDS, METROS, metroById } from '../lib/data'
 import { DUMPSTER_DISCLAIMER } from '../lib/legal'
 import { useApp } from '../lib/store'
+import { market, REMOTE } from '../lib/api'
+import { dumpFromServer } from '../lib/dumpMap'
 import type { DumpsterPage } from '../lib/types'
 import { useSeo } from '../lib/seo'
 import { money } from '../lib/util'
@@ -23,6 +25,7 @@ function Card({ d }: { d: DumpsterPage }) {
         <span className="chip good sm">from {money(from)}</span>
       </div>
       <p className="dim sm clamp">{d.tagline || d.about}</p>
+      {d.discountOk && <span className="chip good sm">10% off for Junk Junkies customers</span>}
       <div className="row wrap gap">{d.metros.map((m) => <span key={m} className="pill"><Icon n="pin" s={13} /> {metroById(m).city}, {metroById(m).region}</span>)}</div>
       <div className="row wrap gap">{d.sizes.map((s) => <span key={s.yd} className="chip sm">{s.yd} yd</span>)}</div>
       <Link className="btn" to={`/dumpsters/${d.id}`}>View and get a quote</Link>
@@ -30,10 +33,23 @@ function Card({ d }: { d: DumpsterPage }) {
   )
 }
 
+/** Connected mode: the real companies from the server. The demo keeps its sample companies. */
+function useServerDumpsters(): DumpsterPage[] | null {
+  const [list, setList] = useState<DumpsterPage[] | null>(REMOTE ? null : [])
+  useEffect(() => {
+    if (!REMOTE) return
+    let live = true
+    market.dumpsters().then((r) => { if (live) setList(r.companies.map(dumpFromServer)) }).catch(() => { if (live) setList([]) })
+    return () => { live = false }
+  }, [])
+  return list
+}
+
 export default function Dumpsters() {
   const { profile } = useApp()
+  const server = useServerDumpsters()
   useSeo('Dumpster rental near you', 'Compare roll-off dumpster rental companies by city and size across the USA and Canada. Request a quote in minutes.')
-  const all = allDumpsters(profile?.dumpster)
+  const all = REMOTE ? server ?? [] : allDumpsters(profile?.dumpster)
   const [metro, setMetro] = useState('')
   const [yd, setYd] = useState('')
   const metros = useMemo(() => METROS.filter((m) => all.some((d) => d.metros.includes(m.id))), [all])
@@ -41,8 +57,8 @@ export default function Dumpsters() {
   return (
     <div>
       <h1 className="stencil title">Dumpster rentals</h1>
-      <p className="dim">Find a roll-off dumpster company near you, compare sizes and prices, and request a quote. Rental companies get their own page on Junk Junkies.</p>
-      <div className="row gap wrap"><Link className="btn" to={profile?.guest ? '/join' : '/account'}>List your dumpster company · $99.99/mo</Link><Link className="btn ghost" to="/pricing">See pricing</Link></div>
+      <p className="dim">Find a roll-off dumpster company near you, compare sizes and prices, and request a quote. Rental companies get their own page on Junk Junkies. It is free while we launch, and companies that give Junk Junkies customers 10% off show their phone number.</p>
+      <div className="row gap wrap"><Link className="btn" to={profile?.guest ? '/join' : '/account'}>List your dumpster company · free</Link><Link className="btn ghost" to="/pricing">See pricing</Link></div>
       <Stripe />
       <div className="filters four">
         <label className="fl">City<select value={metro} onChange={(e) => setMetro(e.target.value)}><option value="">All cities</option>{metros.map((m) => <option key={m.id} value={m.id}>{m.city}, {m.region}</option>)}</select></label>
@@ -56,17 +72,29 @@ export default function Dumpsters() {
 
 export function DumpsterProfile() {
   const { id } = useParams()
-  const { profile, submitLead } = useApp()
-  const d = allDumpsters(profile?.dumpster).find((x) => x.id === id) ?? (id === 'me' ? profile?.dumpster : undefined)
+  const { profile, submitLead, toast } = useApp()
+  const server = useServerDumpsters()
+  const d = REMOTE ? server?.find((x) => x.id === id) : allDumpsters(profile?.dumpster).find((x) => x.id === id) ?? (id === 'me' ? profile?.dumpster : undefined)
   useSeo(d ? `${d.company} dumpster rental` : 'Dumpster rental', d ? `${d.company}: ${d.tagline || 'roll-off dumpster rental'}. See sizes, prices and service areas, and request a quote.` : 'Dumpster rental')
   const [f, setF] = useState({ name: '', phone: '', email: '', metroId: d?.metros[0] ?? 'dal', size: d?.sizes[0]?.yd ?? 20, start: '', message: '' })
   const [sent, setSent] = useState(false)
   const [err, setErr] = useState('')
+  if (REMOTE && server === null) return <div className="card empty"><p className="dim">Loading…</p></div>
   if (!d) return <div className="card empty"><h3 className="stencil">Company not found</h3><Link className="btn" to="/dumpsters">All dumpster rentals</Link></div>
   const send = (e: React.FormEvent) => {
     e.preventDefault()
-    if (f.name.trim().length < 2 || f.phone.replace(/\D/g, '').length < 10) return setErr('Add your name and a 10-digit phone number.')
+    const hasPhone = f.phone.replace(/\D/g, '').length >= 10
+    if (f.name.trim().length < 2) return setErr('Add your name.')
+    if (f.phone.trim() && !hasPhone) return setErr('Enter a full phone number, or leave it blank and use email.')
+    if (!hasPhone && !(REMOTE ? f.email.trim() || profile?.email : f.email.trim())) return setErr('Add a phone number or an email so the company can reach you.')
     setErr('')
+    if (REMOTE) {
+      if (profile?.guest) return setErr('Sign in or create a free account to request a quote.')
+      market.dumpsterLead(d.id, { name: f.name.trim(), phone: f.phone.trim(), email: (f.email.trim() || profile?.email) ?? '', metro_id: f.metroId, yards: Number(f.size), needed_by: f.start || null, message: f.message.trim() })
+        .then(() => setSent(true))
+        .catch((ex) => { setErr((ex as Error).message); toast((ex as Error).message, 'warn') })
+      return
+    }
     submitLead({ dumpsterId: d.id, name: f.name.trim(), phone: f.phone.trim(), email: f.email.trim(), metroId: f.metroId, size: Number(f.size), start: f.start, message: f.message.trim() })
     setSent(true)
   }
@@ -85,6 +113,7 @@ export function DumpsterProfile() {
               <tbody>{d.sizes.map((s) => <tr key={s.yd}><td><b>{s.yd} yard</b></td><td className="num">{money(s.price)}</td><td>{s.days}</td><td>{s.tons}</td></tr>)}</tbody></table>
             <p className="dim sm">Delivery: {d.delivery ? money(d.delivery) : 'included'} · Extra day: {money(d.extraDay)}. Prices are set by the company and may change. Confirm the final price, weight limits and any permit needs with the company.</p>
           </div>
+          {d.discountOk && <div className="status ok">10% off for Junk Junkies customers. Tell {d.company} you found them here when you book. This company agreed to give Junk Junkies customers 10% off the price on this page.  Email us if they do not.</div>}
           <div className="row wrap gap">{d.phone && <a className="chip good" href={`tel:${d.phone.replace(/[^\d+]/g, '')}`}>{d.phone}</a>}{d.website && <span className="chip">{d.website}</span>}</div>
           <p className="dim xs">{DUMPSTER_DISCLAIMER}</p>
         </section>
@@ -93,8 +122,8 @@ export function DumpsterProfile() {
           {sent ? <div className="status ok">Request sent to {d.company}. They will contact you directly.</div> : (
             <form className="form" onSubmit={send} noValidate>
               <label>Your name<input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} maxLength={60} /></label>
-              <label>Phone<input inputMode="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} placeholder="(555) 123-4567" /></label>
-              <label>Email (optional)<input type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></label>
+              <label>Phone (optional)<input inputMode="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} placeholder="(555) 123-4567" /></label>
+              <label>Email{REMOTE ? ' (we use your account email if blank)' : ' (optional)'}<input type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></label>
               <div className="two">
                 <label>City<select value={f.metroId} onChange={(e) => setF({ ...f, metroId: e.target.value })}>{d.metros.map((m) => <option key={m} value={m}>{metroById(m).city}</option>)}</select></label>
                 <label>Size<select value={f.size} onChange={(e) => setF({ ...f, size: Number(e.target.value) })}>{d.sizes.map((s) => <option key={s.yd} value={s.yd}>{s.yd} yard</option>)}</select></label>
@@ -102,6 +131,7 @@ export function DumpsterProfile() {
               <label>Needed by<input type="date" value={f.start} onChange={(e) => setF({ ...f, start: e.target.value })} /></label>
               <label>What are you tossing?<textarea rows={3} value={f.message} onChange={(e) => setF({ ...f, message: e.target.value })} maxLength={400} /></label>
               {err && <div className="err" role="alert">{err}</div>}
+              {REMOTE && profile?.guest && <p className="dim sm">You need a free account to send a request. <Link to="/join">Sign in or create one</Link>.</p>}
               <button className="btn lg" type="submit">Send request</button>
               <p className="dim xs">Your details go to this company so they can contact you. See our <Link to="/privacy">Privacy Policy</Link>.</p>
             </form>

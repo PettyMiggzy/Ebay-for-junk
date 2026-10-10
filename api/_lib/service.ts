@@ -220,6 +220,38 @@ export async function setAreas(db: Db, id: string, b: Record<string, unknown>) {
   return await db.query('select * from jj.set_service_areas($1,$2::jsonb)', [id, JSON.stringify(b.areas)])
 }
 
+// ---------- dumpster companies ----------
+const DUMP_SQL = `select p.id, p.company, p.tagline, p.about, p.phone, p.website, p.metro_ids, p.delivery_cents, p.extra_day_cents, p.discount_ok,
+  coalesce((select json_agg(json_build_object('yards', s.yards, 'price_cents', s.price_cents, 'rental_days', s.rental_days, 'included_tons', s.included_tons) order by s.yards) from jj.dumpster_sizes s where s.account_id = p.id), '[]'::json) as sizes
+  from jj.dumpster_public p`
+export const listDumpsters = (db: Db, q: { metro?: string | null; yards?: number | null }) =>
+  db.query(`${DUMP_SQL} where ($1::text is null or $1 = any(p.metro_ids)) and ($2::int is null or exists (select 1 from jj.dumpster_sizes s where s.account_id = p.id and s.yards = $2)) order by p.discount_ok desc, p.company limit 100`, [q.metro || null, q.yards || null])
+export async function getDumpster(db: Db, id: string) {
+  const r = (await db.query(`${DUMP_SQL} where p.id = $1`, [id]))[0]
+  if (!r) throw new ApiError(404, 'company_not_found', 'That company is not listed.')
+  return r
+}
+/** The company's own page (even as a draft) and the quote requests sent to it. */
+export async function myDumpster(db: Db, id: string) {
+  const c = (await db.query(`select c.account_id as id, c.company, c.tagline, c.about, c.phone, c.website, c.metro_ids, c.delivery_cents, c.extra_day_cents, c.published, c.discount_ok,
+    coalesce((select json_agg(json_build_object('yards', s.yards, 'price_cents', s.price_cents, 'rental_days', s.rental_days, 'included_tons', s.included_tons) order by s.yards) from jj.dumpster_sizes s where s.account_id = c.account_id), '[]'::json) as sizes
+    from jj.dumpster_companies c where c.account_id = $1`, [id]))[0] ?? null
+  const leads = c ? await db.query('select id, name, phone, email, metro_id, yards, needed_by, message, created_at from jj.dumpster_leads where company_id = $1 order by created_at desc limit 200', [id]) : []
+  return { company: c, leads }
+}
+export async function saveDumpster(db: Db, id: string, b: Record<string, unknown>) {
+  await db.query('select * from jj.save_dumpster($1,$2::jsonb)', [id, JSON.stringify(b)])
+  return myDumpster(db, id)
+}
+export async function addDumpsterLead(db: Db, accountId: string, companyId: string, b: Record<string, unknown>) {
+  await requireVerified(db, accountId)
+  const t = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : null)
+  const yards = typeof b.yards === 'number' && Number.isInteger(b.yards) ? b.yards : null
+  const needed = typeof b.needed_by === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(b.needed_by) ? b.needed_by : null
+  const r = await db.query('select * from jj.add_dumpster_lead($1,$2,$3,$4,$5,$6,$7,$8,$9)', [accountId, companyId, t(b.name, 60), t(b.phone, 30), t(b.email, 120), t(b.metro_id, 10), yards, needed, t(b.message, 400)])
+  return { id: r[0].id }
+}
+
 export async function updateMe(db: Db, id: string, b: Record<string, unknown>) {
   // tier is never accepted from the client; only the billing webhook can change a plan
   const s = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : null)

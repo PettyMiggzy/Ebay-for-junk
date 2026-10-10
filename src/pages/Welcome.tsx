@@ -30,7 +30,7 @@ export default function Welcome() {
           <button type="button" className={`pick ${role === 'hauler' ? 'on' : ''}`} onClick={() => setRole('hauler')}><b className="stencil">I haul junk</b><span className="dim sm">Browse and bid on jobs</span></button>
           <button type="button" className={`pick ${role === 'customer' ? 'on' : ''}`} onClick={() => setRole('customer')}><b className="stencil">I have junk</b><span className="dim sm">Post it and get bids</span></button>
           <button type="button" className={`pick ${role === 'commercial' ? 'on' : ''}`} onClick={() => setRole('commercial')}><b className="stencil">I run a business</b><span className="dim sm">Builders, property managers, offices</span></button>
-          <button type="button" className={`pick ${role === 'dumpster' ? 'on' : ''}`} onClick={() => setRole('dumpster')}><b className="stencil">I rent dumpsters</b><span className="dim sm">Get your own page, $99.99/mo</span></button>
+          <button type="button" className={`pick ${role === 'dumpster' ? 'on' : ''}`} onClick={() => setRole('dumpster')}><b className="stencil">I rent dumpsters</b><span className="dim sm">Get your own page, free to start</span></button>
         </div>
         <label>Your name or company<input value={name} onChange={(e) => setName(e.target.value)} placeholder={role === 'hauler' ? 'e.g. Big Tex Hauling' : 'e.g. Jordan'}  maxLength={40} required /></label>
         {(role === 'commercial' || role === 'dumpster') && (

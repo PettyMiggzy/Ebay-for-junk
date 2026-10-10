@@ -188,7 +188,7 @@ test('password hashing: salted, verifies, and never accepts a different password
 test('sign-up cannot pick a powerful role or break the alerts opt-in', async () => {
   let n = 0
   const ip = () => ({ 'x-forwarded-for': `8.7.6.${n++}` })
-  for (const role of ['admin', 'dumpster', 'Hauler', '', null, 7, ['hauler'], { a: 1 }]) {
+  for (const role of ['admin', 'Hauler', '', null, 7, ['hauler'], { a: 1 }]) {
     const r = await call(signupRoute, 'POST', '/api/auth/signup', { ...good, email: `role${n}@example.com`, role }, ip())
     assert.equal((await r.json()).error, 'bad_role', `role ${JSON.stringify(role)} must be refused`)
   }

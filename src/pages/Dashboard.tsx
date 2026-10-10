@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { effectiveTier, ANYWHERE, DUMPSTER_YARDS, METROS, REGIONS, TIERS, metroById, tierRank } from '../lib/data'
 import type { Listing } from '../lib/types'
@@ -11,22 +11,44 @@ import { Countdown, LaunchNote, Locked, Ring, Stripe, TierBadge } from '../compo
 import { lazy, Suspense } from 'react'
 const MapView = lazy(() => import('../components/MapView'))
 import Icon from '../components/Icon'
-import { REMOTE } from '../lib/api'
+import { market, REMOTE } from '../lib/api'
+import { dumpFromServer, dumpToServer, leadFromServer } from '../lib/dumpMap'
+import type { Lead } from '../lib/types'
 import { LAUNCH_FREE } from '../lib/launch'
 import { CustomerDashboard, NewNearYou, PickupSchedule } from './dashParts'
 import { Stars } from '../components/ui'
 
 function DumpsterDash() {
-  const { state, profile, now, saveDumpster } = useApp()
-  const [d, setD] = useState(profile!.dumpster!)
-  const leads = state.leads.filter((l) => l.dumpsterId === 'me')
+  const { state, profile, now, saveDumpster, toast } = useApp()
+  const blank = { id: 'me', company: profile!.company || profile!.name, tagline: '', about: '', phone: profile!.phone || '', website: '', metros: [profile!.metroId], sizes: [], delivery: 0, extraDay: 0, published: false, discountOk: false }
+  const [d, setD] = useState(profile!.dumpster ?? blank)
+  const [serverLeads, setServerLeads] = useState<Lead[]>([])
+  const [ready, setReady] = useState(!REMOTE)
+  // connected mode: the page and its quote requests live on the server
+  useEffect(() => {
+    if (!REMOTE) return
+    let live = true
+    market.myDumpster().then((r) => {
+      if (!live) return
+      if (r.company) setD(dumpFromServer(r.company))
+      setServerLeads(r.leads.map((l) => leadFromServer(l, r.company?.id ?? 'me')))
+      setReady(true)
+    }).catch(() => { if (live) setReady(true) })
+    return () => { live = false }
+  }, [])
+  const save = () => {
+    if (!REMOTE) return saveDumpster(d)
+    market.saveMyDumpster(dumpToServer(d)).then((r) => { if (r.company) setD(dumpFromServer(r.company)); toast(d.published ? 'Saved. Your page is live.' : 'Saved as a draft', 'ok') }).catch((ex) => toast((ex as Error).message, 'warn'))
+  }
+  const leads = REMOTE ? serverLeads : state.leads.filter((l) => l.dumpsterId === 'me')
+  if (!ready) return <div className="card empty"><p className="dim">Loading…</p></div>
   const setSize = (yd: number, on: boolean, patch: Partial<{ price: number; days: number; tons: number }> = {}) =>
     setD((x) => ({ ...x, sizes: on ? (x.sizes.some((s) => s.yd === yd) ? x.sizes.map((s) => (s.yd === yd ? { ...s, ...patch } : s)) : [...x.sizes, { yd, price: 300 + yd * 8, days: 7, tons: 2, ...patch }].sort((a, b) => a.yd - b.yd)) : x.sizes.filter((s) => s.yd !== yd) }))
   const flip = (m: string) => setD((x) => ({ ...x, metros: x.metros.includes(m) ? x.metros.filter((y) => y !== m) : [...x.metros, m] }))
   return (
     <div className="dash">
-      <div className="row between wrap"><div><h1 className="stencil title">{d.company}</h1><div className="dim">Dumpster partner page</div></div><Link className="btn ghost" to="/dumpsters/me">Preview my page</Link></div>
-      <div className="card"><b className="stencil">Partner listing · $99.99/mo</b><p className="dim sm">Your own page on Junk Junkies with your service areas, sizes, prices and quote requests. Billing opens at launch. For now you can build and publish your page in the preview.</p></div>
+      <div className="row between wrap"><div><h1 className="stencil title">{d.company}</h1><div className="dim">Dumpster partner page</div></div><Link className="btn ghost" to={REMOTE ? `/dumpsters/${profile!.id}` : '/dumpsters/me'}>Preview my page</Link></div>
+      <div className="card"><b className="stencil">Partner listing · free while we launch</b><p className="dim sm">Your own page on Junk Junkies with your service areas, sizes, prices and quote requests. Give Junk Junkies customers 10% off and your phone number shows on your page. Without the discount your page shows no phone number, and once paid plans start (with notice, by email) the partner fee is $99.99/mo.</p></div>
       <section className="stats">
         <div className="card"><div className="dim xs stencil">STATUS</div><div className="huge num">{d.published ? 'LIVE' : 'DRAFT'}</div></div>
         <div className="card"><div className="dim xs stencil">QUOTE REQUESTS</div><div className="huge num">{leads.length}</div></div>
@@ -66,8 +88,9 @@ function DumpsterDash() {
           })}
         </div>
         <div className="two"><label>Delivery fee $ (0 = included)<input inputMode="numeric" value={d.delivery} onChange={(e) => setD({ ...d, delivery: Number(e.target.value.replace(/\D/g, '')) })} /></label><label>Extra day $<input inputMode="numeric" value={d.extraDay} onChange={(e) => setD({ ...d, extraDay: Number(e.target.value.replace(/\D/g, '')) })} /></label></div>
+        <label className="agree"><input type="checkbox" checked={!!d.discountOk} onChange={(e) => setD({ ...d, discountOk: e.target.checked })} /> <span>I agree to give Junk Junkies customers <b>10% off</b> the prices on this page. My phone number is then shown on my page. (Without this, your page shows no phone number, and once paid plans start the partner fee is $99.99/mo.)</span></label>
         <label className="agree"><input type="checkbox" checked={d.published} onChange={(e) => setD({ ...d, published: e.target.checked })} /> <span>Publish my page so customers can find it</span></label>
-        <button className="btn lg" onClick={() => saveDumpster(d)}>Save page</button>
+        <button className="btn lg" onClick={save}>Save page</button>
       </section>
     </div>
   )
@@ -297,7 +320,7 @@ export default function Dashboard() {
       </div>
     )
   }
-  if (profile!.role === 'dumpster' && profile!.dumpster) return <DumpsterDash />
+  if (profile!.role === 'dumpster' && (profile!.dumpster || REMOTE)) return <DumpsterDash />
   if (profile!.role === 'commercial') return <BusinessDash />
   if (profile!.role === 'customer') return <CustomerDashboard />
   if (t === 'free') return <LookieLoo />

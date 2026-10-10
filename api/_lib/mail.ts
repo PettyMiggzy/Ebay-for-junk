@@ -72,9 +72,10 @@ export function render(kind: string, p: Record<string, any>, env: RenderEnv): { 
   switch (kind) {
     case 'new_job': subject = `New job near you: ${t}`; body = `A new job was posted in ${clean(p.city, 40)}: "${t}". The customer's price is ${money(p.price_cents)}.${day(p.pickup_on)}\n\nSee it and bid: ${job}`; break
     case 'outbid': subject = `You were outbid on ${t}`; body = `Someone bid ${money(p.new_low_cents)} on "${t}". Bid lower to get back in front.\n\n${job}`; break
-    case 'won': subject = `You won: ${t}`; body = `You are hired for "${t}" at ${money(p.amount_cents)}. Open the job to see the customer's phone number and the pickup day.\n\n${job}`; break
+    case 'won': subject = `You won: ${t}`; body = `You are hired for "${t}" at ${money(p.amount_cents)}. Open the job to see the customer's contact details and the pickup day.\n\n${job}`; break
     case 'new_bid': subject = `New bid on ${t}`; body = `A hauler bid ${money(p.amount_cents)} on "${t}".\n\nSee all bids and hire one: ${mine}`; break
-    case 'awarded': subject = `Your job is hired: ${t}`; body = `Your hauler is set for "${t}" at ${money(p.amount_cents)}. Open the job for their phone number.\n\n${mine}`; break
+    case 'awarded': subject = `Your job is hired: ${t}`; body = `Your hauler is set for "${t}" at ${money(p.amount_cents)}. Open the job for their contact details.\n\n${mine}`; break
+    case 'dumpster_lead': subject = `Dumpster quote request from ${clean(p.name, 60)}`; body = `${clean(p.name, 60)} asked for a quote${p.yards ? ` on a ${Number(p.yards)} yard dumpster` : ''} in ${clean(p.city, 40)}${p.needed_by ? `, needed by ${clean(p.needed_by, 10)}` : ''}.\n\nTheir contact details and message are on your dashboard:\n${env.site}/dashboard`; break
     case 'new_offer': subject = `Offer on ${t}`; body = `A hauler offered ${money(p.amount_cents)} for "${t}", which is above your price. Accept or decline it:\n\n${mine}`; break
     case 'offer_declined': subject = `Your offer was declined: ${t}`; body = `The customer declined your offer on "${t}". You can offer a higher amount or bid.\n\n${job}`; break
     case 'quiet': subject = `No bids yet on ${t}`; body = `Your job "${t}" at ${money(p.price_cents)} has no bids yet. A price near the going rate gets bids faster. You can raise your price any time before the first bid.\n\n${mine}`; break

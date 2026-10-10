@@ -115,7 +115,7 @@ test('signup as a hauler with email alerts: role is kept, consent wording is sto
   // alerts box not ticked: nothing is switched on
   await post({ email: 'noalerts@example.com', password: 'a decent long password', name: 'No Alerts', terms: true, role: 'hauler' }, '1.2.3.2')
   assert.equal((await pg.query<any>("select count(*)::int n from jj.channels c join jj.accounts a on a.id=c.account_id where a.email='noalerts@example.com'")).rows[0].n, 0)
-  for (const [role, ip] of [['dumpster', '1.2.3.3'], ['admin', '1.2.3.4'], [5, '1.2.3.5'], ["hauler'; --", '1.2.3.6']] as const) {
+  for (const [role, ip] of [['admin', '1.2.3.4'], [5, '1.2.3.5'], ["hauler'; --", '1.2.3.6']] as const) {
     const r = await post({ email: `r${ip}@example.com`, password: 'a decent long password', name: 'Bad Role', terms: true, role }, ip)
     assert.equal((await r.json()).error, 'bad_role', String(role))
   }

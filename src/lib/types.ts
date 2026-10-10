@@ -208,6 +208,8 @@ export interface DumpsterPage {
   delivery: number
   extraDay: number
   published: boolean
+  /** agreed to give Junk Junkies customers 10% off, which is what shows the phone number on the page */
+  discountOk?: boolean
 }
 
 export interface Lead {

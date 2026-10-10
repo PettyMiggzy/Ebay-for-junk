@@ -20,7 +20,7 @@ export default function SignIn() {
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
   const [showPw, setShowPw] = useState(false)
-  const [role, setRole] = useState<'customer' | 'hauler' | 'commercial'>('hauler')
+  const [role, setRole] = useState<'customer' | 'hauler' | 'commercial' | 'dumpster'>('hauler')
   const [metro, setMetro] = useState('dal')
   const [radius, setRadius] = useState(25)
   const [alerts, setAlerts] = useState(true)
@@ -77,6 +77,7 @@ export default function SignIn() {
               <button type="button" className={`pick ${role === 'hauler' ? 'on' : ''}`} onClick={() => setRole('hauler')}><b className="stencil">I haul junk</b><span className="dim sm">Browse and bid on jobs</span></button>
               <button type="button" className={`pick ${role === 'customer' ? 'on' : ''}`} onClick={() => setRole('customer')}><b className="stencil">I have junk</b><span className="dim sm">Post it and get bids</span></button>
               <button type="button" className={`pick ${role === 'commercial' ? 'on' : ''}`} onClick={() => setRole('commercial')}><b className="stencil">I run a business</b><span className="dim sm">Builders, property managers</span></button>
+              <button type="button" className={`pick ${role === 'dumpster' ? 'on' : ''}`} onClick={() => setRole('dumpster')}><b className="stencil">I rent dumpsters</b><span className="dim sm">Free page for your company</span></button>
             </div>
             <label>Your name or company<input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} required autoComplete="name" /></label>
             <CityPicker value={metro} onChange={setMetro} label={role === 'hauler' ? 'Your home city' : 'Your city'} />
