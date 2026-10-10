@@ -61,6 +61,40 @@ const SECURITY: Record<string, string> = {
 export const APP_ROUTE = /^\/(?:jobs|join|signin|verify|reset|post|dashboard|account|haulers|pricing|for-haulers|get-bids|dumpsters|terms|privacy|job\/[^/]+|my\/[^/]+|hauler\/[^/]+|dumpsters\/[^/]+|junk-removal\/[^/]+|dump-sites\/[^/]+)\/?$/
 export const isAppRoute = (pathname: string) => pathname === '/' || APP_ROUTE.test(pathname)
 
+const esc = (v: string) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+
+/**
+ * When someone shares a job link, the chat app or social site reads its preview from the page head without running any JavaScript.
+ * So for /job/<id> the server writes that job's title, short description and first photo into the head. Only public job fields are used
+ * (nothing about the person who posted it), and every value is HTML-escaped. Needs SITE_URL, because previews need absolute addresses.
+ */
+export async function jobPreviewHtml(html: string, db: Db, id: string, site: string): Promise<string> {
+  if (!site || !/^[0-9a-f-]{36}$/i.test(id)) return html
+  const r = (await db.query<{ title: string; description: string; city: string; region: string; get_it_now_cents: number; low_cents: number | null; photo: string | null; status: string }>(
+    `select l.title, l.description, m.city, m.region, l.get_it_now_cents, (select min(b.amount_cents) from jj.bids b where b.listing_id = l.id) as low_cents,
+            (select url from jj.listing_photos p where p.listing_id = l.id order by position limit 1) as photo, l.status
+       from jj.listings l join jj.metros m on m.id = l.metro_id where l.id = $1 and not l.hidden`, [id]).catch(() => []))[0]
+  if (!r) return html
+  const price = Math.round((r.low_cents ?? r.get_it_now_cents) / 100)
+  const title = `${r.title} in ${r.city}, ${r.region} | Junk Junkies`
+  const desc = `${r.status === 'open' ? `Haulers are bidding: now $${price}. ` : ''}${r.description.replace(/\s+/g, ' ').slice(0, 140)}`
+  const url = `${site}/job/${id}`
+  const image = r.photo ? (/^https?:\/\//.test(r.photo) ? r.photo : site + r.photo) : `${site}/img/og.jpg`
+  const swap = (h: string, re: RegExp, to: string) => h.replace(re, () => to)
+  let h = html
+  h = swap(h, /<title>[^<]*<\/title>/, `<title>${esc(title)}</title>`)
+  h = swap(h, /<meta name="description" content="[^"]*" \/>/, `<meta name="description" content="${esc(desc)}" />`)
+  h = swap(h, /<meta property="og:title" content="[^"]*" \/>/, `<meta property="og:title" content="${esc(title)}" />`)
+  h = swap(h, /<meta property="og:description" content="[^"]*" \/>/, `<meta property="og:description" content="${esc(desc)}" />`)
+  h = swap(h, /<meta property="og:url" content="[^"]*" \/>/, `<meta property="og:url" content="${esc(url)}" />`)
+  h = swap(h, /<meta property="og:image" content="[^"]*" \/>/, `<meta property="og:image" content="${esc(image)}" />`)
+  h = swap(h, /<meta name="twitter:title" content="[^"]*" \/>/, `<meta name="twitter:title" content="${esc(title)}" />`)
+  h = swap(h, /<meta name="twitter:description" content="[^"]*" \/>/, `<meta name="twitter:description" content="${esc(desc)}" />`)
+  h = swap(h, /<meta name="twitter:image" content="[^"]*" \/>/, `<meta name="twitter:image" content="${esc(image)}" />`)
+  h = swap(h, /<link rel="canonical" href="[^"]*" \/>/, `<link rel="canonical" href="${esc(url)}" />`)
+  return h
+}
+
 /**
  * One byte range from a Range header. null = no usable Range header (send the whole file); 'bad' = a range that starts past the end (416).
  * iPhones will not play a video unless the server answers byte-range requests, so the static files must support them.
@@ -179,7 +213,10 @@ export async function createApp(opts: AppOptions = {}): Promise<Server & { stopJ
       if (extname(url.pathname)) return send(res, 404, 'Not found', 'text/plain')
       const index = join(staticDir, 'index.html')
       if (!existsSync(index)) return send(res, 404, 'Website not built. Run npm run build first.', 'text/plain')
-      return send(res, isAppRoute(url.pathname) ? 200 : 404, method === 'HEAD' ? '' : await readFile(index), MIME['.html'], { 'cache-control': 'no-cache' })
+      let page = (await readFile(index)).toString('utf8')
+      const jm = /^\/job\/([^/]+)\/?$/.exec(url.pathname)
+      if (jm) page = await jobPreviewHtml(page, opts.db ?? getDb(), jm[1], (process.env.SITE_URL ?? '').replace(/\/$/, ''))
+      return send(res, isAppRoute(url.pathname) ? 200 : 404, method === 'HEAD' ? '' : page, MIME['.html'], { 'cache-control': 'no-cache' })
     } catch (e) {
       console.error('request failed', e instanceof Error ? e.message : e) // never send internals to the browser
       if (!res.headersSent) sendJson(res, 500, { error: 'server_error', message: 'Something went wrong on our side.' })

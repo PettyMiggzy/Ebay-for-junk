@@ -14,6 +14,7 @@ const P: Record<string, string> = {
   phone: 'M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z',
   bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4',
   truck: 'M2 6h11v10H2zM13 9h5l3 3v4h-8zM6 19a1.700 1.700 0 1 0 0-.1zM17 19a1.700 1.700 0 1 0 0-.1z',
+  share: 'M12 15V4M8 8l4-4 4 4M5 12v8h14v-8',
   chevron: 'M9 5l7 7-7 7',
   back: 'M15 5l-7 7 7 7',
   camera: 'M3 8h4l2-3h6l2 3h4v12H3zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',

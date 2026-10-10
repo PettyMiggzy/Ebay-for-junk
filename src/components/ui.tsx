@@ -216,3 +216,27 @@ export function LaunchNote() {
     </div>
   )
 }
+
+/** Share a job. Phones open their share sheet (Messages, Facebook, WhatsApp...); other browsers copy the link. */
+export function ShareButton({ l, label = 'Share this job' }: { l: Listing; label?: string }) {
+  const { toast } = useApp()
+  const share = async () => {
+    const url = `${location.origin}/job/${l.id}`
+    const text = `${l.title} in ${l.city}, ${l.region}. Haulers are bidding on Junk Junkies.`
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: l.title, text, url })
+        return
+      }
+    } catch (e) {
+      if ((e as Error).name === 'AbortError') return // they closed the share sheet
+    }
+    try {
+      await navigator.clipboard.writeText(url)
+      toast('Link copied. Paste it anywhere.', 'ok')
+    } catch {
+      toast(url, 'info') // clipboard blocked: show the link so it can be copied by hand
+    }
+  }
+  return <button type="button" className="btn ghost" onClick={share}><Icon n="share" s={16} /> {label}</button>
+}

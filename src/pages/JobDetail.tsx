@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { currentPrice, earlyLeft, isEarly, lowBid, useApp } from '../lib/store'
 import { ago, dur, money } from '../lib/util'
-import { Countdown, Modal, Stars, Stripe, TierBadge } from '../components/ui'
+import { Countdown, Modal, ShareButton, Stars, Stripe, TierBadge } from '../components/ui'
 import Icon from '../components/Icon'
 import { DISCLAIMER } from '../lib/legal'
 import { HaulerHiredPanel, PhonePrompt } from '../components/HiredPanels'
@@ -78,6 +78,7 @@ export default function JobDetail() {
             <div className="thumbs">{l.photos.map((p, i) => <button key={i} className={i === pic ? 'on' : ''} onClick={() => setPic(i)} aria-label={`Photo ${i + 1}`}><img src={p} alt="" /></button>)}</div>
           )}
           <h1 className="stencil title">{l.title}</h1>
+          <div className="row wrap gap"><ShareButton l={l} /></div>
           <div className="row wrap gap sm dim">
             <span className="pill"><Icon n="pin" s={14} /> {l.area} {l.city}, {l.region} · {Math.round(distance(l))} mi</span>
             {l.commercial && <span className="pill biz-pill">{l.commercial.company} · {l.commercial.recurring}</span>}<span className="pill">{l.category}</span><span className="pill">{l.size}</span><span className="pill">{l.access}</span>

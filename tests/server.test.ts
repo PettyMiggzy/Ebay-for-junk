@@ -6,7 +6,7 @@ import type { AddressInfo } from 'node:net'
 import { after, before, test } from 'node:test'
 import { driverFor, setDb } from '../api/_lib/db.js'
 import { readFileSync } from 'node:fs'
-import { createApp, isAppRoute, parseRange, safeFile } from '../server/index.js'
+import { createApp, isAppRoute, jobPreviewHtml, parseRange, safeFile } from '../server/index.js'
 import { freshDb } from './helpers.js'
 
 let base = ''
@@ -143,4 +143,24 @@ test('the site has a favicon, and crash reports are accepted quietly and cannot 
   }
   assert.equal((await fetch(base + '/api/client-error', { method: 'POST', body: 'not json at all' })).status, 200)
   assert.equal((await fetch(base + '/api/client-error')).status, 405)
+})
+
+test('a shared job link carries that job\'s title, price and photo for chat and social previews, escaped, and leaks nothing private', async () => {
+  const { pg, db } = await freshDb()
+  const owner = (await pg.query<{ id: string }>("insert into jj.accounts (email,name,role,tier,metro_id,radius_mi,phone) values ('owner-secret@t.dev','Secret Name','customer','free','hou',25,'7135550123') returning id")).rows[0].id
+  const l = (await pg.query<{ id: string }>(`insert into jj.listings (owner_id,title,description,category,size,access,metro_id,lat,lng,get_it_now_cents,floor_cents,early_until,ends_at)
+    values ($1,$2,'Old couch <b>at</b> the curb "easy" lift','Furniture','A few items','Curbside','hou',29.7,-95.3,20000,5000, now(), now() + interval '2 days') returning id`, [owner, 'Couch </title><script>alert(1)</script>'])).rows[0].id
+  await pg.query("insert into jj.listing_photos (listing_id, url, position) values ($1,'/uploads/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.jpg',0)", [l])
+  const tpl = readFileSync(new URL('../index.html', import.meta.url), 'utf8')
+  const out = await jobPreviewHtml(tpl, db, l, 'https://site.test')
+  assert.match(out, /<title>Couch &lt;\/title&gt;&lt;script&gt;alert\(1\)&lt;\/script&gt; in Houston, TX \| Junk Junkies<\/title>/)
+  assert.doesNotMatch(out, /<script>alert/)
+  assert.match(out, /og:image" content="https:\/\/site\.test\/uploads\/a{32}\.jpg"/)
+  assert.match(out, /rel="canonical" href="https:\/\/site\.test\/job\//); assert.match(out, /now \$200/)
+  assert.doesNotMatch(out, /Secret Name|owner-secret|7135550123/)
+  assert.equal(await jobPreviewHtml(tpl, db, l, ''), tpl, 'without SITE_URL there is nothing absolute to point at, so the page is left as is')
+  assert.equal(await jobPreviewHtml(tpl, db, 'not-an-id', 'https://site.test'), tpl)
+  assert.equal(await jobPreviewHtml(tpl, db, '00000000-0000-0000-0000-000000000000', 'https://site.test'), tpl, 'an unknown job gets the normal page')
+  await pg.query('update jj.listings set hidden = true where id = $1', [l])
+  assert.equal(await jobPreviewHtml(tpl, db, l, 'https://site.test'), tpl, 'a taken-down job shows no preview')
 })

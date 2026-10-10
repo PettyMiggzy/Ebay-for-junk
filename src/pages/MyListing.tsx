@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { useApp } from '../lib/store'
 import { OFFER_MIN_OVER, RAISE_MAX_MULT, pickupLabel, priceVerdict, suggestedPrice } from '../lib/data'
 import { ago, money } from '../lib/util'
-import { Countdown, Modal, Stars, Stripe, TierBadge } from '../components/ui'
+import { Countdown, Modal, ShareButton, Stars, Stripe, TierBadge } from '../components/ui'
 import { DISCLAIMER } from '../lib/legal'
 import { CustomerHiredPanel } from '../components/HiredPanels'
 
@@ -40,6 +40,7 @@ export default function MyListing() {
         <img className="mini" src={l.photos[0]} alt={l.title} />
         <div className="grow">
           <h1 className="stencil title">{l.title}</h1>
+          {l.status === 'open' && <div className="row wrap gap"><ShareButton l={l} label="Share to get more bids" /></div>}
           <div className="dim">{l.city}, {l.region} · Get It Now {money(l.getItNow)} · Pickup {pickupLabel(l.pickupOn).toLowerCase()}</div>
           <div className="row gap wrap">
             {l.autoAccept !== undefined && <span className="badge b-pro">AUTO-HIRE {money(l.autoAccept)}</span>}
