@@ -4,7 +4,8 @@ import { FEATURES, TIERS, TIER_ORDER, tierRank } from '../lib/data'
 import type { Tier } from '../lib/types'
 import { useApp } from '../lib/store'
 import { LaunchNote, Modal, Stripe } from '../components/ui'
-import { LAUNCH_FREE, subsStartLabel } from '../lib/launch'
+import { BILLING_OPEN, LAUNCH_FREE, subsStartLabel } from '../lib/launch'
+import { market, REMOTE } from '../lib/api'
 import { useSeo } from '../lib/seo'
 import { FeeCompare } from '../components/FeeCompare'
 import { Link } from 'react-router-dom'
@@ -19,6 +20,13 @@ export default function Pricing() {
   const go = (t: Tier) => {
     if (t === cur) return
     if (t === 'free') { setTier('free'); toast('Switched to Lookie-Loo', 'info'); return }
+    if (REMOTE) {
+      // connected mode: real payments through Stripe, only once the owner has opened paid plans
+      if (!BILLING_OPEN) return void toast('Paid plans open soon. Everything is free while we launch.', 'info')
+      if (profile?.guest) return void nav('/join')
+      if (t === 'hauler' || t === 'pro' || t === 'crew') market.checkout(t).then((r) => { window.location.href = r.url }).catch((e) => toast((e as Error).message, 'warn'))
+      return
+    }
     setPick(t)
   }
   return (
@@ -42,7 +50,7 @@ export default function Pricing() {
                   return <li key={f.label} className={ok ? '' : 'no'}><Icon n={ok ? 'check' : 'x'} s={16} c={ok ? 'var(--g)' : '#666'} /> {f.label}{f.detail?.[t] ? `: ${f.detail[t]}` : ''}</li>
                 })}
               </ul>
-              <button className={`btn lg ${t === cur ? 'ghost' : ''}`} onClick={() => go(t)} disabled={t === cur || LAUNCH_FREE}>{LAUNCH_FREE ? (t === 'free' || t === 'hauler' ? 'Free during launch' : `Starts ${subsStartLabel().startsWith('a date') ? 'later' : subsStartLabel()}`) : t === cur ? 'Current plan' : t === 'free' ? 'Stay free' : `Subscribe · $${T.price}/mo`}</button>
+              <button className={`btn lg ${t === cur ? 'ghost' : ''}`} onClick={() => go(t)} disabled={t === cur || LAUNCH_FREE || (REMOTE && !BILLING_OPEN && t !== 'free')}>{LAUNCH_FREE ? (t === 'free' || t === 'hauler' ? 'Free during launch' : `Starts ${subsStartLabel().startsWith('a date') ? 'later' : subsStartLabel()}`) : t === cur ? 'Current plan' : t === 'free' ? 'Stay free' : REMOTE && !BILLING_OPEN ? 'Opens soon' : `Subscribe · $${T.price}/mo`}</button>
             </article>
           )
         })}

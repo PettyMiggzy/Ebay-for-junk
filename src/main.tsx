@@ -12,7 +12,7 @@ async function start() {
   if (REMOTE) {
     try {
       const c = await Promise.race([fetch('/api/config').then((r) => r.json()), new Promise<never>((_, no) => setTimeout(() => no(new Error('slow')), 4000))])
-      setLaunch(c.launchFree === true, c.subscriptionsStart ?? null)
+      setLaunch(c.launchFree === true, c.subscriptionsStart ?? null, c.billingOpen === true)
     } catch {
       /* the server did not answer in time: keep the build-time setting */
     }

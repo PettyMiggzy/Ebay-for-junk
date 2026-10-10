@@ -143,3 +143,20 @@ Password help without email: `docker compose exec app node scripts/reset-link.mj
 Email confirmation turns on by itself once SMTP is set up (`SMTP_HOST`, `MAIL_FROM`, `SITE_URL`): new accounts must click the link in their email before posting or bidding. With no SMTP it stays off, because nobody could confirm.
 
 Verified badge: after you have looked at a hauler's license and insurance papers, run `docker compose exec app node scripts/verify-hauler.mjs on <email>` (`off <email>` removes it, `list` shows everyone). Nothing on the website can give a hauler this badge.
+
+## Paid plans with Stripe (built, switched off)
+
+The code for paid plans is in the site, but nobody can pay until you switch it on. Plans keep unlocking free during the free launch.
+
+What exists in Stripe (live account "Junk Junkies"): four products with a monthly price each, found by lookup key, so no price ids go in any settings:
+Hauler $9.99 (`jj_hauler_monthly`), Pro $19.99 (`jj_pro_monthly`), Crew $39.99 (`jj_crew_monthly`), dumpster partner $99.99 (`jj_partner_monthly`). All in US dollars.
+
+To turn it on later:
+1. In the Stripe dashboard, create a **restricted key** (Developers, API keys) that can write Checkout Sessions, Customers, Customer portal sessions, and read Prices. Never use the full secret key.
+2. Add a webhook endpoint `https://junkjunkiesmarket.online/api/billing/webhook` for the events `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated` and `customer.subscription.deleted`. Copy its signing secret.
+3. Turn on the **Customer portal** in Stripe settings (so people can change their card and cancel).
+4. Put these in `/opt/junkjunkies/.env` (never in the code or in chat): `STRIPE_SECRET_KEY=rk_live_...` and `STRIPE_WEBHOOK_SECRET=whsec_...`. Then `docker compose up -d`.
+5. Announce the start date by email first, then: `docker compose exec app node scripts/launch.mjs off` (ends the free launch) and `docker compose exec app node scripts/billing.mjs on` (opens checkout).
+6. To close it again: `docker compose exec app node scripts/billing.mjs off`. People who already pay keep their plan.
+
+Before step 5, still open and not done: sales tax (talk to an accountant; the growth plan lists what I found), whether Canadian customers should pay in CAD, and the refund handling (7 days, done by hand in Stripe).

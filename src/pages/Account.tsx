@@ -2,8 +2,8 @@ import { useState } from 'react'
 import CityPicker from '../components/CityPicker'
 import { Link, useNavigate } from 'react-router-dom'
 import {REGIONS, SERVICES, TIERS, effectiveTier, metroById, tierRank } from '../lib/data'
-import { REMOTE } from '../lib/api'
-import { LAUNCH_FREE } from '../lib/launch'
+import { market, REMOTE } from '../lib/api'
+import { BILLING_OPEN, LAUNCH_FREE } from '../lib/launch'
 import { EMAIL_CONSENT, SMS_CONSENT, SMS_FINE_PRINT } from '../lib/legal'
 import { useApp } from '../lib/store'
 import { Locked, TierBadge } from '../components/ui'
@@ -58,6 +58,7 @@ function AccountForm() {
       {p.guest && <div className="card form"><b className="stencil">You are previewing as a guest</b><p className="dim sm">{REMOTE ? 'Browsing works without an account. Create a free one to post jobs, bid, and save your name, city and alert choices.' : 'Everything works without an account while we build. Create one to save your name, city and alert choices.'}</p><Link className="btn" to="/join">Create an account</Link></div>}
       <div className="card form">
         <div className="row between"><b>{p.name}</b><TierBadge tier={p.tier} /></div>
+        {REMOTE && BILLING_OPEN && !p.guest && p.tier !== 'free' && <button type="button" className="btn ghost" onClick={() => market.portal().then((r) => { window.location.href = r.url }).catch((e) => toast((e as Error).message, 'warn'))}>Manage subscription or cancel</button>}
         <CityPicker value={p.metroId} onChange={setMetro} label="Home city" />
         <label>Account type<select value={p.role} onChange={(e) => { setRole(e.target.value as never); toast('Account type updated', 'ok') }}>
           <option value="hauler">Hauler</option><option value="customer">Homeowner / customer</option><option value="commercial">Business (builder, property manager)</option><option value="dumpster">Dumpster rental company</option>

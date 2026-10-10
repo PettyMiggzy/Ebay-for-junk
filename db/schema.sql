@@ -86,6 +86,20 @@ create table if not exists jj.subscriptions (
   updated_at timestamptz not null default now()
 );
 
+alter table jj.subscriptions drop constraint if exists subscriptions_tier_check;
+alter table jj.subscriptions add constraint subscriptions_tier_check check (tier in ('hauler','pro','crew','partner'));
+-- Stripe customer per account (created at the first checkout) and the events already handled (Stripe may send one twice).
+create table if not exists jj.billing_customers (
+  account_id uuid primary key references jj.accounts(id) on delete cascade,
+  stripe_customer_id text not null unique,
+  created_at timestamptz not null default now()
+);
+create table if not exists jj.stripe_events (
+  id text primary key,
+  type text not null,
+  received_at timestamptz not null default now()
+);
+
 -- ---------- notifications & consent ----------
 -- Append-only record of every consent grant/withdrawal (keep for compliance audits).
 create table if not exists jj.consents (
@@ -270,7 +284,7 @@ create table if not exists jj.settings (
   value text not null,
   updated_at timestamptz not null default now()
 );
-insert into jj.settings (key, value) values ('launch_free', '0'), ('subscriptions_start', '') on conflict (key) do nothing;
+insert into jj.settings (key, value) values ('launch_free', '0'), ('subscriptions_start', ''), ('billing_open', '0') on conflict (key) do nothing;
 create or replace function jj.launch_free() returns boolean language sql stable as $$
   select coalesce((select value = '1' from jj.settings where key = 'launch_free'), false)
 $$;
@@ -960,6 +974,9 @@ create table if not exists jj.dumpster_leads (
 );
 create index if not exists dumpster_leads_company_idx on jj.dumpster_leads (company_id, created_at desc);
 
+create or replace function jj.partner_paid(p_id uuid) returns boolean language sql stable as $$
+  select exists (select 1 from jj.subscriptions where account_id = p_id and tier = 'partner' and status in ('active', 'trialing', 'past_due'))
+$$;
 -- Dumpster partners: free during the launch. A company's phone number is shown on its page only if it agrees to give
 -- Junk Junkies customers 10% off (or, once paid plans start, pays the partner fee). Everything else is shown either way.
 alter table jj.dumpster_companies add column if not exists discount_ok boolean not null default false;
@@ -1007,7 +1024,7 @@ begin
   photo := nullif(p->>'photo_url', '');
   if photo is not null and not exists (select 1 from jj.uploads u where u.account_id = p_id and '/uploads/' || u.name = photo) then raise exception 'bad_photo'; end if;
   if disc and digits = '' then raise exception 'dumpster_phone_required'; end if;
-  if pub and not (jj.launch_free() or disc) then raise exception 'dumpster_plan_required'; end if;
+  if pub and not (jj.launch_free() or disc or jj.partner_paid(p_id)) then raise exception 'dumpster_plan_required'; end if;
   if pub and (jsonb_array_length(coalesce(p->'sizes', '[]'::jsonb)) = 0 or jsonb_array_length(coalesce(p->'metro_ids', '[]'::jsonb)) = 0) then raise exception 'dumpster_incomplete'; end if;
   insert into jj.dumpster_companies (account_id, company, tagline, about, phone, website, metro_ids, delivery_cents, extra_day_cents, published, discount_ok, discount_at, discount_pct, photo_url)
     values (p_id, trim(p->>'company'), left(coalesce(p->>'tagline', ''), 120), left(coalesce(p->>'about', ''), 800), digits, left(coalesce(p->>'website', ''), 120),
@@ -1026,10 +1043,10 @@ end $$;
 
 -- What visitors may see: published companies only, and the phone number only if the company agreed to the 10% discount.
 create or replace view jj.dumpster_public as
-select c.account_id as id, c.company, c.tagline, c.about, case when c.discount_ok then c.phone else '' end as phone, c.website, c.metro_ids,
+select c.account_id as id, c.company, c.tagline, c.about, case when c.discount_ok or jj.partner_paid(c.account_id) then c.phone else '' end as phone, c.website, c.metro_ids,
        c.delivery_cents, c.extra_day_cents, c.discount_ok, c.discount_pct, c.photo_url
   from jj.dumpster_companies c join jj.accounts a on a.id = c.account_id
- where c.published and a.strikes < 3;
+ where c.published and a.strikes < 3 and (jj.launch_free() or c.discount_ok or jj.partner_paid(c.account_id));
 
 -- A signed-in customer asks a company for a quote: spam-limited, and only for what the company actually serves.
 create or replace function jj.add_dumpster_lead(p_account uuid, p_company uuid, p_name text, p_phone text, p_email text, p_metro text, p_yards int, p_needed date, p_msg text)
@@ -1168,6 +1185,24 @@ begin
     insert into jj.consents (account_id, kind, granted, version, source) values (p_id, ch.channel, false, 'plan-change', 'plan-change');
   end loop;
   return a;
+end $$;
+
+-- Called only by the Stripe webhook. A live subscription (active, trialing, past_due while Stripe retries) gives the plan;
+-- anything else (canceled, unpaid, incomplete) puts the account back on the free plan.
+create or replace function jj.apply_subscription(p_id uuid, p_plan text, p_status text, p_customer text, p_sub text, p_period_end timestamptz)
+returns text language plpgsql as $$
+declare live boolean := p_status in ('active', 'trialing', 'past_due');
+begin
+  if p_plan not in ('hauler','pro','crew','partner') then raise exception 'bad_tier'; end if;
+  if not exists (select 1 from jj.accounts where id = p_id) then raise exception 'account_not_found'; end if;
+  insert into jj.subscriptions (account_id, tier, status, stripe_customer_id, stripe_subscription_id, current_period_end)
+    values (p_id, p_plan, p_status, p_customer, p_sub, p_period_end)
+    on conflict (account_id) do update set tier = excluded.tier, status = excluded.status, stripe_customer_id = excluded.stripe_customer_id,
+      stripe_subscription_id = excluded.stripe_subscription_id, current_period_end = excluded.current_period_end, updated_at = now();
+  if p_plan <> 'partner' then
+    perform jj.set_tier(p_id, case when live then p_plan else 'free' end);
+  end if;
+  return case when live then p_plan else 'free' end;
 end $$;
 
 -- ---------- watchlist and saved searches ----------
