@@ -21,6 +21,25 @@ The repository is private, so the server needs a read-only "deploy key" to downl
    with random secrets, builds, starts, and prints the address. Add a domain later with `DOMAIN=example.com bash deploy/setup.sh`.
 4. Update later: `cd /opt/junkjunkies && git pull && docker compose up -d --build`
 
+## If the server already runs nginx (ports 80 and 443 are taken)
+Caddy cannot start, so turn it off and let nginx pass the domain to the app:
+1. `docker-compose.override.yml` next to `docker-compose.yml`:
+   ```
+   services:
+     app:
+       ports:
+         - "127.0.0.1:3010:3000"
+     caddy:
+       profiles: ["unused"]
+   ```
+   then `docker compose rm -sf caddy && docker compose up -d`.
+2. An nginx site for the domain that proxies to `http://127.0.0.1:3010` with `proxy_set_header Host $host;`,
+   `proxy_set_header X-Forwarded-For $remote_addr;` (replace, never append: the app trusts the first address),
+   `proxy_set_header X-Forwarded-Proto $scheme;` and `client_max_body_size 2m;`. Check with `nginx -t`, then `systemctl reload nginx`.
+3. HTTPS: `certbot --nginx -d your-domain` (the DNS A record must already point at the server).
+4. If `deploy/setup.sh` stopped early because Caddy could not start, run `docker compose exec app node scripts/launch.mjs on`
+   yourself: that last step is what switches the free launch on.
+
 ## Option A (recommended): everything on one droplet
 One machine runs Postgres, the app (website + API) and Caddy, which handles HTTPS. No Vercel, no Neon, no fixed-IP fees.
 

@@ -97,7 +97,8 @@ docker compose up -d --build
 say "Waiting for the site to answer"
 ok=0
 for i in $(seq 1 60); do
-  if curl -fsS -o /dev/null http://127.0.0.1/healthz 2>/dev/null; then ok=1; break; fi
+  # ask the app itself, so this also works when another web server (nginx) already owns ports 80 and 443
+  if docker compose exec -T app node -e "fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" >/dev/null 2>&1; then ok=1; break; fi
   sleep 3
 done
 if [ "$ok" -ne 1 ]; then
