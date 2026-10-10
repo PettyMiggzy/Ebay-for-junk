@@ -152,18 +152,18 @@ export async function login(db: Db, req: Request, b: Record<string, unknown>) {
   const email = typeof b.email === 'string' ? b.email.trim().toLowerCase().slice(0, 254) : ''
   const password = typeof b.password === 'string' ? b.password.normalize('NFKC') : ''
   if (!email || !password || password.length > 512) throw new ApiError(401, 'invalid_credentials', 'Wrong email or password.')
-  if ((await attempts(db, `login-email:${email}`, 900)) >= 10 || (await attempts(db, `login-ip:${ip}`, 900)) >= 30) throw tooMany()
+  // Record the try BEFORE the slow password check, then count: a burst of parallel guesses cannot all read "0 tries so far".
+  const mine = await db.query<{ id: number }>('insert into jj.auth_attempts (key) values ($1), ($2) returning id', [`login-email:${email}`, `login-ip:${ip}`])
+  if ((await attempts(db, `login-email:${email}`, 900)) > 10 || (await attempts(db, `login-ip:${ip}`, 900)) > 30) throw tooMany()
   const row = (await db.query<{ id: string; password_hash: string; name: string; email: string; role: string }>(
     'select a.id, a.name, a.email, a.role, c.password_hash from jj.accounts a join jj.credentials c on c.account_id = a.id where lower(a.email) = $1',
     [email],
   ))[0]
   const ok = await verifyPassword(password, row?.password_hash ?? (await dummyHash()))
-  if (!row || !ok) {
-    await note(db, `login-email:${email}`)
-    await note(db, `login-ip:${ip}`)
-    throw new ApiError(401, 'invalid_credentials', 'Wrong email or password.')
-  }
+  if (!row || !ok) throw new ApiError(401, 'invalid_credentials', 'Wrong email or password.')
+  // a correct password clears the failures for this email and gives back this try's IP count
   await db.query('delete from jj.auth_attempts where key = $1', [`login-email:${email}`])
+  await db.query('delete from jj.auth_attempts where id = any($1::bigint[])', [mine.map((r) => r.id)])
   return { account: { id: row.id, email: row.email, name: row.name, role: row.role }, token: await newSession(db, row.id) }
 }
 

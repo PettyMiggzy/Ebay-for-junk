@@ -97,6 +97,13 @@ test('login: guessing is throttled per email and per IP, even when the right pas
   assert.equal((await call(loginRoute, 'POST', '/api/auth/login', { email: good.email, password: good.password }, { 'x-forwarded-for': '4.4.4.4' })).status, 200)
 })
 
+test('login: 40 guesses fired at the same moment cannot all be checked', async () => {
+  await call(signupRoute, 'POST', '/api/auth/signup', { ...good, email: 'burst@example.com' }, { 'x-forwarded-for': '9.9.9.8' })
+  const rs = await Promise.all(Array.from({ length: 40 }, (_, i) => call(loginRoute, 'POST', '/api/auth/login', { email: 'burst@example.com', password: `burst guess ${i} nope` }, { 'x-forwarded-for': `8.8.8.${i}` })))
+  assert.ok(rs.filter((r) => r.status === 401).length <= 12, 'at most about ten guesses get a real check')
+  assert.ok(rs.filter((r) => r.status === 429).length >= 28)
+})
+
 test('signup is limited per IP so one machine cannot mass-create accounts', async () => {
   let last = 0
   for (let i = 0; i < 12; i++) last = (await call(signupRoute, 'POST', '/api/auth/signup', { ...good, email: `bulk${i}@example.com`, password: `a long password ${i} ok` }, { 'x-forwarded-for': '3.3.3.3' })).status

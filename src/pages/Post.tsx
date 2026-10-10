@@ -31,6 +31,19 @@ function shrink(file: File): Promise<string> {
 
 export default function Post() {
   const { profile } = useApp()
+  // connected mode: ask visitors to sign in before they spend time on the form and photos
+  if (REMOTE && profile?.guest) {
+    return (
+      <div className="post">
+        <h1 className="stencil title">Post a job</h1>
+        <div className="card empty stack">
+          <p><b>Create a free account to post a job.</b></p>
+          <p className="dim">It takes a minute, and posting is always free. Confirm your email and you can post right away.</p>
+          <div className="row gap wrap"><Link className="btn lg" to="/join">Sign in or create an account</Link><Link className="btn ghost lg" to="/jobs">Browse open jobs</Link></div>
+        </div>
+      </div>
+    )
+  }
   return <PostForm key={profile?.id} />
 }
 
