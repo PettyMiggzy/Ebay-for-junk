@@ -6,7 +6,7 @@ export const REMOTE = import.meta.env?.VITE_REMOTE === '1'
 
 export type ServerAccount = { id: string; email: string; name: string; role: string }
 
-export type ServerDumpster = { id: string; company: string; tagline: string; about: string; phone: string; website: string; metro_ids: string[]; delivery_cents: number; extra_day_cents: number; discount_ok: boolean; published?: boolean; sizes: { yards: number; price_cents: number; rental_days: number; included_tons: number }[] }
+export type ServerDumpster = { id: string; company: string; tagline: string; about: string; phone: string; website: string; metro_ids: string[]; delivery_cents: number; extra_day_cents: number; discount_ok: boolean; discount_pct: number; photo_url: string | null; published?: boolean; sizes: { yards: number; price_cents: number; rental_days: number; included_tons: number }[] }
 export type ServerLead = { id: string; name: string; phone: string | null; email: string | null; metro_id: string; yards: number | null; needed_by: string | null; message: string | null; created_at: string }
 
 export class ApiFail extends Error {

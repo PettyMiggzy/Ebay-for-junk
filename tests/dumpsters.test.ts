@@ -36,9 +36,9 @@ test('only dumpster accounts can save a company page, and bad input is refused',
 
 test('publishing: free during the launch; after it, only with the 10% discount deal', async () => {
   await free(true)
-  assert.equal(await err(svc.saveDumpster(db, ids.co, page({ discount_ok: false }))), 'NO_ERROR')
+  assert.equal(await err(svc.saveDumpster(db, ids.co, page({ discount_ok: false, discount_pct: 0 }))), 'NO_ERROR')
   await free(false)
-  assert.equal(await err(svc.saveDumpster(db, ids.co2, page({ discount_ok: false }))), 'dumpster_plan_required')
+  assert.equal(await err(svc.saveDumpster(db, ids.co2, page({ discount_ok: false, discount_pct: 0 }))), 'dumpster_plan_required')
   assert.equal(await err(svc.saveDumpster(db, ids.co2, page({ discount_ok: true, phone: '' }))), 'dumpster_phone_required')
   assert.equal(await err(svc.saveDumpster(db, ids.co2, page({ discount_ok: true }))), 'NO_ERROR')
   await free(true)
@@ -94,4 +94,34 @@ test('a dumpster company can sign up directly', async () => {
   const r = await signup(new Request('http://site.test/api/auth/signup', { method: 'POST', headers: { 'content-type': 'application/json', host: 'site.test', origin: 'http://site.test', 'x-forwarded-for': '77.1.1.1' }, body: JSON.stringify({ email: 'newco@example.com', password: 'a decent long password', name: 'New Co Rentals', terms: true, role: 'dumpster', metro_id: 'dal' }) }))
   assert.equal(r.status, 201)
   assert.equal((await pg.query<any>("select role from jj.accounts where email='newco@example.com'")).rows[0].role, 'dumpster')
+})
+
+test('companies can give more than 10%: 10 to 50 only, shown to everyone, and told to the company in the quote email', async () => {
+  await free(true)
+  for (const bad of [1, 5, 9, 51, 100, -10, 'x', 12.5, null]) {
+    if (bad === null) continue
+    assert.equal(await err(svc.saveDumpster(db, ids.co2, page({ discount_ok: false, discount_pct: bad as any }))), 'bad_dumpster', `pct ${String(bad)} must be refused`)
+  }
+  await svc.saveDumpster(db, ids.co2, page({ discount_ok: false, discount_pct: 25 }))
+  const row = ((await svc.getDumpster(db, ids.co2)) as any)
+  assert.equal(row.discount_pct, 25); assert.equal(row.discount_ok, true); assert.equal(row.phone, '2145550101')
+  assert.equal(((await svc.listDumpsters(db, {})) as any[])[0].id, ids.co2, 'the biggest discount is listed first')
+  await pg.query('delete from jj.notification_queue')
+  await svc.addDumpsterLead(db, ids.cust, ids.co2, { name: 'Zed Customer', phone: '', email: 'zed@x.com', metro_id: 'dal', yards: 20, message: '' })
+  const q = (await pg.query<any>("select payload from jj.notification_queue where kind='dumpster_lead'")).rows[0]
+  assert.match(render('dumpster_lead', q.payload, { site: 'https://s.test', name: 'JJ' })!.text, /25% off/)
+  await svc.saveDumpster(db, ids.co2, page({ discount_ok: false, discount_pct: 0 }))
+  assert.equal(((await svc.getDumpster(db, ids.co2)) as any).phone, '', 'no discount, no phone')
+})
+
+test('a company picture must be a file that this account uploaded; anything else is refused', async () => {
+  await pg.query("insert into jj.uploads (name, account_id, bytes) values ('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.jpg', $1, 10)", [ids.co2])
+  assert.equal(await err(svc.saveDumpster(db, ids.co2, page({ photo_url: '/uploads/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.jpg' }))), 'NO_ERROR')
+  assert.equal(((await svc.getDumpster(db, ids.co2)) as any).photo_url, '/uploads/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.jpg')
+  for (const bad of ['https://tracker.example/pixel.png', '/uploads/../../etc/passwd', '/uploads/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.jpg', 'javascript:alert(1)']) {
+    assert.equal(await err(svc.saveDumpster(db, ids.co2, page({ photo_url: bad }))), 'bad_photo', bad)
+  }
+  assert.equal(await err(svc.saveDumpster(db, ids.co, page({ photo_url: '/uploads/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.jpg' }))), 'bad_photo', "someone else's upload")
+  await svc.saveDumpster(db, ids.co2, page({ photo_url: null }))
+  assert.equal(((await svc.getDumpster(db, ids.co2)) as any).photo_url, null)
 })

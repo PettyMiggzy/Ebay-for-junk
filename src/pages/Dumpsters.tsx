@@ -20,12 +20,13 @@ function Card({ d }: { d: DumpsterPage }) {
   const from = Math.min(...d.sizes.map((s) => s.price))
   return (
     <article className="card hcard">
+      {d.photo && <Link to={`/dumpsters/${d.id}`}><img className="dimg" src={d.photo} alt={`${d.company} dumpsters`} loading="lazy" /></Link>}
       <div className="row between wrap">
         <Link to={`/dumpsters/${d.id}`}><h3 className="ltitle">{d.company}</h3></Link>
         <span className="chip good sm">from {money(from)}</span>
       </div>
       <p className="dim sm clamp">{d.tagline || d.about}</p>
-      {d.discountOk && <span className="chip good sm">10% off for Junk Junkies customers</span>}
+      {(d.discountPct ?? 0) >= 10 && <span className="chip good sm">{d.discountPct}% off for Junk Junkies customers</span>}
       <div className="row wrap gap">{d.metros.map((m) => <span key={m} className="pill"><Icon n="pin" s={13} /> {metroById(m).city}, {metroById(m).region}</span>)}</div>
       <div className="row wrap gap">{d.sizes.map((s) => <span key={s.yd} className="chip sm">{s.yd} yd</span>)}</div>
       <Link className="btn" to={`/dumpsters/${d.id}`}>View and get a quote</Link>
@@ -57,7 +58,7 @@ export default function Dumpsters() {
   return (
     <div>
       <h1 className="stencil title">Dumpster rentals</h1>
-      <p className="dim">Find a roll-off dumpster company near you, compare sizes and prices, and request a quote. Rental companies get their own page on Junk Junkies. It is free while we launch, and companies that give Junk Junkies customers 10% off show their phone number.</p>
+      <p className="dim">Find a roll-off dumpster company near you, compare sizes and prices, and request a quote. Rental companies get their own page on Junk Junkies. It is free while we launch, and companies that give Junk Junkies customers a discount (10% or more) show their phone number and a green badge.</p>
       <div className="row gap wrap"><Link className="btn" to={profile?.guest ? '/join' : '/account'}>List your dumpster company · free</Link><Link className="btn ghost" to="/pricing">See pricing</Link></div>
       <Stripe />
       <div className="filters four">
@@ -103,6 +104,7 @@ export function DumpsterProfile() {
       <Link className="link" to="/dumpsters"><Icon n="back" s={16} /> All dumpster rentals</Link>
       <div className="d-grid">
         <section className="card hprofile">
+          {d.photo && <img className="dimg big" src={d.photo} alt={`${d.company} dumpsters`} />}
           <h1 className="stencil title">{d.company}</h1>
           {d.tagline && <div className="dim">{d.tagline}</div>}
           <p>{d.about || 'This company has not added a description yet.'}</p>
@@ -113,7 +115,7 @@ export function DumpsterProfile() {
               <tbody>{d.sizes.map((s) => <tr key={s.yd}><td><b>{s.yd} yard</b></td><td className="num">{money(s.price)}</td><td>{s.days}</td><td>{s.tons}</td></tr>)}</tbody></table>
             <p className="dim sm">Delivery: {d.delivery ? money(d.delivery) : 'included'} · Extra day: {money(d.extraDay)}. Prices are set by the company and may change. Confirm the final price, weight limits and any permit needs with the company.</p>
           </div>
-          {d.discountOk && <div className="status ok">10% off for Junk Junkies customers. Tell {d.company} you found them here when you book. This company agreed to give Junk Junkies customers 10% off the price on this page.  Email us if they do not.</div>}
+          {(d.discountPct ?? 0) >= 10 && <div className="status ok"><b>{d.discountPct}% off for Junk Junkies customers.</b> {d.company} promises {d.discountPct}% off the prices on this page to people who find them here. When you call or send a request, say you saw them on Junk Junkies and ask for the discount. We cannot check it, so if they do not honor it, email us.</div>}
           <div className="row wrap gap">{d.phone && <a className="chip good" href={`tel:${d.phone.replace(/[^\d+]/g, '')}`}>{d.phone}</a>}{d.website && <span className="chip">{d.website}</span>}</div>
           <p className="dim xs">{DUMPSTER_DISCLAIMER}</p>
         </section>

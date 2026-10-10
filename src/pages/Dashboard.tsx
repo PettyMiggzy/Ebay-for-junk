@@ -11,16 +11,17 @@ import { Countdown, LaunchNote, Locked, Ring, Stripe, TierBadge } from '../compo
 import { lazy, Suspense } from 'react'
 const MapView = lazy(() => import('../components/MapView'))
 import Icon from '../components/Icon'
-import { market, REMOTE } from '../lib/api'
+import { market, REMOTE, uploadPhoto } from '../lib/api'
 import { dumpFromServer, dumpToServer, leadFromServer } from '../lib/dumpMap'
-import type { Lead } from '../lib/types'
+import { shrink } from '../lib/image'
+import type { DumpsterPage, Lead } from '../lib/types'
 import { LAUNCH_FREE } from '../lib/launch'
 import { CustomerDashboard, NewNearYou, PickupSchedule } from './dashParts'
 import { Stars } from '../components/ui'
 
 function DumpsterDash() {
   const { state, profile, now, saveDumpster, toast } = useApp()
-  const blank = { id: 'me', company: profile!.company || profile!.name, tagline: '', about: '', phone: profile!.phone || '', website: '', metros: [profile!.metroId], sizes: [], delivery: 0, extraDay: 0, published: false, discountOk: false }
+  const blank: DumpsterPage = { id: 'me', company: profile!.company || profile!.name, tagline: '', about: '', phone: profile!.phone || '', website: '', metros: [profile!.metroId], sizes: [], delivery: 0, extraDay: 0, published: false, discountPct: 0 }
   const [d, setD] = useState(profile!.dumpster ?? blank)
   const [serverLeads, setServerLeads] = useState<Lead[]>([])
   const [ready, setReady] = useState(!REMOTE)
@@ -39,6 +40,14 @@ function DumpsterDash() {
   const save = () => {
     if (!REMOTE) return saveDumpster(d)
     market.saveMyDumpster(dumpToServer(d)).then((r) => { if (r.company) setD(dumpFromServer(r.company)); toast(d.published ? 'Saved. Your page is live.' : 'Saved as a draft', 'ok') }).catch((ex) => toast((ex as Error).message, 'warn'))
+  }
+  const pickPhoto = async (file: File | undefined) => {
+    if (!file) return
+    try {
+      const data = await shrink(file)
+      setD((x) => ({ ...x, photo: data }))                       // show it at once
+      if (REMOTE) { const url = await uploadPhoto(data); setD((x) => ({ ...x, photo: url })) }
+    } catch (ex) { toast((ex as Error).message || 'That photo could not be used. Try another.', 'warn') }
   }
   const leads = REMOTE ? serverLeads : state.leads.filter((l) => l.dumpsterId === 'me')
   if (!ready) return <div className="card empty"><p className="dim">Loading…</p></div>
@@ -66,6 +75,12 @@ function DumpsterDash() {
       </section>
       <section className="card form">
         <h3 className="stencil">Edit your page</h3>
+        <div className="stack">
+          <div className="stencil xs">COMPANY PHOTO</div>
+          {d.photo && <img className="dimg" src={d.photo} alt="Your company photo" />}
+          <input type="file" accept="image/jpeg,image/png,image/webp" aria-label="Choose a company photo" onChange={(e) => { void pickPhoto(e.target.files?.[0]); e.target.value = '' }} />
+          <p className="dim xs">Shown on your card in the dumpster list and at the top of your page. A truck or dumpster photo works best. {d.photo && <button type="button" className="link" onClick={() => setD({ ...d, photo: undefined })}>Remove photo</button>}</p>
+        </div>
         <label>Company name<input value={d.company} maxLength={60} onChange={(e) => setD({ ...d, company: e.target.value })} /></label>
         <label>One-line pitch<input value={d.tagline} maxLength={80} onChange={(e) => setD({ ...d, tagline: e.target.value })} placeholder="e.g. Same-day delivery across the metro" /></label>
         <label>About<textarea rows={4} maxLength={500} value={d.about} onChange={(e) => setD({ ...d, about: e.target.value })} /></label>
@@ -88,7 +103,14 @@ function DumpsterDash() {
           })}
         </div>
         <div className="two"><label>Delivery fee $ (0 = included)<input inputMode="numeric" value={d.delivery} onChange={(e) => setD({ ...d, delivery: Number(e.target.value.replace(/\D/g, '')) })} /></label><label>Extra day $<input inputMode="numeric" value={d.extraDay} onChange={(e) => setD({ ...d, extraDay: Number(e.target.value.replace(/\D/g, '')) })} /></label></div>
-        <label className="agree"><input type="checkbox" checked={!!d.discountOk} onChange={(e) => setD({ ...d, discountOk: e.target.checked })} /> <span>I agree to give Junk Junkies customers <b>10% off</b> the prices on this page. My phone number is then shown on my page. (Without this, your page shows no phone number, and once paid plans start the partner fee is $99.99/mo.)</span></label>
+        <div className="card form">
+          <b className="stencil">Junk Junkies customer discount</b>
+          <p className="dim sm">Give Junk Junkies customers a discount and your phone number shows on your page, your page shows a green "% off" badge, and you are listed first. Customers are told to say they found you here and ask for it. The minimum is 10%. Without a discount your page shows no phone number, and once paid plans start (announced with notice) the partner fee is $99.99/mo.</p>
+          <label>Discount for Junk Junkies customers<select value={d.discountPct ?? 0} onChange={(e) => setD({ ...d, discountPct: Number(e.target.value) })}>
+            <option value={0}>No discount</option>
+            {[10, 15, 20, 25, 30, 40, 50].map((n) => <option key={n} value={n}>{n}% off</option>)}
+          </select></label>
+        </div>
         <label className="agree"><input type="checkbox" checked={d.published} onChange={(e) => setD({ ...d, published: e.target.checked })} /> <span>Publish my page so customers can find it</span></label>
         <button className="btn lg" onClick={save}>Save page</button>
       </section>

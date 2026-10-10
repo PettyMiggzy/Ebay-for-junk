@@ -61,6 +61,7 @@ const DB_ERRORS: Record<string, [number, string]> = {
   listing_has_bids: [409, 'Haulers have already bid, so this job cannot be cancelled. You can accept a bid or let it end.'],
   photo_required: [400, 'Add at least one photo.'],
   unknown_city: [400, 'Unknown city.'],
+  bad_photo: [400, 'Use a photo you uploaded here (JPG, PNG or WebP).'],
   not_dumpster: [403, 'Only dumpster rental accounts have a company page.'],
   bad_dumpster: [400, 'Check the company name, sizes (10, 15, 20, 30, 40 yard), prices and cities.'],
   dumpster_phone_required: [400, 'Add your company phone number to take the 10% customer discount deal. It is shown on your page.'],

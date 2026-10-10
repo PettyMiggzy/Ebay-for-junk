@@ -210,6 +210,10 @@ export interface DumpsterPage {
   published: boolean
   /** agreed to give Junk Junkies customers 10% off, which is what shows the phone number on the page */
   discountOk?: boolean
+  /** percent off given to Junk Junkies customers: 0, or 10 to 50 */
+  discountPct?: number
+  /** company picture: an uploaded file's address (connected) or a data URL (demo) */
+  photo?: string
 }
 
 export interface Lead {

@@ -221,11 +221,11 @@ export async function setAreas(db: Db, id: string, b: Record<string, unknown>) {
 }
 
 // ---------- dumpster companies ----------
-const DUMP_SQL = `select p.id, p.company, p.tagline, p.about, p.phone, p.website, p.metro_ids, p.delivery_cents, p.extra_day_cents, p.discount_ok,
+const DUMP_SQL = `select p.id, p.company, p.tagline, p.about, p.phone, p.website, p.metro_ids, p.delivery_cents, p.extra_day_cents, p.discount_ok, p.discount_pct, p.photo_url,
   coalesce((select json_agg(json_build_object('yards', s.yards, 'price_cents', s.price_cents, 'rental_days', s.rental_days, 'included_tons', s.included_tons) order by s.yards) from jj.dumpster_sizes s where s.account_id = p.id), '[]'::json) as sizes
   from jj.dumpster_public p`
 export const listDumpsters = (db: Db, q: { metro?: string | null; yards?: number | null }) =>
-  db.query(`${DUMP_SQL} where ($1::text is null or $1 = any(p.metro_ids)) and ($2::int is null or exists (select 1 from jj.dumpster_sizes s where s.account_id = p.id and s.yards = $2)) order by p.discount_ok desc, p.company limit 100`, [q.metro || null, q.yards || null])
+  db.query(`${DUMP_SQL} where ($1::text is null or $1 = any(p.metro_ids)) and ($2::int is null or exists (select 1 from jj.dumpster_sizes s where s.account_id = p.id and s.yards = $2)) order by p.discount_pct desc, p.company limit 100`, [q.metro || null, q.yards || null])
 export async function getDumpster(db: Db, id: string) {
   const r = (await db.query(`${DUMP_SQL} where p.id = $1`, [id]))[0]
   if (!r) throw new ApiError(404, 'company_not_found', 'That company is not listed.')
@@ -233,7 +233,7 @@ export async function getDumpster(db: Db, id: string) {
 }
 /** The company's own page (even as a draft) and the quote requests sent to it. */
 export async function myDumpster(db: Db, id: string) {
-  const c = (await db.query(`select c.account_id as id, c.company, c.tagline, c.about, c.phone, c.website, c.metro_ids, c.delivery_cents, c.extra_day_cents, c.published, c.discount_ok,
+  const c = (await db.query(`select c.account_id as id, c.company, c.tagline, c.about, c.phone, c.website, c.metro_ids, c.delivery_cents, c.extra_day_cents, c.published, c.discount_ok, c.discount_pct, c.photo_url,
     coalesce((select json_agg(json_build_object('yards', s.yards, 'price_cents', s.price_cents, 'rental_days', s.rental_days, 'included_tons', s.included_tons) order by s.yards) from jj.dumpster_sizes s where s.account_id = c.account_id), '[]'::json) as sizes
     from jj.dumpster_companies c where c.account_id = $1`, [id]))[0] ?? null
   const leads = c ? await db.query('select id, name, phone, email, metro_id, yards, needed_by, message, created_at from jj.dumpster_leads where company_id = $1 order by created_at desc limit 200', [id]) : []
