@@ -841,7 +841,7 @@ begin
 end $$;
 
 -- Email alert to haulers in range when a job is posted: same state or province (Crew: anywhere), inside their radius,
--- not suspended, have a phone on file, asked for job alerts, and under 20 job alerts in the last 24 hours.
+-- not suspended, asked for job alerts (a phone is only needed to bid, so haulers who signed up by email still get the alert), and under 20 job alerts in the last 24 hours.
 create or replace function jj._notify_new_job(l jj.listings) returns int language plpgsql as $$
 declare h record; n int := 0;
 begin
@@ -849,7 +849,7 @@ begin
     select a.id from jj.accounts a
       join jj.metros m on m.id = a.metro_id
       join jj.metros lm on lm.id = l.metro_id
-     where a.id <> l.owner_id and a.role = 'hauler' and a.job_alerts and a.strikes < 3 and a.phone is not null
+     where a.id <> l.owner_id and a.role = 'hauler' and a.job_alerts and a.strikes < 3
        and jj.tier_rank(jj.effective_tier(a.tier)) >= 1
        and (a.tier = 'crew' or (m.region, m.country) = (lm.region, lm.country))
        and jj.miles(m.lat, m.lng, l.lat, l.lng) <= least(a.radius_mi, jj.tier_radius(jj.effective_tier(a.tier)))

@@ -72,7 +72,7 @@ test('free launch off again: bidding closes for free accounts, work already won 
   assert.equal(((await svc.jobContact(db, ids.owner, id)) as any).name, 'freeh')
 })
 
-test('new-job emails go to haulers in the same state and radius who asked for them, and nobody else', async () => {
+test('new-job emails go to haulers in the same state and radius who asked for them (phone or not), and nobody else', async () => {
   await free(true)
   await pg.query('delete from jj.notification_queue')
   for (const k of ['freeh', 'paid', 'pro', 'crew', 'freefar']) await email(k)
@@ -86,7 +86,7 @@ test('new-job emails go to haulers in the same state and radius who asked for th
   await acct('noopt'); await acct('canada', { metro: 'tor' }); await email('canada')
   const id = await mk()
   const got = (await alerts(id)).sort()
-  const want = ['freeh', 'paid', 'pro', 'crew', 'freefar'].map((k) => ids[k]).sort()
+  const want = ['freeh', 'paid', 'pro', 'crew', 'freefar', 'nophone'].map((k) => ids[k]).sort()
   assert.deepEqual(got, want)                                                                        // Crew from New York gets it too; the rest do not
   assert.equal(got.includes(ids.owner), false)
 })
