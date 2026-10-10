@@ -546,3 +546,26 @@ test('hauler profile edits: only haulers, text is trimmed and capped, and rating
   await pg.query('update jj.hauler_profiles set verified_at = now() where account_id = $1', [ids.h3])
   assert.equal(((await svc.updateHaulerProfile(db, ids.h3, { bio: 'again' })) as any).verified, true, 'editing the profile keeps an earned badge')
 })
+
+test('alert email: only the account address, no lists or headers; and the home city cannot be hopped to chase jobs', async () => {
+  await pg.query("update jj.settings set value = '1' where key = 'launch_free'")
+  const ch = (address: string) => svc.setChannel(db, ids.h3, { channel: 'email', enabled: true, address, consent_text: 'I agree' })
+  for (const bad of ['victim@x.com', 'h3@t.dev,victim@x.com', 'h3@t.dev;victim@x.com', 'a <h3@t.dev>', 'h3@t.dev\nBcc: v@x.com']) assert.notEqual(await err(ch(bad)), 'NO_ERROR', `address ${JSON.stringify(bad)} must be refused`)
+  assert.equal(await err(ch('H3@T.dev')), 'NO_ERROR', 'own address works whatever the case')
+  // home city: the first change is free, then one change per 30 days, so nobody can hop to chase jobs
+  const id = await mk({ title: 'City hop' })
+  assert.equal(await err(svc.updateMe(db, ids.h3, { metro_id: 'hou' })), 'NO_ERROR')
+  assert.equal(await err(svc.updateMe(db, ids.h3, { metro_id: 'tor' })), 'city_change_cooldown')
+  assert.equal(await err(svc.updateMe(db, ids.h3, { metro_id: 'hou' })), 'NO_ERROR', 'saving the same city is fine')
+  assert.equal(await err(svc.placeBid(db, ids.h3, id, 17000)), 'outside_radius', 'Houston is not within reach of a Dallas job')
+  await pg.query("update jj.accounts set metro_changed_at = now() - interval '31 days' where id = $1", [ids.h3])
+  assert.equal(await err(svc.updateMe(db, ids.h3, { metro_id: 'dal' })), 'NO_ERROR', 'allowed again after 30 days')
+  await pg.query("update jj.settings set value = '0' where key = 'launch_free'")
+})
+
+test('emails show cents instead of rounding a $150.50 bid to $151', async () => {
+  const { render } = await import('../api/_lib/mail.js')
+  const m = render('outbid', { listing_id: 'x', title: 't', new_low_cents: 15050 }, { site: 'https://s.test', name: 'JJ' })!
+  assert.match(m.text, /\$150\.50/)
+  assert.match(render('outbid', { listing_id: 'x', title: 't', new_low_cents: 15000 }, { site: 'https://s.test', name: 'JJ' })!.text, /\$150(?!\.)/)
+})

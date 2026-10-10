@@ -38,7 +38,7 @@ before(async () => {
 test('free launch is off by default: a free account cannot bid and has no email alerts', async () => {
   const id = await mk()
   assert.equal(await err(svc.placeBid(db, ids.freeh, id, 15000)), 'subscription_required')
-  assert.equal(await err(svc.setChannel(db, ids.freeh, { channel: 'email', enabled: true, address: 'f@t.dev', consent_text: 'ok' })), 'channel_not_in_plan')
+  assert.equal(await err(svc.setChannel(db, ids.freeh, { channel: 'email', enabled: true, address: 'freeh@t.dev', consent_text: 'ok' })), 'channel_not_in_plan')
   const cfg = await (await configRoute.GET(new Request('http://x/api/config'))).json()
   assert.deepEqual(cfg, { launchFree: false, subscriptionsStart: null })
 })
@@ -49,7 +49,7 @@ test('free launch on: everyone bids like a Hauler, email alerts are free, texts 
   assert.deepEqual(await (await configRoute.GET(new Request('http://x/api/config'))).json(), { launchFree: true, subscriptionsStart: '2026-12-01' })
   const id = await mk()
   assert.equal(await err(svc.placeBid(db, ids.freeh, id, 15000)), 'NO_ERROR')
-  assert.equal(await err(svc.setChannel(db, ids.freeh, { channel: 'email', enabled: true, address: 'f@t.dev', consent_text: 'I agree' })), 'NO_ERROR')
+  assert.equal(await err(svc.setChannel(db, ids.freeh, { channel: 'email', enabled: true, address: 'freeh@t.dev', consent_text: 'I agree' })), 'NO_ERROR')
   assert.equal(await err(svc.setChannel(db, ids.freeh, { channel: 'sms', enabled: true, address: '2145550123', consent_text: 'I agree' })), 'channel_not_in_plan')
   // the 25 mile Hauler radius applies, so a free account cannot claim 100 miles
   await pg.query("update jj.accounts set metro_id='hou' where id=$1", [ids.freefar])

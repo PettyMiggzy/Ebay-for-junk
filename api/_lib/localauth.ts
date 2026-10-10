@@ -125,7 +125,7 @@ export async function signup(db: Db, req: Request, b: Record<string, unknown>) {
   let metro: string | null = null
   if (b.metro_id !== undefined && b.metro_id !== null && b.metro_id !== '') {
     if (typeof b.metro_id !== 'string' || !(await db.query('select 1 from jj.metros where id = $1', [b.metro_id.slice(0, 10)]))[0]) throw new ApiError(400, 'bad_city', 'Choose a city from the list.')
-    metro = b.metro_id
+    metro = b.metro_id.slice(0, 10)
   }
   const hash = await hashPassword(password)
   let account: { id: string; email: string; name: string; role: string }

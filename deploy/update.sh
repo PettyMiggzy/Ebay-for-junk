@@ -11,7 +11,9 @@ git pull --ff-only
 echo "==> Building and restarting"
 docker compose up -d --build
 echo "==> Applying database changes"
-for i in $(seq 1 20); do docker compose exec -T app node scripts/apply-schema.mjs && break; sleep 3; done
+applied=0
+for i in $(seq 1 20); do docker compose exec -T app node scripts/apply-schema.mjs && { applied=1; break; }; sleep 3; done
+[ "$applied" -eq 1 ] || { echo "The database changes failed. Nothing was lost (backup made first). Send me the lines above."; exit 1; }
 echo "==> Checking the site answers"
 ok=0
 for i in $(seq 1 30); do

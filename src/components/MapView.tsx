@@ -23,6 +23,8 @@ export default function MapView({ lat, lng, radiusMi, listings }: { lat: number;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  // the page re-renders every second and passes a new array each time; redraw only when the jobs really change
+  const listingKey = listings.slice(0, 40).map((l) => l.id).join()
   useEffect(() => {
     const m = map.current
     if (!m || !circle.current || !layer.current) return
@@ -31,7 +33,7 @@ export default function MapView({ lat, lng, radiusMi, listings }: { lat: number;
     layer.current.clearLayers()
     L.circleMarker([lat, lng], { radius: 6, color: '#fff', fillColor: '#39ff14', fillOpacity: 1, weight: 2 }).addTo(layer.current)
     listings.slice(0, 40).forEach((l) => L.circleMarker([l.lat, l.lng], { radius: 4, color: '#39ff14', weight: 1, fillColor: '#000', fillOpacity: 1 }).bindTooltip(l.title).addTo(layer.current!))
-  }, [lat, lng, radiusMi, listings])
+  }, [lat, lng, radiusMi, listingKey])
 
   return <div ref={el} className="map" role="img" aria-label="Coverage area map" />
 }

@@ -30,6 +30,11 @@ function shrink(file: File): Promise<string> {
 }
 
 export default function Post() {
+  const { profile } = useApp()
+  return <PostForm key={profile?.id} />
+}
+
+function PostForm() {
   const { profile, postListing, toast, setPhone } = useApp()
   const nav = useNavigate()
   const [qs] = useSearchParams()

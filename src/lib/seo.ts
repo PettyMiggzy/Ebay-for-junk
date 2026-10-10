@@ -42,5 +42,6 @@ export function useSeo(title: string, description: string, opts: { noindex?: boo
       }
       ld.textContent = JSON.stringify(opts.jsonLd)
     } else ld?.remove()
-  })
+    // pages re-render every second; only touch the document when something here changed
+  }, [title, description, opts.noindex, JSON.stringify(opts.jsonLd ?? null)])
 }

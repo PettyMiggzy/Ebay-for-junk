@@ -28,7 +28,10 @@ export function makeSender(c: MailConfig): (m: Outgoing) => Promise<void> {
 }
 
 const clean = (v: unknown, max = 100) => String(v ?? '').replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ').trim().slice(0, max)
-const money = (cents: unknown) => '$' + Math.round(Number(cents ?? 0) / 100).toLocaleString('en-US')
+const money = (cents: unknown) => {
+  const c = Math.round(Number(cents ?? 0))
+  return '$' + (c / 100).toLocaleString('en-US', c % 100 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : { maximumFractionDigits: 0 })
+}
 const day = (iso: unknown) => (iso ? ` Pickup: ${clean(iso, 10)}.` : '')
 
 export interface RenderEnv { site: string; name: string; address?: string }

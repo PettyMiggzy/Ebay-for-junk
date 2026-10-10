@@ -182,6 +182,7 @@ export const CONSENT_VERSION = 'v3-2026-10'
 export async function setChannel(db: Db, accountId: string, b: Record<string, unknown>) {
   const channel = pick(b.channel, 'channel', ['email', 'sms'])
   const enabled = b.enabled === true
+  await requireVerified(db, accountId)
   const address = enabled ? str(b.address, 'Address', 5, 120) : typeof b.address === 'string' ? b.address.slice(0, 120) : ''
   // the wording the person actually saw is stored with the consent record
   const text = typeof b.consent_text === 'string' ? b.consent_text.slice(0, 2000) : ''

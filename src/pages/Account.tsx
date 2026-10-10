@@ -2,6 +2,7 @@ import { useState } from 'react'
 import CityPicker from '../components/CityPicker'
 import { Link, useNavigate } from 'react-router-dom'
 import {REGIONS, SERVICES, TIERS, effectiveTier, tierRank } from '../lib/data'
+import { REMOTE } from '../lib/api'
 import { LAUNCH_FREE } from '../lib/launch'
 import { EMAIL_CONSENT, SMS_CONSENT, SMS_FINE_PRINT } from '../lib/legal'
 import { useApp } from '../lib/store'
@@ -10,7 +11,13 @@ import { Locked, TierBadge } from '../components/ui'
 const when = (ms?: number) => (ms ? new Date(ms).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '')
 const goodEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)
 
+// The form copies the profile into local state once, so it restarts when the real account replaces the guest.
 export default function Account() {
+  const { profile } = useApp()
+  return <AccountForm key={profile?.id} />
+}
+
+function AccountForm() {
   const { profile, updatePrefs, setMetro, setRole, logout, resetDemo, setTier, saveChannel, savePub, toast } = useApp()
   const nav = useNavigate()
   const p = profile!
@@ -31,13 +38,13 @@ export default function Account() {
     if (emailOn && !goodEmail(email)) return setErr((e) => ({ ...e, email: 'Enter a valid email address.' }))
     setErr((e) => ({ ...e, email: '' }))
     saveChannel('email', emailOn, email.trim())
-    toast(emailOn ? 'Email alerts on' : 'Email alerts off', 'ok')
+    if (!REMOTE) toast(emailOn ? 'Email alerts on' : 'Email alerts off', 'ok')
   }
   const saveSms = () => {
     if (smsOn && phone.replace(/\D/g, '').length < 10) return setErr((e) => ({ ...e, sms: 'Enter a 10-digit mobile number.' }))
     setErr((e) => ({ ...e, sms: '' }))
     saveChannel('sms', smsOn, phone.trim())
-    toast(smsOn ? 'Text alerts on' : 'Text alerts off', 'ok')
+    if (!REMOTE) toast(smsOn ? 'Text alerts on' : 'Text alerts off', 'ok')
   }
   const cat = (k: keyof typeof P, label: string) => (
     <label className="sw"><span>{label}</span><input type="checkbox" checked={P[k]} onChange={(e) => updatePrefs({ [k]: e.target.checked })} /></label>
@@ -46,7 +53,7 @@ export default function Account() {
   return (
     <div className="acct">
       <h1 className="stencil title">Account</h1>
-      {p.guest && <div className="card form"><b className="stencil">You are previewing as a guest</b><p className="dim sm">Everything works without an account while we build. Create one to save your name, city and alert choices.</p><Link className="btn" to="/join">Create an account</Link></div>}
+      {p.guest && <div className="card form"><b className="stencil">You are previewing as a guest</b><p className="dim sm">{REMOTE ? 'Browsing works without an account. Create a free one to post jobs, bid, and save your name, city and alert choices.' : 'Everything works without an account while we build. Create one to save your name, city and alert choices.'}</p><Link className="btn" to="/join">Create an account</Link></div>}
       <div className="card form">
         <div className="row between"><b>{p.name}</b><TierBadge tier={p.tier} /></div>
         <CityPicker value={p.metroId} onChange={setMetro} label="Home city" />

@@ -370,7 +370,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const distance = useCallback((l: Listing) => miles(metro.lat, metro.lng, l.lat, l.lng), [metro])
   // Only Crew works outside its home state or province.
   const inState = useCallback((l: Listing) => profile?.tier === 'crew' || l.region === metro.region, [profile?.tier, metro])
-  const inReach = useCallback((l: Listing) => !!profile && inState(l) && distance(l) <= Math.min(profile.radius, maxRadius), [profile, inState, distance, maxRadius])
+  // visitors who are not signed in browse every open job (they cannot bid); everyone else sees their state and radius
+  const inReach = useCallback((l: Listing) => !!profile && ((REMOTE && profile.guest) || (inState(l) && distance(l) <= Math.min(profile.radius, maxRadius))), [profile, inState, distance, maxRadius])
 
   // auction clock + simulated competing haulers
   useEffect(() => {
@@ -457,6 +458,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         const consent = { ...p.consent }
         if (on) consent[ch] = consent[ch] ?? { at: Date.now(), v: LEGAL_VERSION }
         else delete consent[ch]
+        if (REMOTE && p.guest) { toast('Create a free account first, then turn on alerts', 'warn'); return }
         if (REMOTE) { run(market.channel(ch, on, value), on ? 'Alerts are on' : 'Alerts are off'); return }
         dispatch({ t: 'profile', patch: { channels: { ...p.channels, [ch]: on }, consent, ...(ch === 'sms' ? { phone: value } : { email: value }) } })
       },

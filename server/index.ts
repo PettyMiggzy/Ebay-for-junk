@@ -75,7 +75,8 @@ export async function jobPreviewHtml(html: string, db: Db, id: string, site: str
             (select url from jj.listing_photos p where p.listing_id = l.id order by position limit 1) as photo, l.status
        from jj.listings l join jj.metros m on m.id = l.metro_id where l.id = $1 and not l.hidden`, [id]).catch(() => []))[0]
   if (!r) return html
-  const price = Math.round((r.low_cents ?? r.get_it_now_cents) / 100)
+  const cents = r.low_cents ?? r.get_it_now_cents
+  const price = cents % 100 ? (cents / 100).toFixed(2) : String(cents / 100)
   const title = `${r.title} in ${r.city}, ${r.region} | Junk Junkies`
   const desc = `${r.status === 'open' ? `Haulers are bidding: now $${price}. ` : ''}${r.description.replace(/\s+/g, ' ').slice(0, 140)}`
   const url = `${site}/job/${id}`

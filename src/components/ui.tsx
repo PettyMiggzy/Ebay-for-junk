@@ -41,13 +41,17 @@ export function Countdown({ to, label }: { to: number; label?: string }) {
 
 export function Modal({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
+  // Callers pass inline onClose functions and the page re-renders every second, so keep onClose in a ref:
+  // otherwise the effect re-ran each second and stole focus from the field being typed in.
+  const closeRef = useRef(onClose)
+  closeRef.current = onClose
   useEffect(() => {
     if (!open) return
-    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && closeRef.current()
     window.addEventListener('keydown', k)
     ref.current?.focus()
     return () => window.removeEventListener('keydown', k)
-  }, [open, onClose])
+  }, [open])
   if (!open) return null
   return (
     <div className="scrim" onClick={onClose}>

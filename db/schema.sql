@@ -829,7 +829,9 @@ begin
   select * into a from jj.accounts where id = p_account;
   if not found then raise exception 'account_not_found'; end if;
   if p_enabled and not jj.channel_ok(a.role, a.tier, p_channel) then raise exception 'channel_not_in_plan'; end if;
-  if p_enabled and p_channel = 'email' and p_address !~ '^[^\s@]+@[^\s@]+\.[^\s@]+$' then raise exception 'bad_email'; end if;
+  if p_enabled and p_channel = 'email' and p_address !~ '^[^\s@,;<>"()]+@[^\s@,;<>"()]+\.[^\s@,;<>"()]+$' then raise exception 'bad_email'; end if;
+  -- alerts go only to the address the account was confirmed with, so nobody can point mail at someone else
+  if p_enabled and p_channel = 'email' and lower(p_address) <> lower(a.email) then raise exception 'email_must_match_account'; end if;
   if p_enabled and p_channel = 'sms' and length(regexp_replace(p_address, '\D', '', 'g')) < 10 then raise exception 'bad_phone'; end if;
   if p_enabled and coalesce(p_text, '') = '' then raise exception 'consent_text_required'; end if;
   insert into jj.channels (account_id, channel, address, enabled) values (p_account, p_channel, p_address, p_enabled)
@@ -969,6 +971,7 @@ exception when unique_violation then
 end $$;
 
 -- What a user may change about themselves. Plan (tier) is deliberately NOT here: only billing changes it.
+alter table jj.accounts add column if not exists metro_changed_at timestamptz;
 create or replace function jj.update_profile(
   p_id uuid, p_name text, p_role text, p_metro text, p_radius int, p_company text, p_industry text, p_terms_version text,
   p_phone text default null
@@ -981,6 +984,12 @@ begin
   if p_role is not null and p_role not in ('customer','hauler','commercial','dumpster') then raise exception 'bad_role'; end if;
   if p_metro is not null and not exists (select 1 from jj.metros where id = p_metro) then raise exception 'unknown_city'; end if;
   if p_name is not null and char_length(trim(p_name)) not between 2 and 60 then raise exception 'bad_name'; end if;
+  -- The home city decides which jobs a hauler may bid on, so it cannot be hopped to chase jobs. The first change is free
+  -- (fixing a wrong city); after that, one change per 30 days (Crew works anywhere, so no limit).
+  if p_metro is not null and p_metro <> a.metro_id and a.tier <> 'crew' then
+    if a.metro_changed_at > now() - interval '30 days' then raise exception 'city_change_cooldown'; end if;
+  end if;
+  if p_metro is not null and p_metro <> a.metro_id then update jj.accounts set metro_changed_at = now() where id = p_id; end if;
   update jj.accounts set
     name = coalesce(trim(p_name), name),
     role = coalesce(p_role, role),
