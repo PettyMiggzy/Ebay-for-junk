@@ -55,6 +55,13 @@ const SECURITY: Record<string, string> = {
 }
 
 /**
+ * The pages the website really has (keep in step with src/App.tsx; tests/server.test.ts checks every route there is accepted).
+ * Anything else still gets the app (so the friendly "dead end" page shows) but with a real 404 status, so search engines do not index it.
+ */
+export const APP_ROUTE = /^\/(?:jobs|join|signin|verify|reset|post|dashboard|account|haulers|pricing|for-haulers|get-bids|dumpsters|terms|privacy|job\/[^/]+|my\/[^/]+|hauler\/[^/]+|dumpsters\/[^/]+|junk-removal\/[^/]+|dump-sites\/[^/]+)\/?$/
+export const isAppRoute = (pathname: string) => pathname === '/' || APP_ROUTE.test(pathname)
+
+/**
  * One byte range from a Range header. null = no usable Range header (send the whole file); 'bad' = a range that starts past the end (416).
  * iPhones will not play a video unless the server answers byte-range requests, so the static files must support them.
  */
@@ -172,7 +179,7 @@ export async function createApp(opts: AppOptions = {}): Promise<Server & { stopJ
       if (extname(url.pathname)) return send(res, 404, 'Not found', 'text/plain')
       const index = join(staticDir, 'index.html')
       if (!existsSync(index)) return send(res, 404, 'Website not built. Run npm run build first.', 'text/plain')
-      return send(res, 200, method === 'HEAD' ? '' : await readFile(index), MIME['.html'], { 'cache-control': 'no-cache' })
+      return send(res, isAppRoute(url.pathname) ? 200 : 404, method === 'HEAD' ? '' : await readFile(index), MIME['.html'], { 'cache-control': 'no-cache' })
     } catch (e) {
       console.error('request failed', e instanceof Error ? e.message : e) // never send internals to the browser
       if (!res.headersSent) sendJson(res, 500, { error: 'server_error', message: 'Something went wrong on our side.' })

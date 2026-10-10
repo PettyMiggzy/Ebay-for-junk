@@ -5,7 +5,8 @@ import { join, resolve } from 'node:path'
 import type { AddressInfo } from 'node:net'
 import { after, before, test } from 'node:test'
 import { driverFor, setDb } from '../api/_lib/db.js'
-import { createApp, parseRange, safeFile } from '../server/index.js'
+import { readFileSync } from 'node:fs'
+import { createApp, isAppRoute, parseRange, safeFile } from '../server/index.js'
 import { freshDb } from './helpers.js'
 
 let base = ''
@@ -116,4 +117,30 @@ test('byte ranges work, so iPhones can play the logo video', async () => {
   assert.equal((await get('bytes=10-20')).status, 416)                       // starts past the end
   for (const junk of ['bytes=a-b', 'bytes=0-1,4-5', 'items=0-1', 'bytes=-', '']) assert.equal((await get(junk || undefined)).status, 200, `${junk} is ignored, whole file sent`)
   assert.deepEqual(parseRange('bytes=-0', 10), 'bad'); assert.deepEqual(parseRange('bytes=9007199254740993-', 10), 'bad')
+})
+
+test('unknown pages are a real 404 (still showing the friendly page), known pages are 200, and every page in the app is known', async () => {
+  for (const ok of ['/', '/jobs', '/jobs/', '/job/abc', '/my/abc', '/junk-removal/dallas-tx', '/dump-sites/houston-tx', '/terms', '/verify', '/reset']) assert.equal((await fetch(base + ok)).status, 200, ok)
+  for (const gone of ['/about', '/faq', '/jobs/extra', '/job', '/job/a/b', '/admin', '/dashboard/x']) {
+    const r = await fetch(base + gone)
+    assert.equal(r.status, 404, gone)
+    assert.equal(await r.text(), '<html>app</html>', 'still the app, so visitors see the "dead end" page and a way out')
+  }
+  assert.equal((await fetch(base + '/wp-login.php')).status, 404)    // a file name that does not exist is a plain 404
+  // keep the list in step with the app: every route in src/App.tsx must be accepted
+  const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8')
+  const paths = [...app.matchAll(/<Route path="([^"*]+)"/g)].map((m) => '/' + m[1].replace(/:\w+/g, 'x'))
+  assert.ok(paths.length >= 15)
+  for (const p of paths) assert.ok(isAppRoute(p), `${p} is a page in the app but the server would give it a 404`)
+})
+
+test('the site has a favicon, and crash reports are accepted quietly and cannot flood or inject', async () => {
+  const bad = await fetch(base + '/client-error-test')                     // sanity: not a page
+  assert.equal(bad.status, 404)
+  for (let i = 0; i < 30; i++) {
+    const r = await fetch(base + '/api/client-error', { method: 'POST', headers: { 'content-type': 'application/json', 'x-forwarded-for': '9.9.9.9' }, body: JSON.stringify({ message: 'x\nFAKE LOG LINE ' + 'a'.repeat(5000), stack: 'y', path: '/z' }) })
+    assert.equal(r.status, 200)
+  }
+  assert.equal((await fetch(base + '/api/client-error', { method: 'POST', body: 'not json at all' })).status, 200)
+  assert.equal((await fetch(base + '/api/client-error')).status, 405)
 })

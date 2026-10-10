@@ -24,6 +24,7 @@ services:
       args:
         VITE_DEMO: ${VITE_DEMO:-1}
         VITE_REMOTE: ${VITE_REMOTE:-}
+        SITE_URL: ${SITE_URL:-}   # the sitemap and page addresses are written at build time
         VITE_LAUNCH_FREE: ${VITE_LAUNCH_FREE:-}
         VITE_SUBSCRIPTIONS_START: ${VITE_SUBSCRIPTIONS_START:-}
     restart: unless-stopped

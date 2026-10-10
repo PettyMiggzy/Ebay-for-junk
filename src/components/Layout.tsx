@@ -8,6 +8,7 @@ import { TierBadge, Stripe } from './ui'
 import Icon from './Icon'
 import ChatWidget from './ChatWidget'
 import Ticker from './Ticker'
+import ErrorBoundary from './ErrorBoundary'
 
 const get = (k: string) => {
   try {
@@ -152,7 +153,7 @@ export default function Layout() {
       <Ticker />
       <VerifyBanner />
       <PreviewBar />
-      <main id="main" className="wrap-in page"><Suspense fallback={<div className="dim center">Loading…</div>}><Outlet /></Suspense></main>
+      <main id="main" className="wrap-in page"><ErrorBoundary resetKey={loc.pathname}><Suspense fallback={<div className="dim center">Loading…</div>}><Outlet /></Suspense></ErrorBoundary></main>
       <footer className="foot wrap-in">
         <Stripe />
         <p className="dim sm">Junk Junkies · Junk pickup auctions across the USA &amp; Canada</p>
