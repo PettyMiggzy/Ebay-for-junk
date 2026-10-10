@@ -18,6 +18,8 @@ export default function SignIn() {
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [confirm, setConfirm] = useState('')
+  const [showPw, setShowPw] = useState(false)
   const [role, setRole] = useState<'customer' | 'hauler' | 'commercial'>('hauler')
   const [metro, setMetro] = useState('dal')
   const [alerts, setAlerts] = useState(true)
@@ -44,6 +46,7 @@ export default function SignIn() {
     e.preventDefault()
     if (busy) return
     setErr('')
+    if (mode === 'up' && password !== confirm) { setErr('The two passwords do not match. Type the same one in both boxes.'); return }
     setBusy(true)
     try {
       if (mode === 'forgot') {
@@ -79,9 +82,11 @@ export default function SignIn() {
           </>
         )}
         <label>Email<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={254} required autoComplete="email" /></label>
-        {mode !== 'forgot' && <label>Password<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} minLength={mode === 'up' ? 10 : 1} maxLength={128} required autoComplete={mode === 'up' ? 'new-password' : 'current-password'} />
+        {mode !== 'forgot' && <label>Password<input type={showPw ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)} minLength={mode === 'up' ? 10 : 1} maxLength={128} required autoComplete={mode === 'up' ? 'new-password' : 'current-password'} />
           {mode === 'up' && <span className="dim xs">At least 10 characters.</span>}
         </label>}
+        {mode === 'up' && <label>Type the password again<input type={showPw ? 'text' : 'password'} value={confirm} onChange={(e) => setConfirm(e.target.value)} minLength={10} maxLength={128} required autoComplete="new-password" /></label>}
+        {mode !== 'forgot' && <label className="agree"><input type="checkbox" checked={showPw} onChange={(e) => setShowPw(e.target.checked)} /> <span>Show what I type</span></label>}
         {mode === 'up' && (
           <>
             <label className="agree"><input type="checkbox" checked={alerts} onChange={(e) => setAlerts(e.target.checked)} /> <span>Email me about new jobs and bids. Free. You can turn it off any time.</span></label>

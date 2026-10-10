@@ -29,6 +29,7 @@ export default class ErrorBoundary extends Component<{ children: ReactNode; rese
       <div className="card empty stack" role="alert" style={{ margin: '2rem auto', maxWidth: 520, textAlign: 'center' }}>
         <h1 className="stencil title">Something went wrong</h1>
         <p className="dim">That page hit a problem. It is not you. Try again, or head back to the jobs.</p>
+        <p className="dim xs">Details for support: {this.state.error.message.slice(0, 160)}</p>
         <div className="row gap wrap" style={{ justifyContent: 'center' }}>
           <a className="btn lg" href="/jobs">Back to jobs</a>
           <button className="btn ghost lg" onClick={() => location.reload()}>Reload this page</button>

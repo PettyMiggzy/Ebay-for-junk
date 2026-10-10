@@ -31,11 +31,13 @@ export function ResetPassword() {
   const nav = useNavigate()
   const { refresh } = useApp()
   const [pw, setPw] = useState('')
+  const [pw2, setPw2] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (busy) return
+    if (pw !== pw2) { setErr('The two passwords do not match. Type the same one in both boxes.'); return }
     setBusy(true)
     setErr('')
     try {
@@ -53,6 +55,7 @@ export function ResetPassword() {
       <h1 className="center home-h1">Choose a new password</h1>
       <form className="card form" onSubmit={submit}>
         <label>New password<input type="password" value={pw} onChange={(e) => setPw(e.target.value)} minLength={10} maxLength={128} required autoComplete="new-password" /><span className="dim xs">At least 10 characters.</span></label>
+        <label>Type it again<input type="password" value={pw2} onChange={(e) => setPw2(e.target.value)} minLength={10} maxLength={128} required autoComplete="new-password" /></label>
         {err && <p role="alert" className="err">{err}</p>}
         <button className="btn lg" type="submit" disabled={busy}>{busy ? 'One moment…' : 'Save password'}</button>
       </form>
