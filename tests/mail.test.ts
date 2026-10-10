@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net'
 import { after, before, test } from 'node:test'
 import { SMTPServer } from 'smtp-server'
 import type { Db } from '../api/_lib/db.js'
-import { drainOnce, makeSender, mailConfig, render } from '../api/_lib/mail.js'
+import { drainOnce, makeSender, mailConfig, render, toHtml } from '../api/_lib/mail.js'
 import { freshDb } from './helpers.js'
 
 let db: Db
@@ -120,4 +120,27 @@ test('a stuck "sending" message is picked up again after ten minutes', async () 
   const id = await queue('a', 'new_bid', { listing_id: 'stuck', title: 'Crash recovery' })
   await pg.query("update jj.notification_queue set status='sending', claimed_at = now() - interval '11 minutes' where id=$1", [id])
   assert.equal((await drainOnce(db, sender(), ENV)).sent, 1)
+})
+
+test('the HTML version has the logo, a button for the main link, escapes everything, and links only to our own site', () => {
+  const env = { site: 'https://site.test', name: 'Junk Junkies' }
+  const verify = toHtml('Hi Dana,\n\nConfirm your email:\n\nhttps://site.test/verify?token=abc_DEF-123\n\nThe link works for 48 hours.', env)
+  assert.match(verify, /<img src="https:\/\/site\.test\/img\/email-logo\.png"[^>]*alt="Junk Junkies"/)
+  assert.match(verify, /<a href="https:\/\/site\.test\/verify\?token=abc_DEF-123"[^>]*>Confirm my email<\/a>/)
+  assert.match(verify, /Hi Dana,/)
+  const evil = toHtml('Job "<script>alert(1)</script><img src=x onerror=1>" got a bid.\n\nhttps://evil.test/steal\n\njavascript:alert(1)\n\nhttps://site.test/x"onmouseover="1', env)
+  assert.doesNotMatch(evil, /<script|<img src=x|onerror=1>/)
+  assert.doesNotMatch(evil, /href="https:\/\/evil/); assert.doesNotMatch(evil, /href="javascript/); assert.doesNotMatch(evil, /href="https:\/\/site\.test\/x/)
+  const alert = toHtml(render('outbid', { title: 'Old couch', listing_id: 'abc', new_low_cents: 9000 }, { ...env, address: '1 Main St' })!.text, env)
+  assert.match(alert, />Open the job<\/a>/); assert.match(alert, /1 Main St/); assert.match(alert, /Turn them off any time/)
+  assert.match(toHtml('plain text', { site: '', name: 'Junk Junkies' }), /Junk Junkies/)   // without a site address there is no logo link, only the name
+})
+
+test('mail goes out as text plus HTML', async () => {
+  const before = inbox.length
+  const id = await queue('a', 'outbid', { title: 'Old couch', listing_id: 'abc', new_low_cents: 9000 })
+  await drainOnce(db, sender(), ENV)
+  assert.equal((await row(id)).status, 'sent')
+  const raw = inbox[before]?.raw ?? ''
+  assert.match(raw, /text\/plain/); assert.match(raw, /text\/html/); assert.match(raw, /email-logo\.png/)
 })

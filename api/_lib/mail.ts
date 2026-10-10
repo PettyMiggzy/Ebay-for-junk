@@ -11,7 +11,7 @@ import nodemailer from 'nodemailer'
 import type { Db } from './db.js'
 
 export interface MailConfig { host: string; port: number; secure: boolean; user?: string; pass?: string; from: string }
-export interface Outgoing { to: string; subject: string; text: string }
+export interface Outgoing { to: string; subject: string; text: string; html?: string }
 
 export function mailConfig(env: NodeJS.ProcessEnv = process.env): MailConfig | null {
   if (!env.SMTP_HOST || !env.MAIL_FROM) return null
@@ -23,7 +23,7 @@ export function mailConfig(env: NodeJS.ProcessEnv = process.env): MailConfig | n
 export function makeSender(c: MailConfig): (m: Outgoing) => Promise<void> {
   const t = nodemailer.createTransport({ host: c.host, port: c.port, secure: c.secure, auth: c.user ? { user: c.user, pass: c.pass } : undefined, connectionTimeout: 15000, socketTimeout: 30000 })
   return async (m) => {
-    await t.sendMail({ from: c.from, to: m.to, subject: m.subject, text: m.text })
+    await t.sendMail({ from: c.from, to: m.to, subject: m.subject, text: m.text, html: m.html })
   }
 }
 
@@ -32,6 +32,33 @@ const money = (cents: unknown) => '$' + Math.round(Number(cents ?? 0) / 100).toL
 const day = (iso: unknown) => (iso ? ` Pickup: ${clean(iso, 10)}.` : '')
 
 export interface RenderEnv { site: string; name: string; address?: string }
+
+const esc = (v: string) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+const BUTTONS: [RegExp, string][] = [[/\/verify\?/, 'Confirm my email'], [/\/reset\?/, 'Choose a new password'], [/\/my\//, 'Open my job'], [/\/job\//, 'Open the job'], [/\/account\b/, 'Open my account']]
+
+/**
+ * A branded HTML version of a plain-text notice: the logo on top, readable text, and a green button for the main link.
+ * Built from the text itself, so the two always say the same thing. Everything is escaped (job titles are written by users),
+ * and only addresses on our own site become links or buttons. Email clients need tables and inline styles, so this uses both.
+ * The plain text still goes along with it, for clients that do not show HTML.
+ */
+export function toHtml(text: string, env: RenderEnv): string {
+  const [main, ...rest] = text.split('\n\n--\n')
+  const foot = rest.join('\n\n--\n')
+  const site = env.site.replace(/\/$/, '')
+  const link = (u: string) => (site && u.startsWith(site + '/') && /^[\w:/.?=&%#~+-]+$/.test(u) ? u : null)
+  const blocks = main.split(/\n{2,}/).map((b) => b.trim()).filter(Boolean).map((b) => {
+    const url = link(b)
+    if (url) {
+      const label = BUTTONS.find(([re]) => re.test(url))?.[1] ?? 'Open'
+      return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:22px 0"><tr><td style="background:#39FF14;border-radius:8px"><a href="${esc(url)}" style="display:inline-block;padding:14px 26px;font:700 16px Arial,Helvetica,sans-serif;color:#000000;text-decoration:none">${esc(label)}</a></td></tr></table><p style="margin:0 0 16px;font:12px Arial,Helvetica,sans-serif;color:#777777;word-break:break-all">Or paste this into your browser: ${esc(url)}</p>`
+    }
+    return `<p style="margin:0 0 16px;font:16px/1.5 Arial,Helvetica,sans-serif;color:#111111">${esc(b).replace(/\n/g, '<br>')}</p>`
+  })
+  const footer = foot ? `<p style="margin:0;font:12px/1.5 Arial,Helvetica,sans-serif;color:#777777">${esc(foot).replace(/\n/g, '<br>')}</p>` : ''
+  const logo = site ? `<img src="${esc(site)}/img/email-logo.png" width="180" alt="${esc(env.name)}" style="display:block;margin:0 auto;border:0;height:auto">` : `<span style="font:700 22px Arial,Helvetica,sans-serif;color:#39FF14">${esc(env.name)}</span>`
+  return `<!doctype html><html><body style="margin:0;padding:0;background:#f2f2f2"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f2f2f2"><tr><td align="center" style="padding:24px 12px"><table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;width:100%;background:#ffffff;border-radius:10px;overflow:hidden"><tr><td align="center" style="background:#000000;padding:20px 16px;border-bottom:4px solid #39FF14">${logo}</td></tr><tr><td style="padding:28px 28px 8px">${blocks.join('')}</td></tr>${footer ? `<tr><td style="padding:8px 28px 28px;border-top:1px solid #eeeeee">${footer}</td></tr>` : '<tr><td style="height:20px"></td></tr>'}</table></td></tr></table></body></html>`
+}
 
 /** Subject and body for each kind of notice. Returns null for kinds that have no email. */
 export function render(kind: string, p: Record<string, any>, env: RenderEnv): { subject: string; text: string } | null {
@@ -88,7 +115,7 @@ export async function drainOnce(db: Db, send: (m: Outgoing) => Promise<void>, en
       continue
     }
     try {
-      await send({ to: row.address, ...msg })
+      await send({ to: row.address, ...msg, html: toHtml(msg.text, env) })
       await db.query("update jj.notification_queue set status = 'sent', sent_at = now(), last_error = null where id = $1", [row.id])
       r.sent++
     } catch (e) {
@@ -102,7 +129,7 @@ export async function drainOnce(db: Db, send: (m: Outgoing) => Promise<void>, en
 }
 
 /** Account emails (confirm your email, reset your password). Same safety as drainOnce: claimed before sending, 3 tries, and the one-time link is wiped once sent. */
-export async function drainSystemMail(db: Db, send: (m: Outgoing) => Promise<void>, limit = 20): Promise<DrainResult> {
+export async function drainSystemMail(db: Db, send: (m: Outgoing) => Promise<void>, env: RenderEnv = { site: (process.env.SITE_URL ?? '').replace(/\/$/, ''), name: process.env.SITE_NAME ?? 'Junk Junkies' }, limit = 20): Promise<DrainResult> {
   const r: DrainResult = { sent: 0, failed: 0, retry: 0, skipped: 0 }
   await db.query("update jj.system_mail set status = 'pending' where status = 'sending' and claimed_at < now() - interval '10 minutes'")
   const rows = await db.query<{ id: number; to_email: string; subject: string; body: string | null; attempts: number }>(
@@ -113,7 +140,7 @@ export async function drainSystemMail(db: Db, send: (m: Outgoing) => Promise<voi
   )
   for (const row of rows) {
     try {
-      await send({ to: clean(row.to_email, 254), subject: clean(row.subject, 150), text: row.body ?? '' })
+      await send({ to: clean(row.to_email, 254), subject: clean(row.subject, 150), text: row.body ?? '', html: row.body ? toHtml(row.body, env) : undefined })
       await db.query("update jj.system_mail set status = 'sent', sent_at = now(), body = null, last_error = null where id = $1", [row.id])
       r.sent++
     } catch (e) {
