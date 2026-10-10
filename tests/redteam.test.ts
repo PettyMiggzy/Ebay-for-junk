@@ -569,3 +569,8 @@ test('emails show cents instead of rounding a $150.50 bid to $151', async () => 
   assert.match(m.text, /\$150\.50/)
   assert.match(render('outbid', { listing_id: 'x', title: 't', new_low_cents: 15000 }, { site: 'https://s.test', name: 'JJ' })!.text, /\$150(?!\.)/)
 })
+
+test('every error code the database raises for the new rules has a plain message, not a generic 500', async () => {
+  const src = (await import('node:fs')).readFileSync(new URL('../api/_lib/errors.ts', import.meta.url), 'utf8')
+  for (const code of ['email_must_match_account', 'city_change_cooldown']) assert.match(src, new RegExp(`${code}: \\[`), code)
+})

@@ -61,6 +61,8 @@ const DB_ERRORS: Record<string, [number, string]> = {
   listing_has_bids: [409, 'Haulers have already bid, so this job cannot be cancelled. You can accept a bid or let it end.'],
   photo_required: [400, 'Add at least one photo.'],
   unknown_city: [400, 'Unknown city.'],
+  email_must_match_account: [400, 'Alerts are sent to your account email address.'],
+  city_change_cooldown: [409, 'You can change your home city once every 30 days.'],
   channel_not_in_plan: [403, 'That alert channel is not included in your plan.'],
   bad_email: [400, 'Enter a valid email address.'],
   bad_phone: [400, 'Enter a valid mobile number.'],

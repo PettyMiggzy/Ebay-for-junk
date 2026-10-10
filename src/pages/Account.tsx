@@ -37,7 +37,7 @@ function AccountForm() {
   const saveEmail = () => {
     if (emailOn && !goodEmail(email)) return setErr((e) => ({ ...e, email: 'Enter a valid email address.' }))
     setErr((e) => ({ ...e, email: '' }))
-    saveChannel('email', emailOn, email.trim())
+    saveChannel('email', emailOn, REMOTE ? p.email : email.trim())
     if (!REMOTE) toast(emailOn ? 'Email alerts on' : 'Email alerts off', 'ok')
   }
   const saveSms = () => {
@@ -86,7 +86,7 @@ function AccountForm() {
       {!canEmail ? <Locked title="Email alerts" need="pro" note="Get new jobs in your inbox with Pro and above" /> : (
         <div className="card form">
           <b className="stencil">Email alerts</b>
-          <label>Email address<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" /></label>
+          <label>Email address<input type="email" value={REMOTE ? p.email : email} readOnly={REMOTE} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" /></label>
           <div className="consent">
             <label className="agree"><input type="checkbox" checked={emailOn} onChange={(e) => setEmailOn(e.target.checked)} /> <span>{EMAIL_CONSENT} <Link to="/privacy">Privacy Policy</Link></span></label>
           </div>
