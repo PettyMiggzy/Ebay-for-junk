@@ -64,6 +64,19 @@ What is in the repo for this: `Dockerfile`, `docker-compose.yml`, `Caddyfile`, `
 
 Finished auctions are closed once a minute by the server itself. No cron service is needed.
 
+## Email (confirmations, password resets, job alerts)
+DigitalOcean blocks outgoing mail on ports 25, 465 and 587 from droplets
+(https://docs.digitalocean.com/support/why-is-smtp-blocked/, last verified July 2026), so use a mail service on another port.
+Brevo's own docs list 587 and 2525 for plain SMTP and say 2525 is the usual fallback when 587 is blocked
+(https://help.brevo.com/hc/en-us/articles/10905415650322); its free plan is described as 300 emails a day (check its pricing page).
+1. Make a Brevo account, add the sending domain, and add the DNS records it shows (SPF, DKIM) at your domain host. Also add a DMARC record
+   (`_dmarc` TXT `v=DMARC1; p=none`). Create an **SMTP key** (not an API key).
+2. In `/opt/junkjunkies/.env` set: `SMTP_HOST=smtp-relay.brevo.com`, `SMTP_PORT=2525`, `SMTP_USER=` (the login Brevo shows),
+   `SMTP_PASS=` (the SMTP key), `MAIL_FROM="Junk Junkies <alerts@your-domain>"`, `MAIL_FOOTER_ADDRESS=` (your mailing address; alert emails must carry one).
+3. `docker compose up -d`, then `docker compose logs --tail 20 app` should say `email sending is on`.
+4. From then on, new accounts must confirm their email before posting or bidding. Accounts made before this was on see a banner with "Send it again".
+Any provider that gives SMTP on a port DigitalOcean allows works the same way (Resend lists 2465 and 2587 as well: https://resend.com/docs/send-with-smtp).
+
 ## Option B: keep the website on Vercel, run only the API + database on the droplet
 Add a rewrite to `vercel.json` (Vercel documents rewrites to external origins:
 https://vercel.com/docs/routing/rewrites):
