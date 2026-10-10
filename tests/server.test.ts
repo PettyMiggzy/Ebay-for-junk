@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path'
 import type { AddressInfo } from 'node:net'
 import { after, before, test } from 'node:test'
 import { driverFor, setDb } from '../api/_lib/db.js'
-import { createApp, safeFile } from '../server/index.js'
+import { createApp, parseRange, safeFile } from '../server/index.js'
 import { freshDb } from './helpers.js'
 
 let base = ''
@@ -18,6 +18,8 @@ before(async () => {
   mkdirSync(join(root, 'assets'))
   writeFileSync(join(root, 'index.html'), '<html>app</html>')
   writeFileSync(join(root, 'assets', 'a.js'), 'console.log(1)')
+  mkdirSync(join(root, 'video'))
+  writeFileSync(join(root, 'video', 'v.mp4'), '0123456789')
   mkdirSync(join(root, 'junk-removal'))
   writeFileSync(join(root, 'junk-removal', 'index.html'), '<html>city</html>')
   writeFileSync(secretOutside, 'top secret')
@@ -100,4 +102,18 @@ test('database driver: Neon for neon.tech addresses, plain Postgres for everythi
   assert.equal(driverFor('postgres://u:p@localhost/db', 'neon'), 'neon')
   assert.equal(driverFor('postgres://u:p@x.neon.tech/db', 'pg'), 'pg')
   assert.equal(driverFor('postgres://u:p@x.neon.tech/db', 'bogus'), 'neon')
+})
+
+test('byte ranges work, so iPhones can play the logo video', async () => {
+  const get = (range?: string) => fetch(base + '/video/v.mp4', { headers: range ? { range } : {} })
+  const all = await get()
+  assert.equal(all.status, 200); assert.equal(all.headers.get('accept-ranges'), 'bytes'); assert.equal(await all.text(), '0123456789')
+  const first = await get('bytes=0-1')                                     // Safari's first probe
+  assert.equal(first.status, 206); assert.equal(first.headers.get('content-range'), 'bytes 0-1/10'); assert.equal(await first.text(), '01')
+  const rest = await get('bytes=4-'); assert.equal(rest.status, 206); assert.equal(await rest.text(), '456789')
+  const tail = await get('bytes=-3'); assert.equal(tail.status, 206); assert.equal(await tail.text(), '789')
+  const over = await get('bytes=5-999'); assert.equal(over.headers.get('content-range'), 'bytes 5-9/10')
+  assert.equal((await get('bytes=10-20')).status, 416)                       // starts past the end
+  for (const junk of ['bytes=a-b', 'bytes=0-1,4-5', 'items=0-1', 'bytes=-', '']) assert.equal((await get(junk || undefined)).status, 200, `${junk} is ignored, whole file sent`)
+  assert.deepEqual(parseRange('bytes=-0', 10), 'bad'); assert.deepEqual(parseRange('bytes=9007199254740993-', 10), 'bad')
 })

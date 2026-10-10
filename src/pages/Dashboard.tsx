@@ -11,6 +11,8 @@ import { Countdown, LaunchNote, Locked, Ring, Stripe, TierBadge } from '../compo
 import { lazy, Suspense } from 'react'
 const MapView = lazy(() => import('../components/MapView'))
 import Icon from '../components/Icon'
+import { REMOTE } from '../lib/api'
+import { LAUNCH_FREE } from '../lib/launch'
 import { CustomerDashboard, NewNearYou, PickupSchedule } from './dashParts'
 import { Stars } from '../components/ui'
 
@@ -282,6 +284,19 @@ function CrewBlock() {
 export default function Dashboard() {
   const { profile } = useApp()
   const t = effectiveTier(profile!.tier)
+  // connected mode: a visitor who is not signed in gets a way in, not an empty dashboard
+  if (REMOTE && profile!.guest) {
+    return (
+      <div className="dash">
+        <h1 className="stencil title">Dashboard</h1>
+        <div className="card empty stack">
+          <p><b>Sign in to see your dashboard.</b></p>
+          <p className="dim">Your jobs, bids and pickups show up here once you have an account. It is free.</p>
+          <div className="row gap wrap"><Link className="btn lg" to="/join">Sign in or create an account</Link><Link className="btn ghost lg" to="/jobs">Browse open jobs</Link></div>
+        </div>
+      </div>
+    )
+  }
   if (profile!.role === 'dumpster' && profile!.dumpster) return <DumpsterDash />
   if (profile!.role === 'commercial') return <BusinessDash />
   if (profile!.role === 'customer') return <CustomerDashboard />
@@ -294,7 +309,9 @@ export default function Dashboard() {
       <ActiveBids />
       <PickupSchedule />
       <Stats />
-      {tierRank(t) >= tierRank('pro') ? <ProBlock /> : (
+      {LAUNCH_FREE && tierRank(t) < tierRank('pro') ? (
+        <section><h3 className="stencil">Get new jobs by email</h3><div className="card stack"><p className="dim">Email alerts are free while we launch. Turn them on and new jobs near you land in your inbox.</p><Link to="/account" className="btn lg">Turn on email alerts</Link></div></section>
+      ) : tierRank(t) >= tierRank('pro') ? <ProBlock /> : (
         <section><h3 className="stencil">Level up</h3><div className="stack">
           <Locked title="Email Alerts" need="pro" note="Opt in to get new jobs in your inbox" />
           <Locked title="Expand Radius" need="pro" note={`${TIERS.hauler.radius} mi now, ${TIERS.pro.radius} mi with Pro`} />

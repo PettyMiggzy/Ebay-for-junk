@@ -54,6 +54,25 @@ const SECURITY: Record<string, string> = {
   'permissions-policy': 'camera=(), microphone=(), geolocation=()',
 }
 
+/**
+ * One byte range from a Range header. null = no usable Range header (send the whole file); 'bad' = a range that starts past the end (416).
+ * iPhones will not play a video unless the server answers byte-range requests, so the static files must support them.
+ */
+export function parseRange(header: string | undefined, size: number): { start: number; end: number } | 'bad' | null {
+  const m = header ? /^bytes=(\d*)-(\d*)$/.exec(header.trim()) : null
+  if (!m || (m[1] === '' && m[2] === '')) return null           // missing, malformed or several ranges: just send everything
+  let start: number, end: number
+  if (m[1] === '') {
+    const n = Number(m[2])
+    if (n === 0) return 'bad'
+    start = Math.max(0, size - n); end = size - 1
+  } else {
+    start = Number(m[1]); end = m[2] === '' ? size - 1 : Math.min(Number(m[2]), size - 1)
+  }
+  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start >= size || start > end) return 'bad'
+  return { start, end }
+}
+
 /** Resolve a URL path to a file inside root, or null. Blocks "..", encoded slashes and NUL bytes. */
 export function safeFile(root: string, pathname: string): string | null {
   let p: string
@@ -138,7 +157,15 @@ export async function createApp(opts: AppOptions = {}): Promise<Server & { stopJ
         if (existsSync(f) && statSync(f).isFile()) {
           const type = MIME[extname(f).toLowerCase()] ?? 'application/octet-stream'
           const immutable = url.pathname.startsWith('/assets/')
-          return send(res, 200, method === 'HEAD' ? '' : await readFile(f), type, { 'cache-control': immutable ? 'public, max-age=31536000, immutable' : f.endsWith('.html') ? 'no-cache' : 'public, max-age=86400' })
+          const cache = { 'cache-control': immutable ? 'public, max-age=31536000, immutable' : f.endsWith('.html') ? 'no-cache' : 'public, max-age=86400', 'accept-ranges': 'bytes' }
+          const size = statSync(f).size
+          const range = parseRange(nreq.headers.range, size)
+          if (range === 'bad') return send(res, 416, '', type, { 'content-range': `bytes */${size}` })
+          if (range) {
+            const part = (await readFile(f)).subarray(range.start, range.end + 1)
+            return send(res, 206, method === 'HEAD' ? '' : part, type, { ...cache, 'content-range': `bytes ${range.start}-${range.end}/${size}`, 'content-length': String(part.length) })
+          }
+          return send(res, 200, method === 'HEAD' ? '' : await readFile(f), type, cache)
         }
       }
       // anything with a file extension that does not exist is a real 404; app routes fall back to the single page app
