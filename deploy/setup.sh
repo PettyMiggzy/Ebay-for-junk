@@ -107,6 +107,9 @@ if [ "$ok" -ne 1 ]; then
   die "The site did not answer in 3 minutes. Copy everything above and send it to me."
 fi
 
+# a database that already existed before this version needs the newer tables and columns added
+docker compose exec -T app node scripts/apply-schema.mjs >/dev/null 2>&1 || true
+
 ip=$(curl -fsS https://api.ipify.org 2>/dev/null || hostname -I | awk '{print $1}')
 dom=$(grep '^DOMAIN=' .env | cut -d= -f2-)
 say "Done."
@@ -114,5 +117,11 @@ if [ -n "$dom" ]; then echo "Open https://$dom   (HTTPS can take a minute the fi
 # only on the very first install: later runs (updates) never switch the launch setting back on
 if [ "$fresh" -eq 1 ]; then
   docker compose exec -T app node scripts/launch.mjs on >/dev/null 2>&1 && echo "Free launch is ON (bidding and email alerts free). Turn it off later with: docker compose exec app node scripts/launch.mjs off" || true
+fi
+# nightly backup at 03:17 (database + photos). Safe to repeat: the file is rewritten each time.
+if [ "$(id -u)" -eq 0 ] && [ -d /etc/cron.d ]; then
+  printf '17 3 * * * root cd %s && bash deploy/backup.sh >> /var/log/junkjunkies-backup.log 2>&1\n' "$(pwd)" > /etc/cron.d/junkjunkies-backup
+  chmod 644 /etc/cron.d/junkjunkies-backup
+  echo "Nightly backup is scheduled (3:17 am) into /opt/junkjunkies-backups. Copy that folder off the server too."
 fi
 echo "Your secrets are in $(pwd)/.env. Do not share that file."

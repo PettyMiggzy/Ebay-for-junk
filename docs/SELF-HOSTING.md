@@ -19,7 +19,11 @@ The repository is private, so the server needs a read-only "deploy key" to downl
    ```
    `deploy/setup.sh` installs Docker (following Docker's official Ubuntu steps), adds swap on a small server, writes `.env`
    with random secrets, builds, starts, and prints the address. Add a domain later with `DOMAIN=example.com bash deploy/setup.sh`.
-4. Update later: `cd /opt/junkjunkies && git pull && docker compose up -d --build`
+4. Update later: `cd /opt/junkjunkies && bash deploy/update.sh` (backs up, pulls, rebuilds, applies database changes, checks the site).
+   A plain `docker compose up -d --build` does NOT change an existing database: the schema file only runs when the database is first created.
+5. Backups: `deploy/setup.sh` and `deploy/update.sh` schedule a nightly backup (3:17 am, `/etc/cron.d/junkjunkies-backup`) of the database and the uploaded
+   photos into `/opt/junkjunkies-backups`, 14 days kept. Run one by hand with `bash deploy/backup.sh`. Copy the folder off the server too (DigitalOcean droplet
+   backups, or `scp` the newest files to your computer): a backup on the same server is lost with the server.
 
 ## If the server already runs nginx (ports 80 and 443 are taken)
 Caddy cannot start, so turn it off and let nginx pass the domain to the app:
