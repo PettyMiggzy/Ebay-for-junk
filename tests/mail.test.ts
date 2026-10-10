@@ -46,6 +46,7 @@ test('config comes from the environment and is off when incomplete', () => {
   const c = mailConfig({ SMTP_HOST: 'smtp.example.com', MAIL_FROM: 'a@b.com', SMTP_USER: 'u', SMTP_PASS: 'p', SMTP_PORT: '465' })!
   assert.equal(c.secure, true); assert.equal(c.port, 465)
   assert.equal(mailConfig({ SMTP_HOST: 'h', MAIL_FROM: 'a@b.com' })!.port, 587)
+  for (const [port, secure] of [['2465', true], ['2587', false], ['2525', false], ['587', false]] as const) assert.equal(mailConfig({ SMTP_HOST: 'h', MAIL_FROM: 'a@b.com', SMTP_PORT: port })!.secure, secure, `port ${port}`)
 })
 
 test('every kind of notice has a subject, a link to the right page, and the reason you got it', () => {

@@ -16,7 +16,8 @@ export interface Outgoing { to: string; subject: string; text: string }
 export function mailConfig(env: NodeJS.ProcessEnv = process.env): MailConfig | null {
   if (!env.SMTP_HOST || !env.MAIL_FROM) return null
   const port = Number(env.SMTP_PORT ?? 587)
-  return { host: env.SMTP_HOST, port, secure: env.SMTP_SECURE === '1' || port === 465, user: env.SMTP_USER || undefined, pass: env.SMTP_PASS || undefined, from: env.MAIL_FROM }
+  // 465 and 2465 start encrypted; 587, 2525 and 2587 start plain and upgrade with STARTTLS
+  return { host: env.SMTP_HOST, port, secure: env.SMTP_SECURE === '1' || port === 465 || port === 2465, user: env.SMTP_USER || undefined, pass: env.SMTP_PASS || undefined, from: env.MAIL_FROM }
 }
 
 export function makeSender(c: MailConfig): (m: Outgoing) => Promise<void> {
