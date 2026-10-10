@@ -436,7 +436,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if ((profile.strikes ?? 0) >= MAX_STRIKES) return { ok: false, reason: 'Your account is suspended after repeated no-shows or late cancels', cta: 'none' }
       if (l.blocked?.includes(profile.id)) return { ok: false, reason: 'You dropped this job, so you cannot bid on it again', cta: 'none' }
       if (effectiveTier(profile.tier) === 'free') return { ok: false, reason: 'Subscribe to start bidding', cta: 'pricing' }
-      if (profile.phone.replace(/\D/g, '').length < 10) return { ok: false, reason: 'Add your phone number to bid. It is shared only with the customer after you are hired', cta: 'phone' }
       if (isEarly(l, n) && tierRank(profile.tier) < tierRank('pro')) return { ok: false, reason: 'Early access: Pro and Crew bid first', cta: 'pricing' }
       if (!inState(l)) return { ok: false, reason: `Outside ${metro.region}. Crew works every state and province`, cta: 'pricing' }
       if (distance(l) > Math.min(profile.radius, maxRadius)) return { ok: false, reason: 'Outside your service radius', cta: 'pricing' }

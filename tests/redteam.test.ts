@@ -238,20 +238,31 @@ const hire = async (extra: Record<string, unknown> = {}, bidder = 'h1', amount =
 }
 const strikes = async (k: string) => (await pg.query<{ s: number }>('select strikes s from jj.accounts where id=$1', [ids[k]])).rows[0].s
 
-test('phone number is required to post, bid, offer or buy, and is stored as digits only', async () => {
+test('phone is optional: no phone can still post, bid, offer and buy; a bad phone is still refused and stored as digits', async () => {
   const r = await pg.query<{ id: string }>("insert into jj.accounts (email,name,role,tier,metro_id,radius_mi) values ('nophone@t.dev','np','hauler','pro','dal',25) returning id")
   const np = r.rows[0].id
   const o = await pg.query<{ id: string }>("insert into jj.accounts (email,name,role,tier,metro_id,radius_mi) values ('nophoneo@t.dev','npo','customer','free','dal',25) returning id")
   const id = await mk()
-  assert.equal(await err(svc.placeBid(db, np, id, 15000)), 'phone_required')
-  assert.equal(await err(svc.buyNow(db, np, id)), 'phone_required')
-  assert.equal(await err(svc.makeOffer(db, np, id, { amount_cents: 30000 })), 'phone_required')
-  assert.equal(await err(svc.createListing(db, o.rows[0].id, base)), 'phone_required')
-  for (const bad of ['', '123', '12345', 'call me', "2145550100'; drop table jj.accounts;--x".replace(/\d/g, '').slice(0, 5)]) {
+  assert.equal(await err(svc.makeOffer(db, np, id, { amount_cents: 30000 })), 'NO_ERROR')
+  assert.equal(await err(svc.placeBid(db, np, await mk(), 15000)), 'NO_ERROR')
+  assert.equal(await err(svc.buyNow(db, np, await mk())), 'NO_ERROR')
+  assert.equal(await err(svc.createListing(db, o.rows[0].id, base)), 'NO_ERROR')
+  for (const bad of ['123', '12345', 'call me']) {
     assert.notEqual(await err(svc.updateMe(db, np, { phone: bad })), 'NO_ERROR', `phone ${JSON.stringify(bad)} must be rejected`)
   }
   assert.equal((await svc.updateMe(db, np, { phone: '+1 (214) 555-0177' }) as any).phone, '12145550177')
-  assert.equal(await err(svc.placeBid(db, np, id, 15000)), 'NO_ERROR')
+})
+
+test('a hired customer with no phone is reachable by email, and only the two parties get it', async () => {
+  const c = (await pg.query<{ id: string }>("insert into jj.accounts (email,name,role,tier,metro_id,radius_mi) values ('mailonly@t.dev','mo','customer','free','dal',25) returning id")).rows[0].id
+  const l = (await svc.createListing(db, c, base)) as any
+  await open(l.id)
+  const b = (await svc.placeBid(db, ids.h1, l.id, 15000)) as any
+  assert.equal(await err(svc.jobContact(db, ids.h1, l.id)), 'no_contact_yet', 'nothing before the hire, not even the email')
+  await svc.acceptBid(db, c, l.id, b.id)
+  const forHauler = (await svc.jobContact(db, ids.h1, l.id)) as any
+  assert.equal(forHauler.email, 'mailonly@t.dev'); assert.equal(forHauler.phone, null)
+  assert.equal(await err(svc.jobContact(db, ids.h2, l.id)), 'not_party')
 })
 
 test('contact details appear only for the customer and the hired hauler, and only while hired', async () => {

@@ -320,7 +320,6 @@ begin
   if h.strikes >= 3 then raise exception 'suspended'; end if;
   if exists (select 1 from jj.listing_blocks where listing_id = l.id and account_id = h.id) then raise exception 'blocked_from_job'; end if;
   if jj.tier_rank(jj.effective_tier(h.tier)) < 1 then raise exception 'subscription_required'; end if;
-  if h.phone is null then raise exception 'phone_required'; end if;
   if now() < l.early_until and jj.tier_rank(h.tier) < 2 then raise exception 'early_access'; end if;
   select * into m from jj.metros where id = h.metro_id;
   if not found then raise exception 'home_city_required'; end if;
@@ -343,7 +342,6 @@ begin
   if p_hours < 2 or p_hours > 72 then raise exception 'bad_duration'; end if;
   if p_price_cents < 5000 then raise exception 'price_too_low'; end if;
   if (select strikes from jj.accounts where id = p_owner) >= 3 then raise exception 'suspended'; end if;
-  if (select phone from jj.accounts where id = p_owner) is null then raise exception 'phone_required'; end if;
   -- anti-spam: a cap on jobs open at once (businesses post more)
   if (select count(*) from jj.listings where owner_id = p_owner and status = 'open')
        >= (case when (select role from jj.accounts where id = p_owner) = 'commercial' then 50 else 10 end) then
@@ -594,8 +592,10 @@ end $$;
 
 -- ---------- after the award: contact, completion, no-shows ----------
 -- Phone numbers are shared only between the customer and the hired hauler, and only while the job is hired or done.
+-- Phone is optional; email is always there. Both are shown only to the customer and the hired hauler, after the award.
+drop function if exists jj.job_contact(uuid, uuid);
 create or replace function jj.job_contact(p_listing uuid, p_viewer uuid)
-returns table (counterpart text, name text, phone text, pickup_on date) language plpgsql as $$
+returns table (counterpart text, name text, phone text, email text, pickup_on date) language plpgsql as $$
 declare l jj.listings; w jj.awards; o jj.accounts; h jj.accounts;
 begin
   select * into l from jj.listings where id = p_listing;
@@ -604,8 +604,8 @@ begin
   if not found or w.status = 'customer_no_show' then raise exception 'no_contact_yet'; end if;
   select * into o from jj.accounts where id = l.owner_id;
   select * into h from jj.accounts where id = w.hauler_id;
-  if p_viewer = l.owner_id then return query select 'hauler'::text, h.name, h.phone, l.pickup_on;
-  elsif p_viewer = w.hauler_id then return query select 'customer'::text, o.name, o.phone, l.pickup_on;
+  if p_viewer = l.owner_id then return query select 'hauler'::text, h.name, h.phone, h.email, l.pickup_on;
+  elsif p_viewer = w.hauler_id then return query select 'customer'::text, o.name, o.phone, o.email, l.pickup_on;
   else raise exception 'not_party'; end if;
 end $$;
 

@@ -109,12 +109,12 @@ function PostForm() {
     // the auction has to finish by the end of the pickup day
     if (pickupOn && Date.now() + Number(hours) * 3600000 > new Date(pickupOn + 'T23:59:59').getTime()) er.hours = 'The auction has to finish by the end of your pickup day. Pick a shorter auction.'
     if (!rules) er.rules = 'Please confirm the pile follows the rules.'
-    if (phone.replace(/\D/g, '').length < 10) er.phone = 'Add a phone number so your hauler can reach you after you hire them.'
+    if (phone.trim() && phone.replace(/\D/g, '').length < 10) er.phone = 'Enter a full phone number, or leave it blank to be contacted by email.'
     const autoN = auto === '' ? undefined : Number(auto)
     if (autoN !== undefined && (!Number.isFinite(autoN) || autoN > n || autoN < floorFor(n))) er.auto = `Auto-hire must be between ${money(floorFor(n))} and your price of ${money(n)}.`
     setErr(er)
     if (Object.keys(er).length) return
-    if (!REMOTE && phone !== profile!.phone) setPhone(phone)
+    if (!REMOTE && phone.trim() && phone !== profile!.phone) setPhone(phone)
     let id: string
     setBusy(true)
     try {
@@ -206,8 +206,8 @@ function PostForm() {
         </div>
         <label>Auto-hire (optional)<div className="money"><span>$</span><input inputMode="numeric" value={auto} onChange={(e) => setAuto(e.target.value.replace(/\D/g, ''))} placeholder={price ? String(Math.round(Number(price) * 0.8)) : 'e.g. 120'} /></div>{err.auto && <span className="err">{err.auto}</span>}</label>
         <p className="dim sm">Auto-hire: the first hauler to bid this much or less is hired on the spot, no waiting. Leave blank to choose yourself. Haulers see this price, so it also brings bids faster.</p>
-        <label>Your phone number<input inputMode="tel" value={phone} onChange={(e) => setPhoneIn(e.target.value)} placeholder="(555) 123-4567" />{err.phone && <span className="err">{err.phone}</span>}</label>
-        <p className="dim sm">Shared only with the hauler you hire, after you hire them. Never shown on your listing.</p>
+        <label>Your phone number (optional)<input inputMode="tel" value={phone} onChange={(e) => setPhoneIn(e.target.value)} placeholder="(555) 123-4567" />{err.phone && <span className="err">{err.phone}</span>}</label>
+        <p className="dim sm">Optional. If you add it, only the hauler you hire sees it, after you hire them. If you leave it blank, they contact you by your account email (also shown only after hiring). Never shown on your listing.</p>
         <label className={`chip ${digest ? 'on' : ''}`}>
           <input type="checkbox" hidden checked={digest} onChange={() => setDigest((v) => !v)} />
           Send me the 3 lowest bids every 24 hours

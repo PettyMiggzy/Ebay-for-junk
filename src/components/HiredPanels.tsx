@@ -8,18 +8,23 @@ import { Modal } from './ui'
 import { market, REMOTE } from '../lib/api'
 import Icon from './Icon'
 
-/** The other side's phone number. Connected mode asks the server (only the customer and the hired hauler get an answer); the demo shows a made-up number. */
+/** The other side's contact details. Connected mode asks the server (only the customer and the hired hauler get an answer); the demo shows a made-up number. */
 function CallButton({ listingId, demoSeed }: { listingId: string; demoSeed: string }) {
-  const [phone, setPhone] = useState<string | null>(REMOTE ? null : fakePhone(demoSeed))
+  const [c, setC] = useState<{ phone: string | null; email: string | null } | null>(REMOTE ? null : { phone: fakePhone(demoSeed), email: null })
   useEffect(() => {
     if (!REMOTE) return
     let live = true
-    market.contact(listingId).then((r) => live && setPhone(r.contact.phone ?? '')).catch(() => live && setPhone(''))
+    market.contact(listingId).then((r) => live && setC({ phone: r.contact.phone || null, email: r.contact.email || null })).catch(() => live && setC({ phone: null, email: null }))
     return () => { live = false }
   }, [listingId])
-  if (phone === null) return <span className="dim sm">Loading phone…</span>
-  if (!phone) return <span className="dim sm">No phone number on file</span>
-  return <a className="btn" href={telHref(phone)}><Icon n="phone" s={16} /> {phone}</a>
+  if (c === null) return <span className="dim sm">Loading contact…</span>
+  if (!c.phone && !c.email) return <span className="dim sm">No contact details on file</span>
+  return (
+    <span className="row gap wrap">
+      {c.phone && <a className="btn" href={telHref(c.phone)}><Icon n="phone" s={16} /> {c.phone}</a>}
+      {c.email && <a className="btn ghost" href={`mailto:${c.email}`}>{c.email}</a>}
+    </span>
+  )
 }
 const telHref = (p: string) => `tel:${p.replace(/[^\d+]/g, '')}`
 
