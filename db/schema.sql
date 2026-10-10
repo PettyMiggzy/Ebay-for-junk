@@ -33,7 +33,7 @@ create table if not exists jj.accounts (
   role text not null default 'hauler' check (role in ('customer','hauler','commercial')),
   tier text not null default 'free' check (tier in ('free','hauler','pro','crew')),
   metro_id text references jj.metros(id),
-  radius_mi int not null default 10 check (radius_mi between 5 and 3000),
+  radius_mi int not null default 25 check (radius_mi between 5 and 3000),
   company text,
   industry text,
   terms_version text,

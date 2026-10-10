@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import CityPicker from '../components/CityPicker'
 import { Link, useNavigate } from 'react-router-dom'
-import {REGIONS, SERVICES, TIERS, effectiveTier, tierRank } from '../lib/data'
+import {REGIONS, SERVICES, TIERS, effectiveTier, metroById, tierRank } from '../lib/data'
 import { REMOTE } from '../lib/api'
 import { LAUNCH_FREE } from '../lib/launch'
 import { EMAIL_CONSENT, SMS_CONSENT, SMS_FINE_PRINT } from '../lib/legal'
@@ -18,7 +18,7 @@ export default function Account() {
 }
 
 function AccountForm() {
-  const { profile, updatePrefs, setMetro, setRole, logout, resetDemo, setTier, saveChannel, savePub, toast } = useApp()
+  const { profile, maxRadius, updatePrefs, setMetro, setRole, logout, resetDemo, setTier, saveChannel, savePub, toast } = useApp()
   const nav = useNavigate()
   const p = profile!
   const rank = tierRank(effectiveTier(p.tier))
@@ -60,6 +60,7 @@ function AccountForm() {
         <label>Account type<select value={p.role} onChange={(e) => { setRole(e.target.value as never); toast('Account type updated', 'ok') }}>
           <option value="hauler">Hauler</option><option value="customer">Homeowner / customer</option><option value="commercial">Business (builder, property manager)</option><option value="dumpster">Dumpster rental company</option>
         </select></label>
+        {p.role === 'hauler' && !p.guest && <div className="dim sm">You see jobs, and get job alerts, within {Math.min(p.radius, maxRadius)} miles of {metroById(p.metroId).city}, in your state or province. Change your home city above to move that area.</div>}
         {p.terms && <div className="dim xs">Terms accepted {when(p.terms.at)}</div>}
       </div>
 

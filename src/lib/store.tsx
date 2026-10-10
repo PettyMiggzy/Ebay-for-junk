@@ -11,7 +11,7 @@ const KEY = 'jj_state_v2'
 
 // Visitors are dropped into the app as a preview guest so nothing is gated behind sign-up yet.
 const guestProfile = (): Profile => ({
-  id: 'me', name: 'Guest', email: '', guest: true, role: 'hauler', tier: REMOTE ? 'free' : 'pro', metroId: 'dal', radius: REMOTE ? 10 : TIERS.pro.radius, phone: REMOTE ? '' : '(214) 555-0100',
+  id: 'me', name: 'Guest', email: '', guest: true, role: 'hauler', tier: REMOTE ? 'free' : 'pro', metroId: 'dal', radius: REMOTE ? 25 : TIERS.pro.radius, phone: REMOTE ? '' : '(214) 555-0100',
   prefs: { newListings: true, outbid: true, early: true, wins: true }, crew: [], featuredShown: 0, saved: [], watching: [], searches: [], lastVisit: Date.now() - 6 * 3600000,
   pub: { bio: '', services: [], states: [], insured: false, licensed: false, fleet: '' }, channels: { email: false, sms: false }, consent: {},
 })

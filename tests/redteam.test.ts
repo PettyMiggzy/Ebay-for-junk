@@ -585,3 +585,8 @@ test('every error code the database raises for the new rules has a plain message
   const src = (await import('node:fs')).readFileSync(new URL('../api/_lib/errors.ts', import.meta.url), 'utf8')
   for (const code of ['email_must_match_account', 'city_change_cooldown']) assert.match(src, new RegExp(`${code}: \\[`), code)
 })
+
+test('a new hauler starts with the 25 mile radius, so a job 20 miles away is reachable', async () => {
+  const a = (await pg.query<any>("insert into jj.accounts (email,name,role,tier,metro_id) values ('defrad@t.dev','dr','hauler','free','dal') returning radius_mi")).rows[0]
+  assert.equal(a.radius_mi, 25)
+})
