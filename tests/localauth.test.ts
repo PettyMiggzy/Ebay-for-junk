@@ -227,3 +227,14 @@ test('sign-up takes a home city from the list and refuses anything else before c
   }
   assert.equal((await pg.query<any>("select count(*)::int n from jj.accounts where email like 'city%'")).rows[0].n, 1, 'refused sign-ups must not leave an account behind')
 })
+
+test('signup: a hauler can pick a radius (5 to 25), anything else falls back to the default', async () => {
+  const mk = async (email: string, radius: unknown, ip: string) => {
+    const r = await call(signupRoute, 'POST', '/api/auth/signup', { ...good, email, role: 'hauler', metro_id: 'dal', radius_mi: radius }, { 'x-forwarded-for': ip })
+    assert.equal(r.status, 201)
+    return (await pg.query<any>('select radius_mi from jj.accounts where email = $1', [email])).rows[0].radius_mi
+  }
+  assert.equal(await mk('rad10@example.com', 10, '44.55.66.1'), 10)
+  assert.equal(await mk('rad999@example.com', 999, '44.55.66.2'), 25)
+  assert.equal(await mk('radx@example.com', '10; drop table x', '44.55.66.9'), 25)
+})

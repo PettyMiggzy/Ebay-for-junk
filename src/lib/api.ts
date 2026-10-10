@@ -33,7 +33,7 @@ async function call<T>(path: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE', 
 export const auth = {
   status: () => call<{ enabled: boolean; signedIn: boolean }>('/auth/status', 'GET'),
   login: (email: string, password: string) => call<{ account: ServerAccount }>('/auth/login', 'POST', { email, password }),
-  signup: (b: { email: string; password: string; name: string; role: 'customer' | 'hauler' | 'commercial'; metro_id: string; alerts: boolean; terms_version: string }) =>
+  signup: (b: { email: string; password: string; name: string; role: 'customer' | 'hauler' | 'commercial'; metro_id: string; radius_mi?: number; alerts: boolean; terms_version: string }) =>
     call<{ account: ServerAccount }>('/auth/signup', 'POST', { ...b, terms: true }),
   verify: (token: string) => call<{ verified: boolean }>('/auth/verify', 'POST', { token }),
   resend: () => call<{ sent: boolean }>('/auth/resend', 'POST', {}),
@@ -63,6 +63,7 @@ export const market = {
   profile: (b: Record<string, unknown>) => call('/me', 'PUT', b),
   contact: (id: string) => call<{ contact: { counterpart: string; name: string; phone: string | null; email: string | null } }>(job(id) + '/contact', 'GET'),
   haulerProfile: (b: Record<string, unknown>) => call('/me/hauler', 'PUT', b),
+  areas: (areas: { metro_id: string; radius_mi: number }[]) => call('/me/areas', 'PUT', { areas }),
   channel: (channel: 'email' | 'sms', enabled: boolean, address: string) => call('/me/channels', 'PUT', { channel, enabled, address, consent_text: ALERT_TEXT }),
   addSearch: (b: Record<string, unknown>) => call('/me/searches', 'POST', b),
   removeSearch: (id: string) => call(`/me/searches/${encodeURIComponent(id)}`, 'DELETE'),

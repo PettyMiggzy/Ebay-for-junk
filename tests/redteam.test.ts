@@ -590,3 +590,35 @@ test('a new hauler starts with the 25 mile radius, so a job 20 miles away is rea
   const a = (await pg.query<any>("insert into jj.accounts (email,name,role,tier,metro_id) values ('defrad@t.dev','dr','hauler','free','dal') returning radius_mi")).rows[0]
   assert.equal(a.radius_mi, 25)
 })
+
+test('extra service cities: bid and get alerts there, same state only, 4 at most, one change per 30 days, bad input refused', async () => {
+  const mkh = async (k: string, tier = 'hauler') => (await pg.query<{ id: string }>("insert into jj.accounts (email,name,role,tier,metro_id,radius_mi) values ($1,$2,'hauler',$3,'dal',25) returning id", [`${k}@t.dev`, k, tier])).rows[0].id
+  await pg.query("update jj.settings set value = '1' where key = 'launch_free'")   // email alerts are free during the launch
+  const h = await mkh('areas1'); const cust = ids.owner
+  await pg.query("insert into jj.channels (account_id, channel, address, enabled) values ($1,'email','areas1@t.dev',true)", [h])
+  const houJob = await mk({ metro_id: 'hou', title: 'Houston couch' })
+  assert.equal(await err(svc.placeBid(db, h, houJob, 17000)), 'outside_radius', 'Houston is 225 miles from a Dallas home')
+  assert.equal((await queue('new_job')).some((r) => r.account_id === h && r.payload.listing_id === houJob), false)
+  // bad input
+  for (const bad of ['x', {}, [{ metro_id: 'dal', radius_mi: 25 }], [{ metro_id: 'hou', radius_mi: 2 }], [{ metro_id: 'hou', radius_mi: 'a' }], [{ metro_id: 'nope', radius_mi: 25 }], [{ metro_id: 'hou', radius_mi: 25 }, { metro_id: 'hou', radius_mi: 30 }], [{ metro_id: 'chi', radius_mi: 25 }], ['hou'], [{ metro_id: 'hou' }]] as unknown[]) {
+    assert.notEqual(await err(svc.setAreas(db, h, { areas: bad })), 'NO_ERROR', `areas ${JSON.stringify(bad)} must be refused`)
+  }
+  assert.equal(await err(svc.setAreas(db, h, { areas: ['hou', 'aus', 'ind', 'atl', 'chi'].map((m) => ({ metro_id: m, radius_mi: 25 })) })), 'too_many_areas')
+  assert.equal(await err(svc.setAreas(db, cust, { areas: [{ metro_id: 'hou', radius_mi: 25 }] })), 'not_hauler', 'customers have no service area')
+  // a good set; the radius is capped by the plan (Hauler = 25)
+  const set = (await svc.setAreas(db, h, { areas: [{ metro_id: 'hou', radius_mi: 500 }, { metro_id: 'aus', radius_mi: 25 }] })) as any[]
+  assert.deepEqual(set.map((r) => [r.metro_id, r.radius_mi]), [['aus', 25], ['hou', 25]])
+  const houJob2 = await mk({ metro_id: 'hou', title: 'Houston couch 2' })
+  assert.equal((await queue('new_job')).some((r) => r.account_id === h && r.payload.listing_id === houJob2), true, 'alert for the Houston job')
+  assert.equal(await err(svc.placeBid(db, h, houJob2, 17000)), 'NO_ERROR', 'and may bid there')
+  assert.equal(await err(svc.placeBid(db, h, await mk({ metro_id: 'tor', title: 'Toronto couch' }), 17000)), 'outside_state')
+  // 30 day cooldown, but saving the same list is fine
+  assert.equal(await err(svc.setAreas(db, h, { areas: [{ metro_id: 'hou', radius_mi: 25 }, { metro_id: 'aus', radius_mi: 25 }] })), 'NO_ERROR')
+  assert.equal(await err(svc.setAreas(db, h, { areas: [{ metro_id: 'hou', radius_mi: 25 }] })), 'areas_change_cooldown')
+  assert.equal(((await svc.getMe(db, h)) as any).areas.length, 2)
+  // moving home to another state drops the cities that are no longer in it
+  await pg.query("update jj.accounts set metro_changed_at = null where id=$1", [h])
+  await svc.updateMe(db, h, { metro_id: 'ind' })
+  assert.equal(((await svc.getMe(db, h)) as any).areas.length, 0)
+  await pg.query("update jj.settings set value = '0' where key = 'launch_free'")
+})

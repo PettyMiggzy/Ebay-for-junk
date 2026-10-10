@@ -127,6 +127,8 @@ export async function signup(db: Db, req: Request, b: Record<string, unknown>) {
     if (typeof b.metro_id !== 'string' || !(await db.query('select 1 from jj.metros where id = $1', [b.metro_id.slice(0, 10)]))[0]) throw new ApiError(400, 'bad_city', 'Choose a city from the list.')
     metro = b.metro_id.slice(0, 10)
   }
+  // haulers may choose how far they work and get alerts (5 to 25 miles at signup; the plan caps it)
+  const radius = role === 'hauler' && typeof b.radius_mi === 'number' && Number.isInteger(b.radius_mi) && b.radius_mi >= 5 && b.radius_mi <= 25 ? b.radius_mi : null
   const hash = await hashPassword(password)
   let account: { id: string; email: string; name: string; role: string }
   try {
@@ -135,6 +137,7 @@ export async function signup(db: Db, req: Request, b: Record<string, unknown>) {
     throw fromDbError(e) ?? e
   }
   if (metro) await db.query('update jj.accounts set metro_id = $2 where id = $1', [account.id, metro])
+  if (radius) await db.query('update jj.accounts set radius_mi = least($2, jj.tier_radius(jj.effective_tier(tier))) where id = $1', [account.id, radius])
   // email alerts are opt-in. The wording they saw is stored with the consent record. If the plan does not allow email alerts, signing up still works.
   if (b.alerts === true) {
     try {

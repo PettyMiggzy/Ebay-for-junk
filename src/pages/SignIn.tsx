@@ -22,6 +22,7 @@ export default function SignIn() {
   const [showPw, setShowPw] = useState(false)
   const [role, setRole] = useState<'customer' | 'hauler' | 'commercial'>('hauler')
   const [metro, setMetro] = useState('dal')
+  const [radius, setRadius] = useState(25)
   const [alerts, setAlerts] = useState(true)
   const [agree, setAgree] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -55,7 +56,7 @@ export default function SignIn() {
         return
       }
       if (mode === 'in') await auth.login(email, password)
-      else await auth.signup({ email, password, name: name.trim(), role, metro_id: metro, alerts, terms_version: LEGAL_VERSION })
+      else await auth.signup({ email, password, name: name.trim(), role, metro_id: metro, ...(role === 'hauler' ? { radius_mi: radius } : {}), alerts, terms_version: LEGAL_VERSION })
       await refresh()
       nav('/dashboard')
     } catch (x) {
@@ -78,7 +79,12 @@ export default function SignIn() {
               <button type="button" className={`pick ${role === 'commercial' ? 'on' : ''}`} onClick={() => setRole('commercial')}><b className="stencil">I run a business</b><span className="dim sm">Builders, property managers</span></button>
             </div>
             <label>Your name or company<input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} required autoComplete="name" /></label>
-            <CityPicker value={metro} onChange={setMetro} label="Your city" />
+            <CityPicker value={metro} onChange={setMetro} label={role === 'hauler' ? 'Your home city' : 'Your city'} />
+            {role === 'hauler' && (
+              <label>How far will you haul and get job alerts?<select value={radius} onChange={(e) => setRadius(Number(e.target.value))}>
+                {[10, 15, 25].map((r) => <option key={r} value={r}>{r} miles from your home city</option>)}
+              </select><span className="dim xs">You can add more cities in Account after you sign up.</span></label>
+            )}
           </>
         )}
         <label>Email<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={254} required autoComplete="email" /></label>

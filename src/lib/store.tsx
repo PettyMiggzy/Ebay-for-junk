@@ -242,6 +242,7 @@ interface Ctx {
   saveDumpster: (d: DumpsterPage) => void
   submitLead: (l: Omit<Lead, 'id' | 'at'>) => void
   savePub: (pub: Profile['pub']) => void
+  saveAreas: (areas: NonNullable<Profile['areas']>) => void
   acceptTerms: () => void
   saveChannel: (ch: 'email' | 'sms', on: boolean, value: string) => void
   logout: () => void
@@ -289,6 +290,7 @@ function profileFromServer(me: any, prev: Profile | null): Profile {
     id: a.id, name: a.name, email: a.email, emailVerified: a.email_verified !== false, company: a.company ?? undefined, industry: a.industry ?? undefined,
     role: a.role as Role, tier, metroId: a.metro_id ?? 'dal', radius: a.radius_mi, phone: a.phone ?? '', strikes: a.strikes,
     pub: hp ? { bio: hp.bio, services: hp.services, states: hp.states, insured: hp.insured, licensed: hp.licensed, fleet: hp.fleet } : { bio: '', services: [], states: [], insured: false, licensed: false, fleet: '' },
+    areas: ((me.areas ?? []) as any[]).map((x) => ({ metroId: x.metro_id, radius: x.radius_mi })),
     saved: keep?.saved ?? [], watching: me.watching,
     searches: (me.searches as any[]).map((x) => ({ id: x.id, label: x.label, q: x.q, cat: x.category ?? '', metroId: x.metro_id ?? a.metro_id ?? 'dal', radius: x.radius_mi ?? 25 })),
     lastVisit: a.last_visit ? new Date(a.last_visit).getTime() : Date.now() - 6 * 3600000,
@@ -371,7 +373,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // Only Crew works outside its home state or province.
   const inState = useCallback((l: Listing) => profile?.tier === 'crew' || l.region === metro.region, [profile?.tier, metro])
   // visitors who are not signed in browse every open job (they cannot bid); everyone else sees their state and radius
-  const inReach = useCallback((l: Listing) => !!profile && ((REMOTE && profile.guest) || (inState(l) && distance(l) <= Math.min(profile.radius, maxRadius))), [profile, inState, distance, maxRadius])
+  const inReach = useCallback((l: Listing) => {
+    if (!profile) return false
+    if (REMOTE && profile.guest) return true
+    if (!inState(l)) return false
+    if (distance(l) <= Math.min(profile.radius, maxRadius)) return true
+    return (profile.areas ?? []).some((a) => { const m = metroById(a.metroId); return miles(m.lat, m.lng, l.lat, l.lng) <= Math.min(a.radius, maxRadius) })
+  }, [profile, inState, distance, maxRadius])
 
   // auction clock + simulated competing haulers
   useEffect(() => {
@@ -489,6 +497,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       toggleSaved: (id) => {
         const sv = sref.current.profile!.saved
         dispatch({ t: 'profile', patch: { saved: sv.includes(id) ? sv.filter((x) => x !== id) : [...sv, id] } })
+      },
+      saveAreas: (areas) => {
+        if (REMOTE && sref.current.profile?.guest) { toast('Create a free account first', 'warn'); return }
+        if (REMOTE) { run(market.areas(areas.map((a) => ({ metro_id: a.metroId, radius_mi: a.radius }))), 'Cities saved'); return }
+        dispatch({ t: 'profile', patch: { areas } })
+        toast('Cities saved', 'ok')
       },
       savePub: (pub) => {
         dispatch({ t: 'profile', patch: { pub } })

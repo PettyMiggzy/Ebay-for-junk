@@ -140,6 +140,8 @@ export interface Profile {
   company?: string
   industry?: string
   pub: PublicProfile
+  /** extra cities a hauler works around (home city not included) */
+  areas?: { metroId: string; radius: number }[]
   saved: string[]
   watching: string[]
   searches: SavedSearch[]

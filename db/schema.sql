@@ -310,6 +310,24 @@ select a.id, a.name, a.tier, (a.tier = 'crew') as featured,
 from jj.accounts a join jj.hauler_profiles p on p.account_id = a.id
 where jj.tier_rank(a.tier) >= 1;
 
+-- ---------- service areas: a hauler works around the home city plus extra cities in the same state or province ----------
+alter table jj.accounts add column if not exists areas_changed_at timestamptz;
+create table if not exists jj.service_areas (
+  account_id uuid not null references jj.accounts(id) on delete cascade,
+  metro_id text not null references jj.metros(id),
+  radius_mi int not null check (radius_mi between 5 and 3000),
+  primary key (account_id, metro_id)
+);
+-- Cities per hauler counting the home city. Everyone gets 5 during the free launch; paid plans can raise it later.
+create or replace function jj.area_limit() returns int language sql immutable as $$ select 5 $$;
+
+-- Is a point inside the home radius or any extra city's radius? Each radius is capped by the plan.
+create or replace function jj.in_service_area(h jj.accounts, p_lat double precision, p_lng double precision) returns boolean language sql stable as $$
+  select exists (select 1 from jj.metros m where m.id = h.metro_id and jj.miles(m.lat, m.lng, p_lat, p_lng) <= least(h.radius_mi, jj.tier_radius(jj.effective_tier(h.tier))))
+      or exists (select 1 from jj.service_areas s join jj.metros sm on sm.id = s.metro_id
+                  where s.account_id = h.id and jj.miles(sm.lat, sm.lng, p_lat, p_lng) <= least(s.radius_mi, jj.tier_radius(jj.effective_tier(h.tier))))
+$$;
+
 -- ---------- auction functions (errors are raised as short codes the API maps to messages) ----------
 create or replace function jj._bid_gate(l jj.listings, h jj.accounts) returns void language plpgsql as $$
 declare m jj.metros; lm jj.metros;
@@ -326,7 +344,7 @@ begin
   -- Only Crew (fleets, multiple trucks) works outside its home state or province.
   select * into lm from jj.metros where id = l.metro_id;
   if h.tier <> 'crew' and (lm.region, lm.country) is distinct from (m.region, m.country) then raise exception 'outside_state'; end if;
-  if jj.miles(m.lat, m.lng, l.lat, l.lng) > least(h.radius_mi, jj.tier_radius(jj.effective_tier(h.tier))) then
+  if not jj.in_service_area(h, l.lat, l.lng) then
     raise exception 'outside_radius';
   end if;
 end $$;
@@ -854,7 +872,7 @@ begin
      where a.id <> l.owner_id and a.role = 'hauler' and a.job_alerts and a.strikes < 3
        and jj.tier_rank(jj.effective_tier(a.tier)) >= 1
        and (a.tier = 'crew' or (m.region, m.country) = (lm.region, lm.country))
-       and jj.miles(m.lat, m.lng, l.lat, l.lng) <= least(a.radius_mi, jj.tier_radius(jj.effective_tier(a.tier)))
+       and jj.in_service_area(a, l.lat, l.lng)
        and (select count(*) from jj.notification_queue q where q.account_id = a.id and q.kind = 'new_job' and q.created_at > now() - interval '24 hours') < 20
   loop
     perform jj._enqueue(h.id, 'new_job', jsonb_build_object('listing_id', l.id, 'title', l.title, 'price_cents', l.get_it_now_cents, 'city', (select city from jj.metros where id = l.metro_id), 'pickup_on', l.pickup_on));
@@ -989,7 +1007,12 @@ begin
   if p_metro is not null and p_metro <> a.metro_id and a.tier <> 'crew' then
     if a.metro_changed_at > now() - interval '30 days' then raise exception 'city_change_cooldown'; end if;
   end if;
-  if p_metro is not null and p_metro <> a.metro_id then update jj.accounts set metro_changed_at = now() where id = p_id; end if;
+  if p_metro is not null and p_metro <> a.metro_id then
+    update jj.accounts set metro_changed_at = now() where id = p_id;
+    if a.tier <> 'crew' then
+      delete from jj.service_areas s using jj.metros sm, jj.metros nm where s.account_id = p_id and sm.id = s.metro_id and nm.id = p_metro and (sm.region, sm.country) is distinct from (nm.region, nm.country);
+    end if;
+  end if;
   update jj.accounts set
     name = coalesce(trim(p_name), name),
     role = coalesce(p_role, role),
@@ -1004,6 +1027,38 @@ begin
     insert into jj.consents (account_id, kind, granted, version, source) values (p_id, 'terms', true, p_terms_version, 'signup'), (p_id, 'privacy', true, p_terms_version, 'signup');
   end if;
   return a;
+end $$;
+
+-- Replace the extra cities. Same state or province as home (Crew: anywhere), up to the plan limit, one change per 30 days.
+create or replace function jj.set_service_areas(p_id uuid, p_areas jsonb) returns setof jj.service_areas language plpgsql as $$
+declare a jj.accounts; hm jj.metros; el jsonb; sm jj.metros; seen text[] := '{}'; cap int; new_set text;
+begin
+  select * into a from jj.accounts where id = p_id for update;
+  if not found then raise exception 'account_not_found'; end if;
+  if a.role <> 'hauler' then raise exception 'not_hauler'; end if;
+  if jsonb_typeof(p_areas) is distinct from 'array' then raise exception 'bad_area'; end if;
+  if jsonb_array_length(p_areas) > jj.area_limit() - 1 then raise exception 'too_many_areas'; end if;
+  select * into hm from jj.metros where id = a.metro_id;
+  cap := jj.tier_radius(jj.effective_tier(a.tier));
+  for el in select * from jsonb_array_elements(p_areas) loop
+    if jsonb_typeof(el) is distinct from 'object' or jsonb_typeof(el->'metro_id') is distinct from 'string' or jsonb_typeof(el->'radius_mi') is distinct from 'number' or (el->>'radius_mi') !~ '^\d{1,4}$' then raise exception 'bad_area'; end if;
+    select * into sm from jj.metros where id = el->>'metro_id';
+    if not found then raise exception 'unknown_city'; end if;
+    if sm.id = a.metro_id or sm.id = any(seen) then raise exception 'bad_area'; end if;
+    if a.tier <> 'crew' and (sm.region, sm.country) is distinct from (hm.region, hm.country) then raise exception 'area_outside_state'; end if;
+    if (el->>'radius_mi')::int < 5 then raise exception 'bad_area'; end if;
+    seen := seen || sm.id;
+  end loop;
+  select coalesce(string_agg(metro_id || ':' || radius_mi, ',' order by metro_id), '') into new_set from (
+    select e->>'metro_id' as metro_id, least((e->>'radius_mi')::int, cap) as radius_mi from jsonb_array_elements(p_areas) e) t;
+  if new_set is distinct from (select coalesce(string_agg(metro_id || ':' || radius_mi, ',' order by metro_id), '') from jj.service_areas where account_id = p_id) then
+    if a.areas_changed_at > now() - interval '30 days' then raise exception 'areas_change_cooldown'; end if;
+    delete from jj.service_areas where account_id = p_id;
+    insert into jj.service_areas (account_id, metro_id, radius_mi)
+      select p_id, e->>'metro_id', least((e->>'radius_mi')::int, cap) from jsonb_array_elements(p_areas) e;
+    update jj.accounts set areas_changed_at = now() where id = p_id;
+  end if;
+  return query select * from jj.service_areas where account_id = p_id order by metro_id;
 end $$;
 
 -- Called only by the billing webhook (never exposed as an API route). A downgrade also pulls back what the new plan

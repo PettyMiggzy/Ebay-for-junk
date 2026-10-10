@@ -203,15 +203,21 @@ export async function listHaulers(db: Db, q: DirQuery) {
 
 // ---------- the signed-in person ----------
 export async function getMe(db: Db, id: string) {
-  const [acct, channels, watching, searches, profile] = await Promise.all([
+  const [acct, channels, watching, searches, profile, areas] = await Promise.all([
     db.query(`select id, email, name, role, tier, metro_id, radius_mi, phone, strikes, company, industry, terms_version, last_visit, (auth_id is null or auth_id not like 'local:%' or email_verified_at is not null or not $2::boolean) as email_verified from jj.accounts where id = $1`, [id, emailEnabled()]),
     db.query('select channel, address, enabled from jj.channels where account_id = $1', [id]),
     db.query('select listing_id from jj.watchlist where account_id = $1 order by created_at desc', [id]),
     db.query('select id, label, q, category, metro_id, radius_mi from jj.saved_searches where account_id = $1 order by created_at', [id]),
     db.query('select bio, services, states, insured, licensed, fleet, (verified_at is not null) as verified from jj.hauler_profiles where account_id = $1', [id]),
+    db.query('select metro_id, radius_mi from jj.service_areas where account_id = $1 order by metro_id', [id]),
   ])
   if (!acct[0]) throw new ApiError(404, 'account_not_found', 'Account not found.')
-  return { account: acct[0], channels, watching: watching.map((w) => w.listing_id), searches, hauler_profile: profile[0] ?? null }
+  return { account: acct[0], channels, watching: watching.map((w) => w.listing_id), searches, hauler_profile: profile[0] ?? null, areas }
+}
+
+export async function setAreas(db: Db, id: string, b: Record<string, unknown>) {
+  if (!Array.isArray(b.areas)) throw new ApiError(400, 'bad_input', 'Send a list of cities.')
+  return await db.query('select * from jj.set_service_areas($1,$2::jsonb)', [id, JSON.stringify(b.areas)])
 }
 
 export async function updateMe(db: Db, id: string, b: Record<string, unknown>) {

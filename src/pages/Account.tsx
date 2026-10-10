@@ -18,7 +18,7 @@ export default function Account() {
 }
 
 function AccountForm() {
-  const { profile, maxRadius, updatePrefs, setMetro, setRole, logout, resetDemo, setTier, saveChannel, savePub, toast } = useApp()
+  const { profile, maxRadius, saveAreas, updatePrefs, setMetro, setRole, logout, resetDemo, setTier, saveChannel, savePub, toast } = useApp()
   const nav = useNavigate()
   const p = profile!
   const rank = tierRank(effectiveTier(p.tier))
@@ -30,6 +30,8 @@ function AccountForm() {
   const [smsOn, setSmsOn] = useState(p.channels.sms)
   const [err, setErr] = useState({ email: '', sms: '' })
   const [pub, setPub] = useState(p.pub)
+  const [areas, setAreas] = useState(p.areas ?? [])
+  const [newCity, setNewCity] = useState('')
   const flip = (k: 'services' | 'states', v: string) => setPub((x) => ({ ...x, [k]: x[k].includes(v) ? x[k].filter((y) => y !== v) : [...x[k], v] }))
   const P = p.prefs
   const anyOn = p.channels.email || p.channels.sms
@@ -63,6 +65,31 @@ function AccountForm() {
         {p.role === 'hauler' && !p.guest && <div className="dim sm">You see jobs, and get job alerts, within {Math.min(p.radius, maxRadius)} miles of {metroById(p.metroId).city}, in your state or province. Change your home city above to move that area.</div>}
         {p.terms && <div className="dim xs">Terms accepted {when(p.terms.at)}</div>}
       </div>
+
+      {p.role === 'hauler' && !p.guest && rank >= tierRank('hauler') && (
+        <div className="card form">
+          <b className="stencil">Where you work</b>
+          <p className="dim sm">Home city: {metroById(p.metroId).city}, up to {Math.min(p.radius, maxRadius)} miles. Add up to {4 - areas.length > 0 ? 4 - areas.length : 0} more cities in {metroById(p.metroId).region}. You get job alerts and can bid in each one. You can change this list once every 30 days.</p>
+          {areas.map((a) => (
+            <div className="row between gap" key={a.metroId}>
+              <span>{metroById(a.metroId).city}</span>
+              <span className="row gap">
+                <select aria-label={`Radius for ${metroById(a.metroId).city}`} value={Math.min(a.radius, maxRadius)} onChange={(e) => setAreas((x) => x.map((y) => (y.metroId === a.metroId ? { ...y, radius: Number(e.target.value) } : y)))}>
+                  {[5, 10, 15, 25].filter((r) => r <= maxRadius).map((r) => <option key={r} value={r}>{r} mi</option>)}
+                </select>
+                <button type="button" className="btn ghost" onClick={() => setAreas((x) => x.filter((y) => y.metroId !== a.metroId))}>Remove</button>
+              </span>
+            </div>
+          ))}
+          {areas.length < 4 && (
+            <div className="stack">
+              <CityPicker value={newCity || p.metroId} onChange={(id) => setNewCity(id)} label="Add a city" />
+              <button type="button" className="btn ghost" disabled={!newCity || newCity === p.metroId || areas.some((a) => a.metroId === newCity)} onClick={() => { setAreas((x) => [...x, { metroId: newCity, radius: Math.min(25, maxRadius) }]); setNewCity('') }}>Add this city</button>
+            </div>
+          )}
+          <button type="button" className="btn" onClick={() => saveAreas(areas)}>Save cities</button>
+        </div>
+      )}
 
       {p.role === 'hauler' && rank >= tierRank('hauler') && (
         <>
