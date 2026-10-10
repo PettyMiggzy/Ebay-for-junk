@@ -18,6 +18,7 @@ import type { DumpsterPage, Lead } from '../lib/types'
 import { BILLING_OPEN, LAUNCH_FREE } from '../lib/launch'
 import { CustomerDashboard, NewNearYou, PickupSchedule } from './dashParts'
 import { Stars } from '../components/ui'
+import FuelCard from '../components/FuelCard'
 
 function DumpsterDash() {
   const { state, profile, now, saveDumpster, toast } = useApp()
@@ -355,6 +356,7 @@ export default function Dashboard() {
       <ActiveBids />
       <PickupSchedule />
       <Stats />
+      <FuelCard />
       {LAUNCH_FREE && tierRank(t) < tierRank('pro') ? (
         <section><h3 className="stencil">Get new jobs by email</h3><div className="card stack"><p className="dim">Email alerts are free while we launch. Turn them on and new jobs near you land in your inbox.</p><Link to="/account" className="btn lg">Turn on email alerts</Link></div></section>
       ) : tierRank(t) >= tierRank('pro') ? <ProBlock /> : (

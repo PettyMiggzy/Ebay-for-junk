@@ -18,3 +18,6 @@ export const DISCLAIMER =
 
 export const DUMPSTER_DISCLAIMER =
   'Dumpster rental companies are independent businesses. Junk Junkies does not verify their licenses, permits or insurance and is not a party to any rental. Rental terms, prices, delivery and placement permits are between you and the company.'
+
+/** Owner's Upside referral link (copied from the Oversize-Escort-Hub repo, app/pricing/page.tsx). Using it may earn Junk Junkies a referral reward from Upside. */
+export const UPSIDE_URL = 'https://upside.app.link/9WR232'

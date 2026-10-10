@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { FeeCompare } from '../components/FeeCompare'
 import { LaunchNote, Stripe } from '../components/ui'
+import FuelCard from '../components/FuelCard'
 import { DISCLAIMER } from '../lib/legal'
 import { useSeo } from '../lib/seo'
 
@@ -24,6 +25,7 @@ export default function ForHaulers() {
         </div>
       </section>
       <FeeCompare />
+      <FuelCard />
       <section>
         <h2 className="stencil">Fair on both sides</h2>
         <div className="grid3">

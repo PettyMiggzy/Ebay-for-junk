@@ -78,6 +78,8 @@ export function Privacy() {
       <p>Messages you type into our AI chat assistant are sent to an AI service provider that processes them on our behalf only to generate a reply. Please do not enter card numbers, passwords or other sensitive details in the chat. The assistant is an automated AI, not a person.</p>
       <h2 className="stencil">4. Who we share with</h2>
       <p>We do not sell your personal information. We share it with: customers and haulers as needed for a job (for example your name, rating and bid); service providers who work for us under contract (hosting, payments, messaging, email, analytics); and authorities when the law requires it or to protect safety and rights. If we are part of a merger or sale, data may transfer to the new owner.</p>
+      <h2 className="stencil">4A. Affiliate link (Upside)</h2>
+      <p>Haulers see a link to Upside, a cash-back app for gas. If you sign up through our link, Upside may pay us a referral reward and may share limited sign-up information with us for that purpose. We never see your Upside login or payment details. Your use of Upside is covered by Upside's own terms and privacy policy.</p>
       <h2 className="stencil">5. Cookies and local storage</h2>
       <p>We use local storage and similar technology to keep you signed in, remember your choices (such as hiding the intro) and run the site. You can clear this in your browser.</p>
       <h2 className="stencil">6. How long we keep it</h2>
