@@ -118,7 +118,7 @@ export async function signup(db: Db, req: Request, b: Record<string, unknown>) {
   const password = checkPassword(b.password, email)
   if (typeof b.name !== 'string') throw new ApiError(400, 'bad_name', 'Enter your name.')
   if (b.terms !== true) throw new ApiError(400, 'terms_required', 'Agree to the Terms of Service and Privacy Policy to continue.')
-  const terms = typeof b.terms_version === 'string' && b.terms_version.length <= 40 ? b.terms_version : 'v2-2026-10'
+  const terms = typeof b.terms_version === 'string' && b.terms_version.length <= 40 ? b.terms_version : 'v3-2026-10'
   const role = b.role === undefined ? 'customer' : b.role
   if (typeof role !== 'string' || !['customer', 'hauler', 'commercial'].includes(role)) throw new ApiError(400, 'bad_role', 'Choose a valid account type.')
   // the home city decides which jobs a hauler can bid on, so it is checked before anything is created

@@ -6,7 +6,7 @@ function Doc({ title, children }: { title: string; children: ReactNode }) {
   return (
     <article className="legal">
       <h1 className="stencil title">{title}</h1>
-      <p className="dim sm">Version {LEGAL_VERSION}. Draft for legal review: bracketed items must be completed before launch.</p>
+      <p className="dim sm">Version {LEGAL_VERSION}.</p>
       {children}
     </article>
   )
@@ -38,7 +38,9 @@ export function Terms() {
       <h2 className="stencil">6A. After a job is hired</h2>
       <p>When a job is hired, we show the customer and the hired hauler each other's name and phone number so they can arrange the pickup. Use that number only for that job. Customers can rate the hauler afterwards. If a hired hauler does not show, the customer can report it once the pickup day has passed; the job reopens and that hauler may not bid on it again. A hauler who drops a job the day before the pickup day or later, a hauler who does not show, and a customer who is not there for a pickup each receive a strike. Three strikes suspend bidding and posting. These are our own platform rules, not a legal remedy, and we are not responsible for lost time, costs or damages from a no-show.</p>
       <h2 className="stencil">7. Hauler and partner subscriptions</h2>
-      <p>Haulers can choose a paid plan (Hauler, Pro or Crew), and dumpster rental companies can buy a partner listing, for a flat recurring monthly fee shown on the Pricing page. Plans renew automatically until cancelled. Fees are charged in advance for each billing period. You can cancel at any time and keep access until the end of the period you paid for. [Refund and proration policy to be completed.] We may change prices with advance notice before your next renewal.</p>
+      <p>Haulers can choose a paid plan (Hauler, Pro or Crew), and dumpster rental companies can buy a partner listing, for a flat recurring monthly fee shown on the Pricing page. Plans renew automatically until cancelled. Fees are charged in advance for each billing period. You can cancel at any time and keep access until the end of the period you paid for. We may change prices with advance notice before your next renewal.</p>
+      <h2 className="stencil">7B. Refunds</h2>
+      <p>While the launch is free there is nothing to pay and nothing to refund. After paid plans start, you can ask for a full refund of your first payment within 7 days of paying, as long as you have not used the plan. Not used means your account has not placed a bid and has not published a dumpster partner listing. After you bid or publish a listing, or after the 7 days, the fee for that billing period is not refunded, but you can still cancel to stop future charges. To ask for a refund, email {CONTACT.email}.</p>
       <h2 className="stencil">7A. Free launch</h2>
       <p>While we are launching, haulers may bid for free and email alerts are free. Paid plans will start on a date we announce on the site and by email to signed-up haulers before it takes effect. After that date, bidding will need an active paid plan. Anything you won before then is yours to complete.</p>
       <h2 className="stencil">8. Notifications</h2>

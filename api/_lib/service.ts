@@ -178,7 +178,7 @@ export async function raisePrice(db: Db, ownerId: string, listingId: string, pri
   return (await db.query('select * from jj.raise_price($1,$2,$3)', [listingId, ownerId, int(priceCents, 'Price', 2000, 5000000)]))[0]
 }
 
-export const CONSENT_VERSION = 'v2-2026-10'
+export const CONSENT_VERSION = 'v3-2026-10'
 export async function setChannel(db: Db, accountId: string, b: Record<string, unknown>) {
   const channel = pick(b.channel, 'channel', ['email', 'sms'])
   const enabled = b.enabled === true
