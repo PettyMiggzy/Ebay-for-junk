@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
+import CityPicker from '../components/CityPicker'
 import { Link, useNavigate } from 'react-router-dom'
 import { ApiFail, auth, REMOTE } from '../lib/api'
 import { LEGAL_VERSION } from '../lib/legal'
-import { METROS } from '../lib/data'
+import { } from '../lib/data'
 import { useSeo } from '../lib/seo'
 import { useApp } from '../lib/store'
 
@@ -74,12 +75,7 @@ export default function SignIn() {
               <button type="button" className={`pick ${role === 'commercial' ? 'on' : ''}`} onClick={() => setRole('commercial')}><b className="stencil">I run a business</b><span className="dim sm">Builders, property managers</span></button>
             </div>
             <label>Your name or company<input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} required autoComplete="name" /></label>
-            <label>Your city
-              <select value={metro} onChange={(e) => setMetro(e.target.value)}>
-                <optgroup label="United States">{METROS.filter((m) => m.country === 'US').map((m) => <option key={m.id} value={m.id}>{m.city}, {m.region}</option>)}</optgroup>
-                <optgroup label="Canada">{METROS.filter((m) => m.country === 'CA').map((m) => <option key={m.id} value={m.id}>{m.city}, {m.region}</option>)}</optgroup>
-              </select>
-            </label>
+            <CityPicker value={metro} onChange={setMetro} label="Your city" />
           </>
         )}
         <label>Email<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={254} required autoComplete="email" /></label>

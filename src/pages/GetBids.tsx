@@ -1,6 +1,7 @@
 import { useState } from 'react'
+import CityPicker from '../components/CityPicker'
 import { Link, useNavigate } from 'react-router-dom'
-import { METROS, SIZES, suggestedPrice } from '../lib/data'
+import {SIZES, suggestedPrice } from '../lib/data'
 import { DISCLAIMER } from '../lib/legal'
 import { useSeo } from '../lib/seo'
 import { money } from '../lib/util'
@@ -22,7 +23,7 @@ export default function GetBids() {
         <p className="lead">Post it free. Local haulers bid. You choose.</p>
         <form className="card form" onSubmit={go}>
           <label>What needs to go?<input value={what} onChange={(e) => setWhat(e.target.value)} placeholder="e.g. old couch and a mattress" maxLength={60} /></label>
-          <label>Where?<select value={metro} onChange={(e) => setMetro(e.target.value)}>{METROS.map((m) => <option key={m.id} value={m.id}>{m.city}, {m.region}</option>)}</select></label>
+          <CityPicker value={metro} onChange={setMetro} label="Where" />
           <button className="btn lg" type="submit">Get bids</button>
           <p className="dim xs">Free to post. Your phone number is shared only with the hauler you hire, after you hire them.</p>
         </form>

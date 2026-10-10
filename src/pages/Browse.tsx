@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import CityPicker from '../components/CityPicker'
 import { Link } from 'react-router-dom'
-import { ANYWHERE, CATEGORIES, METROS, metroById } from '../lib/data'
+import {ANYWHERE, CATEGORIES, metroById } from '../lib/data'
 import { currentPrice, isEarly, useApp } from '../lib/store'
 import { money } from '../lib/util'
 import { CompactCard, LaunchNote, ListingCard, ListingRow } from '../components/ui'
@@ -109,12 +110,7 @@ export default function Browse() {
 
       {panel && (
         <div className="fpanel card">
-          <label className="fl">Location
-            <select value={p.metroId} onChange={(e) => setMetro(e.target.value)}>
-              <optgroup label="United States">{METROS.filter((m) => m.country === 'US').map((m) => <option key={m.id} value={m.id}>{m.city}, {m.region}</option>)}</optgroup>
-              <optgroup label="Canada">{METROS.filter((m) => m.country === 'CA').map((m) => <option key={m.id} value={m.id}>{m.city}, {m.region}</option>)}</optgroup>
-            </select>
-          </label>
+          <CityPicker className="fl" value={p.metroId} onChange={setMetro} label="Location" />
           <label className="fl">Radius
             <select value={radius} onChange={(e) => setRadius(Number(e.target.value))}>
               {[10, 25, 50, 100, 150, ANYWHERE].map((r) => <option key={r} value={r} disabled={r > maxRadius}>{r === ANYWHERE ? 'Any distance' : `${r} mi`}{r > maxRadius ? ' (Crew)' : ''}</option>)}

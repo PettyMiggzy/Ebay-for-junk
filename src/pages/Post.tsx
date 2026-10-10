@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import CityPicker from '../components/CityPicker'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { ACCESS, CATEGORIES, METROS, PROJECT_TYPES, REPEATS, SIZES, MIN_PRICE, SPECIAL_ITEMS, dayStr, floorFor, pickupLabel, priceVerdict, suggestedPrice } from '../lib/data'
+import { ACCESS, CATEGORIES, PLACES, PROJECT_TYPES, REPEATS, SIZES, MIN_PRICE, SPECIAL_ITEMS, dayStr, floorFor, pickupLabel, priceVerdict, suggestedPrice } from '../lib/data'
 import { money } from '../lib/util'
 import { useApp } from '../lib/store'
 import Icon from '../components/Icon'
@@ -38,7 +39,7 @@ export default function Post() {
   const [category, setCategory] = useState(CATEGORIES[0])
   const [size, setSize] = useState(SIZES[0])
   const [access, setAccess] = useState(ACCESS[0])
-  const [metroId, setMetroId] = useState(() => (METROS.some((m) => m.id === qs.get('metro')) ? (qs.get('metro') as string) : profile!.metroId))
+  const [metroId, setMetroId] = useState(() => (PLACES.some((m) => m.id === qs.get('metro')) ? (qs.get('metro') as string) : profile!.metroId))
   const [price, setPrice] = useState('')
   const [hours, setHours] = useState('48')
   const [special, setSpecial] = useState<string[]>([])
@@ -52,6 +53,11 @@ export default function Post() {
   const [repeat, setRepeat] = useState(REPEATS[0])
   const biz = profile!.role === 'commercial'
   const [err, setErr] = useState<Record<string, string>>({})
+  const [pickedCity, setPickedCity] = useState(false)
+  // the account loads a moment after the page does: until the person picks a city, follow their home city
+  useEffect(() => {
+    if (!pickedCity && !qs.get('metro') && profile && !profile.guest) setMetroId(profile.metroId)
+  }, [pickedCity, profile, qs])
   const [busy, setBusy] = useState(false)
 
   const add = async (files: FileList | null) => {
@@ -146,7 +152,7 @@ export default function Post() {
           <p className="dim sm">Heads up: the dump sometimes charges extra for these. {special.length ? special.map((id) => SPECIAL_ITEMS.find((x) => x.id === id)!).map((it) => `${it.label}: ${it.fee}.`).join(' ') : 'Tick any that apply so haulers can price it right. Fees vary by location.'} Haulers set their own prices, so you may see higher bids if these are included.</p>
         </fieldset>
         <div className="three">
-          <label>Location<select value={metroId} onChange={(e) => setMetroId(e.target.value)}>{METROS.map((m) => <option key={m.id} value={m.id}>{m.city}, {m.region}</option>)}</select></label>
+          <CityPicker value={metroId} onChange={(id) => { setPickedCity(true); setMetroId(id) }} label="Location" />
           <label>Auction length<select value={hours} onChange={(e) => setHours(e.target.value)}>{[[2, '2 hours'], [4, '4 hours'], [12, '12 hours'], [24, '24 hours'], [48, '48 hours'], [72, '72 hours']].map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>{err.hours && <span className="err">{err.hours}</span>}</label>
           <label>Get It Now price<div className="money"><span>$</span><input inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value.replace(/\D/g, ''))} placeholder="140" /></div>{err.price && <span className="err">{err.price}</span>}</label>
         </div>

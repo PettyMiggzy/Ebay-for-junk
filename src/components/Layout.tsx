@@ -164,6 +164,7 @@ export default function Layout() {
         <p className="dim sm">
           <Link to="/terms">Terms of Service</Link> · <Link to="/privacy">Privacy Policy</Link> · <Link to="/dumpsters">Dumpster rentals</Link> · <Link to="/for-haulers">For haulers</Link> · <Link to="/get-bids">Get bids</Link>
         </p>
+        <p className="dim xs">City list from <a href="https://www.geonames.org/" rel="noopener noreferrer" target="_blank">GeoNames</a> (CC BY 4.0).</p>
       </footer>
       <nav className="tabbar" aria-label="Main mobile">
         {nav.map((n) => (

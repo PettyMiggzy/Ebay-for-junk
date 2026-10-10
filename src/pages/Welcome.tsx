@@ -1,6 +1,7 @@
 import { useState } from 'react'
+import CityPicker from '../components/CityPicker'
 import { Link, useNavigate } from 'react-router-dom'
-import { INDUSTRIES, METROS } from '../lib/data'
+import {INDUSTRIES } from '../lib/data'
 import { useApp } from '../lib/store'
 import type { Role } from '../lib/types'
 import { Stripe } from '../components/ui'
@@ -39,12 +40,7 @@ export default function Welcome() {
           </>
         )}
         <label>Email<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" maxLength={80} required /></label>
-        <label>Your city
-          <select value={metro} onChange={(e) => setMetro(e.target.value)}>
-            <optgroup label="United States">{METROS.filter((m) => m.country === 'US').map((m) => <option key={m.id} value={m.id}>{m.city}, {m.region}</option>)}</optgroup>
-            <optgroup label="Canada">{METROS.filter((m) => m.country === 'CA').map((m) => <option key={m.id} value={m.id}>{m.city}, {m.region}</option>)}</optgroup>
-          </select>
-        </label>
+        <CityPicker value={metro} onChange={setMetro} label="Your city" />
         <label className="agree"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} required /> <span>I agree to the <Link to="/terms" target="_blank">Terms of Service</Link> and <Link to="/privacy" target="_blank">Privacy Policy</Link>.</span></label>
         <button className="btn lg" type="submit" disabled={!agree}>Let's go</button>
         <p className="dim xs">Alerts by email or text are optional and you choose them later in Account.</p>

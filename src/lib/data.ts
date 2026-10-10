@@ -1,6 +1,7 @@
 import type { Bid, DumpsterPage, Offer, Lead, Listing, Metro, Tier } from './types'
 import { uid } from './util'
 import { LAUNCH_FREE } from './launch'
+import { PLACE_ROWS } from './places'
 
 export const METROS: Metro[] = [
   { id: 'dal', city: 'Dallas', region: 'TX', country: 'US', lat: 32.7767, lng: -96.797 },
@@ -18,7 +19,10 @@ export const METROS: Metro[] = [
   { id: 'van', city: 'Vancouver', region: 'BC', country: 'CA', lat: 49.2827, lng: -123.1207 },
   { id: 'mtl', city: 'Montreal', region: 'QC', country: 'CA', lat: 45.5017, lng: -73.5673 },
 ]
-export const metroById = (id: string) => METROS.find((m) => m.id === id) ?? METROS[0]
+/** Every city or town people can pick (3,900+ across the US and Canada). The 14 above are the ones with their own landing pages. */
+export const PLACES: Metro[] = PLACE_ROWS.map(([id, city, region, country, lat, lng]) => ({ id, city, region, country, lat, lng }))
+const PLACE_BY_ID = new Map(PLACES.map((p) => [p.id, p]))
+export const metroById = (id: string) => PLACE_BY_ID.get(id) ?? METROS.find((m) => m.id === id) ?? METROS[0]
 
 /** Crew can work any state or province, so its radius is effectively unlimited. */
 export const ANYWHERE = 3000
@@ -124,7 +128,7 @@ export const SERVICES = ['Post-construction cleanup', 'Debris removal', 'Move-ou
 export const INDUSTRIES = ['General contractor', 'Remodeler or builder', 'Property manager', 'Real estate or estate sales', 'Restaurant or retail', 'Facilities or office', 'Other business']
 export const PROJECT_TYPES = ['Post-construction cleanup', 'Debris removal', 'Move-out cleanout', 'Demolition haul-off', 'Office or retail cleanout', 'Other commercial job']
 export const REPEATS = ['One-time', 'Weekly', 'Every 2 weeks', 'Monthly']
-export const REGIONS: Record<string, string> = { TX: 'Texas', GA: 'Georgia', IL: 'Illinois', CO: 'Colorado', AZ: 'Arizona', IN: 'Indiana', CA: 'California', NY: 'New York', ON: 'Ontario', AB: 'Alberta', BC: 'British Columbia', QC: 'Quebec' }
+export const REGIONS: Record<string, string> = { AL: 'Alabama', AK: 'Alaska', AZ: 'Arizona', AR: 'Arkansas', CA: 'California', CO: 'Colorado', CT: 'Connecticut', DE: 'Delaware', DC: 'District of Columbia', FL: 'Florida', GA: 'Georgia', HI: 'Hawaii', ID: 'Idaho', IL: 'Illinois', IN: 'Indiana', IA: 'Iowa', KS: 'Kansas', KY: 'Kentucky', LA: 'Louisiana', ME: 'Maine', MD: 'Maryland', MA: 'Massachusetts', MI: 'Michigan', MN: 'Minnesota', MS: 'Mississippi', MO: 'Missouri', MT: 'Montana', NE: 'Nebraska', NV: 'Nevada', NH: 'New Hampshire', NJ: 'New Jersey', NM: 'New Mexico', NY: 'New York', NC: 'North Carolina', ND: 'North Dakota', OH: 'Ohio', OK: 'Oklahoma', OR: 'Oregon', PA: 'Pennsylvania', RI: 'Rhode Island', SC: 'South Carolina', SD: 'South Dakota', TN: 'Tennessee', TX: 'Texas', UT: 'Utah', VT: 'Vermont', VA: 'Virginia', WA: 'Washington', WV: 'West Virginia', WI: 'Wisconsin', WY: 'Wyoming', AB: 'Alberta', BC: 'British Columbia', MB: 'Manitoba', NB: 'New Brunswick', NL: 'Newfoundland and Labrador', NS: 'Nova Scotia', NT: 'Northwest Territories', NU: 'Nunavut', ON: 'Ontario', PE: 'Prince Edward Island', QC: 'Quebec', SK: 'Saskatchewan', YT: 'Yukon' }
 export const SIZES = ['A few items', '1/4 truck', '1/2 truck', 'Full truck', 'Multiple loads']
 export const ACCESS = ['Curbside', 'Driveway or garage', 'Inside, no stairs', 'Inside, stairs']
 

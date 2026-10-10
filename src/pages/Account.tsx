@@ -1,6 +1,7 @@
 import { useState } from 'react'
+import CityPicker from '../components/CityPicker'
 import { Link, useNavigate } from 'react-router-dom'
-import { METROS, REGIONS, SERVICES, TIERS, effectiveTier, tierRank } from '../lib/data'
+import {REGIONS, SERVICES, TIERS, effectiveTier, tierRank } from '../lib/data'
 import { LAUNCH_FREE } from '../lib/launch'
 import { EMAIL_CONSENT, SMS_CONSENT, SMS_FINE_PRINT } from '../lib/legal'
 import { useApp } from '../lib/store'
@@ -48,7 +49,7 @@ export default function Account() {
       {p.guest && <div className="card form"><b className="stencil">You are previewing as a guest</b><p className="dim sm">Everything works without an account while we build. Create one to save your name, city and alert choices.</p><Link className="btn" to="/join">Create an account</Link></div>}
       <div className="card form">
         <div className="row between"><b>{p.name}</b><TierBadge tier={p.tier} /></div>
-        <label>Home city<select value={p.metroId} onChange={(e) => setMetro(e.target.value)}>{METROS.map((m) => <option key={m.id} value={m.id}>{m.city}, {m.region} ({m.country})</option>)}</select></label>
+        <CityPicker value={p.metroId} onChange={setMetro} label="Home city" />
         <label>Account type<select value={p.role} onChange={(e) => { setRole(e.target.value as never); toast('Account type updated', 'ok') }}>
           <option value="hauler">Hauler</option><option value="customer">Homeowner / customer</option><option value="commercial">Business (builder, property manager)</option><option value="dumpster">Dumpster rental company</option>
         </select></label>

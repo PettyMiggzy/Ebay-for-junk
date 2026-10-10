@@ -120,3 +120,14 @@ test('queued account emails are sent once, retried on failure, and the link is w
 
 import { createHash } from 'node:crypto'
 function require_sha(cookie: string) { return createHash('sha256').update(cookie.split('=')[1]).digest('hex') }
+
+test('when email is not set up nobody is told to confirm an email (they could not), and nothing is blocked', async () => {
+  const id = (await pg.query<any>("select id from jj.accounts where email = 'vera@example.com'")).rows[0].id
+  await pg.query("update jj.accounts set email_verified_at = null where id = $1", [id])
+  const keep = process.env.SMTP_HOST
+  delete process.env.SMTP_HOST
+  assert.equal(((await svc.getMe(db, id)) as any).account.email_verified, true)
+  assert.ok(await svc.createListing(db, id, base), 'posting works without email set up')
+  process.env.SMTP_HOST = keep
+  assert.equal(((await svc.getMe(db, id)) as any).account.email_verified, false, 'and the banner returns once email is on')
+})
