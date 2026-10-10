@@ -2,7 +2,7 @@ import { Suspense, useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useApp } from '../lib/store'
 import { ApiFail, REMOTE, auth } from '../lib/api'
-import { DISCLAIMER, LEGAL_VERSION } from '../lib/legal'
+import { DISCLAIMER, FACEBOOK, LEGAL_VERSION } from '../lib/legal'
 import { METROS, metroSlug } from '../lib/data'
 import { TierBadge, Stripe } from './ui'
 import Icon from './Icon'
@@ -165,7 +165,7 @@ export default function Layout() {
           {METROS.map((m) => <Link key={m.id} to={`/junk-removal/${metroSlug(m)}`}>{m.city}</Link>)}
         </nav>
         <p className="dim sm">
-          <Link to="/terms">Terms of Service</Link> · <Link to="/privacy">Privacy Policy</Link> · <Link to="/dumpsters">Dumpster rentals</Link> · <Link to="/for-haulers">For haulers</Link> · <Link to="/get-bids">Get bids</Link>
+          <Link to="/terms">Terms of Service</Link> · <Link to="/privacy">Privacy Policy</Link> · <Link to="/dumpsters">Dumpster rentals</Link> · <Link to="/for-haulers">For haulers</Link> · <Link to="/get-bids">Get bids</Link> · <a href={FACEBOOK} target="_blank" rel="noopener noreferrer">Facebook</a>
         </p>
         <p className="dim xs">City list from <a href="https://www.geonames.org/" rel="noopener noreferrer" target="_blank">GeoNames</a> (CC BY 4.0).</p>
       </footer>

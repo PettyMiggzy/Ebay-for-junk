@@ -2,6 +2,7 @@ export const LEGAL_VERSION = 'v2-2026-10'
 // api/_lib/service.ts (CONSENT_VERSION) and api/_lib/localauth.ts must carry the same value. tests/legal.test.ts checks it.
 
 // Bracketed fields are placeholders the business must fill in before launch.
+export const FACEBOOK = 'https://www.facebook.com/junkjunkiesmarket'
 export const CONTACT = { email: 'bahmed3170@gmail.com', address: '6516 Tampa Lane, Indianapolis, IN 46241', state: '[governing state]' }
 
 export const SMS_CONSENT =

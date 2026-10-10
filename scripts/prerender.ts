@@ -22,7 +22,7 @@ const pages: Page[] = [
     desc: 'Post your junk, local haulers bid it down, and you pick the winner. Also recommended haulers, commercial cleanup and dumpster rentals. Serving the USA and Canada.',
     h1: 'Post your junk. Haulers bid it down. You pick.',
     body: `<p>Junk Junkies is a marketplace for junk removal across the USA and Canada. Customers post photos, local haulers bid, and the customer picks.</p><h2>Junk removal near you</h2><p>${cityLinks}</p><h2>Questions</h2>${faqHtml(FAQ)}`,
-    jsonLd: { '@context': 'https://schema.org', '@graph': [{ '@type': 'Organization', name: 'Junk Junkies', areaServed: ['US', 'CA'] }, { '@type': 'WebSite', name: 'Junk Junkies' }, faqLd(FAQ)] },
+    jsonLd: { '@context': 'https://schema.org', '@graph': [{ '@type': 'Organization', name: 'Junk Junkies', areaServed: ['US', 'CA'], sameAs: ['https://www.facebook.com/junkjunkiesmarket'] }, { '@type': 'WebSite', name: 'Junk Junkies' }, faqLd(FAQ)] },
   },
   { path: '/haulers', title: 'Recommended haulers by state | Junk Junkies', desc: 'Find junk removal, post-construction cleanup and debris haulers by state or province across the USA and Canada. Featured Crew haulers at the top.', h1: 'Recommended haulers', body: `<p>Browse haulers by state or province and service, including post-construction cleanup, debris removal and move-outs.</p><p>${esc(DISCLAIMER)}</p>` },
   { path: '/dumpsters', title: 'Dumpster rental near you | Junk Junkies', desc: 'Compare roll-off dumpster rental companies by city and size across the USA and Canada. Request a quote in minutes.', h1: 'Dumpster rentals', body: `<p>Find a roll-off dumpster company near you, compare sizes and prices, and request a quote.</p>` },
