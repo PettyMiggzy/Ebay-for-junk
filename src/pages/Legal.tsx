@@ -81,7 +81,7 @@ export function Privacy() {
       <h2 className="stencil">4A. Affiliate link (Upside)</h2>
       <p>Haulers see a link to Upside, a cash-back app for gas. If you sign up through our link, Upside may pay us a referral reward and may share limited sign-up information with us for that purpose. We never see your Upside login or payment details. Your use of Upside is covered by Upside's own terms and privacy policy.</p>
       <h2 className="stencil">5. Cookies and local storage</h2>
-      <p>We use local storage and similar technology to keep you signed in, remember your choices (such as hiding the intro) and run the site. You can clear this in your browser.</p>
+      <p>We use local storage and similar technology to keep you signed in, remember your choices (such as hiding the intro) and run the site. You can clear this in your browser. We also use a Google tag (Google Ads) that sets cookies and sends Google information about how visitors reach and use the site, such as the pages viewed, the device and browser, and the approximate location, so we can measure our ads. Google handles that data under its own privacy policy. You can block these cookies in your browser settings or with Google's opt-out tools.</p>
       <h2 className="stencil">6. How long we keep it</h2>
       <p>We keep information while your account is active and as long as needed for legal, tax, safety and dispute purposes, then delete or anonymise it.</p>
       <h2 className="stencil">7. Your choices and rights</h2>
