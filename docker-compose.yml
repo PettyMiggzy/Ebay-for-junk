@@ -45,6 +45,8 @@ services:
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASS: ${SMTP_PASS:-}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}        # paid plans: see docs/SELF-HOSTING.md (billing stays closed until billing.mjs on)
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
       MAIL_FROM: ${MAIL_FROM:-}
       MAIL_FOOTER_ADDRESS: ${MAIL_FOOTER_ADDRESS:-}
       CHAT_STATUS_NOTE: ${CHAT_STATUS_NOTE:-}

@@ -153,8 +153,8 @@ Hauler $9.99 (`jj_hauler_monthly`), Pro $19.99 (`jj_pro_monthly`), Crew $39.99 (
 
 To turn it on later:
 1. In the Stripe dashboard, create a **restricted key** (Developers, API keys) that can write Checkout Sessions, Customers, Customer portal sessions, and read Prices. Never use the full secret key.
-2. Add a webhook endpoint `https://junkjunkiesmarket.online/api/billing/webhook` for the events `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated` and `customer.subscription.deleted`. Copy its signing secret.
-3. Turn on the **Customer portal** in Stripe settings (so people can change their card and cancel).
+2. The webhook endpoint `https://junkjunkiesmarket.online/api/billing/webhook` already exists in Stripe (events: checkout.session.completed, customer.subscription.created/updated/deleted). Reveal its **signing secret** in Stripe (Developers, Webhooks, the endpoint, Signing secret).
+3. The **Customer portal** is already set up (change card, see invoices, cancel at the end of the period).
 4. Put these in `/opt/junkjunkies/.env` (never in the code or in chat): `STRIPE_SECRET_KEY=rk_live_...` and `STRIPE_WEBHOOK_SECRET=whsec_...`. Then `docker compose up -d`.
 5. Announce the start date by email first, then: `docker compose exec app node scripts/launch.mjs off` (ends the free launch) and `docker compose exec app node scripts/billing.mjs on` (opens checkout).
 6. To close it again: `docker compose exec app node scripts/billing.mjs off`. People who already pay keep their plan.
