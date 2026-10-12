@@ -80,13 +80,16 @@ test('quote requests: signed-in people only, valid city and size, a way to reach
   assert.equal(q.length, 1)
   const m = render('dumpster_lead', q[0].payload, { site: 'https://s.test', name: 'JJ' })!
   assert.match(m.subject, /Dana/); assert.doesNotMatch(m.text, /dana@x\.com/)
-  // one person cannot carpet-bomb every company
-  for (let i = 0; i < 6; i++) {
+  // limits are per account: 2 to one company, 5 in all, however the name or email is changed
+  for (let i = 0; i < 5; i++) {
     await acct(`c${i}`, 'dumpster'); await svc.saveDumpster(db, ids[`c${i}`], page({ company: `Co ${i}` }))
   }
-  let blocked = 0
-  for (let i = 0; i < 6; i++) if ((await err(svc.addDumpsterLead(db, ids.cust, ids[`c${i}`], { ...ok, name: 'Bulk Bob', email: '', phone: '2145550199' }))) === 'too_many_requests') blocked++
-  assert.ok(blocked >= 1, 'more than 5 companies in a day is refused')
+  await pg.query('delete from jj.dumpster_leads')
+  const to = (i: number, n: string) => err(svc.addDumpsterLead(db, ids.cust, ids[`c${i}`], { ...ok, name: n, email: `${n.replace(/ /g, '')}@x.com` }))
+  assert.equal(await to(0, 'Name One'), 'NO_ERROR'); assert.equal(await to(0, 'Name Two'), 'NO_ERROR')
+  assert.equal(await to(0, 'Name Three'), 'duplicate_request', 'a third request to the same company in a day, whatever the name')
+  assert.equal(await to(1, 'Name Four'), 'NO_ERROR'); assert.equal(await to(2, 'Name Five'), 'NO_ERROR'); assert.equal(await to(3, 'Name Six'), 'NO_ERROR')
+  assert.equal(await to(4, 'Name Seven'), 'too_many_requests', 'more than 5 a day in all')
 })
 
 test('a dumpster company can sign up directly', async () => {
@@ -97,6 +100,7 @@ test('a dumpster company can sign up directly', async () => {
 })
 
 test('companies can give more than 10%: 10 to 50 only, shown to everyone, and told to the company in the quote email', async () => {
+  await pg.query('delete from jj.dumpster_leads')
   await free(true)
   for (const bad of [1, 5, 9, 51, 100, -10, 'x', 12.5, null]) {
     if (bad === null) continue
@@ -124,4 +128,21 @@ test('a company picture must be a file that this account uploaded; anything else
   assert.equal(await err(svc.saveDumpster(db, ids.co, page({ photo_url: '/uploads/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.jpg' }))), 'bad_photo', "someone else's upload")
   await svc.saveDumpster(db, ids.co2, page({ photo_url: null }))
   assert.equal(((await svc.getDumpster(db, ids.co2)) as any).photo_url, null)
+})
+
+test('after the free launch: companies still get quote emails, hidden or struck-off companies take no requests, unconfirmed accounts cannot publish, bad flags are refused', async () => {
+  await free(false)
+  await pg.query('delete from jj.dumpster_leads')
+  await acct('late', 'dumpster')
+  await pg.query("update jj.accounts set email_verified_at = now()")
+  assert.equal(await err(svc.setChannel(db, ids.late, { channel: 'email', enabled: true, address: 'late@t.dev', consent_text: 'I agree' })), 'NO_ERROR', 'email stays allowed for dumpster companies')
+  assert.equal(await err(svc.setChannel(db, ids.late, { channel: 'sms', enabled: true, address: '2145550123', consent_text: 'I agree' })), 'channel_not_in_plan')
+  assert.notEqual(await err(svc.saveDumpster(db, ids.late, page({ published: 'maybe' as any, discount_pct: 10 }))), 'NO_ERROR')
+  assert.equal(await err(svc.saveDumpster(db, ids.late, page({ discount_pct: 10 }))), 'NO_ERROR')
+  assert.equal(await err(svc.addDumpsterLead(db, ids.cust, ids.late, { name: 'Dana', email: 'd@x.com', metro_id: 'dal', yards: 20 })), 'NO_ERROR')
+  await pg.query('update jj.accounts set strikes = 3 where id = $1', [ids.late])
+  assert.equal(await err(svc.addDumpsterLead(db, ids.cust, ids.late, { name: 'Eve', email: 'e@x.com', metro_id: 'dal', yards: 20 })), 'company_not_found', 'struck off')
+  await pg.query('update jj.accounts set strikes = 0 where id = $1', [ids.late])
+  await pg.query("update jj.accounts set email_verified_at = null where id = $1", [ids.late])
+  await pg.query("update jj.settings set value='1' where key='launch_free'")
 })

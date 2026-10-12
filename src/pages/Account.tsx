@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import CityPicker from '../components/CityPicker'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {REGIONS, SERVICES, TIERS, effectiveTier, metroById, tierRank } from '../lib/data'
 import { market, REMOTE } from '../lib/api'
 import { BILLING_OPEN, LAUNCH_FREE } from '../lib/launch'
@@ -18,11 +18,23 @@ export default function Account() {
 }
 
 function AccountForm() {
-  const { profile, maxRadius, saveAreas, updatePrefs, setMetro, setRole, logout, resetDemo, setTier, saveChannel, savePub, toast } = useApp()
+  const { profile, refresh, maxRadius, saveAreas, updatePrefs, setMetro, setRole, logout, resetDemo, setTier, saveChannel, savePub, toast } = useApp()
   const nav = useNavigate()
+  const [qs, setQs] = useSearchParams()
   const p = profile!
+  // coming back from Stripe: the plan arrives by a message from Stripe a moment later, so say so and check a few times
+  const paid = qs.get('billing') === 'ok'
+  useEffect(() => {
+    if (!paid) return
+    toast('Payment received. Your plan is turning on, this takes a few seconds.', 'ok')
+    let n = 0
+    const t = setInterval(() => { n++; void refresh(); if (n >= 6) clearInterval(t) }, 3000)
+    setQs({}, { replace: true })
+    return () => { clearInterval(t) }
+  }, [paid])
   const rank = tierRank(effectiveTier(p.tier))
-  const canEmail = rank >= tierRank('pro') || LAUNCH_FREE
+  // customers, businesses and dumpster companies always get email about their own jobs and requests; haulers need a plan after the free launch
+  const canEmail = rank >= tierRank('pro') || LAUNCH_FREE || p.role !== 'hauler'
   const canSms = rank >= tierRank('crew')
   const [email, setEmail] = useState(p.email)
   const [emailOn, setEmailOn] = useState(p.channels.email)
@@ -58,7 +70,7 @@ function AccountForm() {
       {p.guest && <div className="card form"><b className="stencil">You are previewing as a guest</b><p className="dim sm">{REMOTE ? 'Browsing works without an account. Create a free one to post jobs, bid, and save your name, city and alert choices.' : 'Everything works without an account while we build. Create one to save your name, city and alert choices.'}</p><Link className="btn" to="/join">Create an account</Link></div>}
       <div className="card form">
         <div className="row between"><b>{p.name}</b><TierBadge tier={p.tier} /></div>
-        {REMOTE && BILLING_OPEN && !p.guest && p.tier !== 'free' && <button type="button" className="btn ghost" onClick={() => market.portal().then((r) => { window.location.href = r.url }).catch((e) => toast((e as Error).message, 'warn'))}>Manage subscription or cancel</button>}
+        {REMOTE && !p.guest && (p.subscription || p.tier !== 'free') && <button type="button" className="btn ghost" onClick={() => market.portal().then((r) => { window.location.href = r.url }).catch((e) => toast((e as Error).message, 'warn'))}>Manage subscription or cancel</button>}
         <CityPicker value={p.metroId} onChange={setMetro} label="Home city" />
         <label>Account type<select value={p.role} onChange={(e) => { setRole(e.target.value as never); toast('Account type updated', 'ok') }}>
           <option value="hauler">Hauler</option><option value="customer">Homeowner / customer</option><option value="commercial">Business (builder, property manager)</option><option value="dumpster">Dumpster rental company</option>

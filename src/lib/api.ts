@@ -46,7 +46,7 @@ export const auth = {
 }
 
 /** Same wording the server stores when someone ticks the box at sign-up. It is saved with the consent record. */
-const ALERT_TEXT = 'Email me about my jobs and bids, new jobs near me (if I bid on jobs), and changes to plans or pricing.'
+const ALERT_TEXT = 'Email me about my jobs and bids, quote requests, new jobs near me (if I bid on jobs), and changes to plans or pricing.'
 const cents = (dollars: number) => Math.round(dollars * 100)
 export const job = (id: string) => `/listings/${encodeURIComponent(id)}`
 

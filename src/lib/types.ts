@@ -142,6 +142,9 @@ export interface Profile {
   pub: PublicProfile
   /** extra cities a hauler works around (home city not included) */
   areas?: { metroId: string; radius: number }[]
+  /** a live paid subscription, if any (connected mode) */
+  subscription?: { tier: string; status: string }
+
   saved: string[]
   watching: string[]
   searches: SavedSearch[]

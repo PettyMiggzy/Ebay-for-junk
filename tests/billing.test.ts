@@ -37,7 +37,7 @@ before(async () => {
 const sign = (raw: string, secret = SECRET, t = Math.floor(Date.now() / 1000)) => `t=${t},v1=${createHmac('sha256', secret).update(`${t}.${raw}`).digest('hex')}`
 const sub = (account: string, plan: string, status = 'active', customer = 'cus_h', id = 'sub_1') => ({ id, customer, status, metadata: { account_id: account }, current_period_end: 1893456000, items: { data: [{ price: { lookup_key: `jj_${plan}_monthly` } }] } })
 let n = 0
-const ev = (type: string, object: unknown) => ({ id: `evt_${++n}`, type, data: { object } })
+const ev = (type: string, object: unknown, created = 1000 + n) => ({ id: `evt_${++n}`, type, created, data: { object } })
 
 test('checkout is closed by default and starts nothing', async () => {
   const before = calls.length
@@ -121,4 +121,33 @@ test('a partner subscription lets a dumpster company show its phone and publish 
 test('portal needs an existing customer', async () => {
   assert.equal((await startPortal(db, ids.h2)).url, 'https://portal.stripe.test/p1')
   assert.match(await err(startPortal(db, ids.c)), /no subscription/)
+})
+
+test('a failed attempt is retried, not skipped: the event is remembered only after it worked', async () => {
+  await acct('r1', 'hauler')
+  const e = ev('customer.subscription.created', sub(ids.r1, 'pro', 'active', 'cus_r1', 'sub_r1'))
+  const real = db.query
+  let boom = true
+  ;(db as any).query = async (t: string, p?: unknown[]) => { if (boom && /apply_subscription/.test(t)) throw new Error('db hiccup'); return real(t, p) }
+  assert.match(await err(handleEvent(db, e)), /db hiccup/)
+  ;(db as any).query = real; boom = false
+  assert.equal(await handleEvent(db, e), 'plan pro active', 'Stripe retries the same event and now it is applied')
+  assert.equal(await tier('r1'), 'pro')
+  assert.equal(await handleEvent(db, e), 'duplicate')
+})
+
+test('events out of order and a second subscription cannot undo or hijack a paid plan', async () => {
+  await acct('o1', 'hauler')
+  await handleEvent(db, ev('customer.subscription.created', sub(ids.o1, 'pro', 'active', 'cus_o1', 'sub_a'), 2000))
+  await handleEvent(db, ev('customer.subscription.deleted', sub(ids.o1, 'pro', 'canceled', 'cus_o1', 'sub_a'), 3000))
+  assert.equal(await tier('o1'), 'free')
+  assert.match(await handleEvent(db, ev('customer.subscription.updated', sub(ids.o1, 'pro', 'active', 'cus_o1', 'sub_a'), 2500)), /older event/)
+  assert.equal(await tier('o1'), 'free', 'a late active does not bring a canceled plan back')
+  // two live subscriptions: the first one stays, and cancelling the extra one does not downgrade the account
+  await handleEvent(db, ev('customer.subscription.created', sub(ids.o1, 'crew', 'active', 'cus_o1', 'sub_b'), 4000))
+  assert.equal(await tier('o1'), 'crew')
+  assert.match(await handleEvent(db, ev('customer.subscription.created', sub(ids.o1, 'pro', 'active', 'cus_o1', 'sub_c'), 4100)), /other subscription/)
+  assert.equal(await tier('o1'), 'crew')
+  await handleEvent(db, ev('customer.subscription.deleted', sub(ids.o1, 'pro', 'canceled', 'cus_o1', 'sub_c'), 4200))
+  assert.equal(await tier('o1'), 'crew', 'cancelling the duplicate leaves the real plan alone')
 })

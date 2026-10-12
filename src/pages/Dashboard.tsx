@@ -111,7 +111,8 @@ function DumpsterDash() {
             <option value={0}>No discount</option>
             {[10, 15, 20, 25, 30, 40, 50].map((n) => <option key={n} value={n}>{n}% off</option>)}
           </select></label>
-          {REMOTE && BILLING_OPEN && !LAUNCH_FREE && <button type="button" className="btn ghost" onClick={() => market.checkout('partner').then((r) => { window.location.href = r.url }).catch((e) => toast((e as Error).message, 'warn'))}>Or pay the $99.99/mo partner fee</button>}
+          {REMOTE && profile!.subscription && <button type="button" className="btn ghost" onClick={() => market.portal().then((r) => { window.location.href = r.url }).catch((e) => toast((e as Error).message, 'warn'))}>Manage or cancel your partner subscription</button>}
+          {REMOTE && !profile!.subscription && BILLING_OPEN && !LAUNCH_FREE && <button type="button" className="btn ghost" onClick={() => market.checkout('partner').then((r) => { window.location.href = r.url }).catch((e) => toast((e as Error).message, 'warn'))}>Or pay the $99.99/mo partner fee</button>}
         </div>
         <label className="agree"><input type="checkbox" checked={d.published} onChange={(e) => setD({ ...d, published: e.target.checked })} /> <span>Publish my page so customers can find it</span></label>
         <button className="btn lg" onClick={save}>Save page</button>

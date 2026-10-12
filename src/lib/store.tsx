@@ -290,6 +290,7 @@ function profileFromServer(me: any, prev: Profile | null): Profile {
     id: a.id, name: a.name, email: a.email, emailVerified: a.email_verified !== false, company: a.company ?? undefined, industry: a.industry ?? undefined,
     role: a.role as Role, tier, metroId: a.metro_id ?? 'dal', radius: a.radius_mi, phone: a.phone ?? '', strikes: a.strikes,
     pub: hp ? { bio: hp.bio, services: hp.services, states: hp.states, insured: hp.insured, licensed: hp.licensed, fleet: hp.fleet } : { bio: '', services: [], states: [], insured: false, licensed: false, fleet: '' },
+    subscription: me.subscription ? { tier: me.subscription.tier, status: me.subscription.status } : undefined,
     areas: ((me.areas ?? []) as any[]).map((x) => ({ metroId: x.metro_id, radius: x.radius_mi })),
     saved: keep?.saved ?? [], watching: me.watching,
     searches: (me.searches as any[]).map((x) => ({ id: x.id, label: x.label, q: x.q, cat: x.category ?? '', metroId: x.metro_id ?? a.metro_id ?? 'dal', radius: x.radius_mi ?? 25 })),

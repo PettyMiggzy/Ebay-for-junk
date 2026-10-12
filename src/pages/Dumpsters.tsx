@@ -71,17 +71,35 @@ export default function Dumpsters() {
   )
 }
 
+/** Finds the company: the demo list, or in connected mode the server (a company's own draft too, so it can preview its page). */
 export function DumpsterProfile() {
   const { id } = useParams()
-  const { profile, submitLead, toast } = useApp()
-  const server = useServerDumpsters()
-  const d = REMOTE ? server?.find((x) => x.id === id) : allDumpsters(profile?.dumpster).find((x) => x.id === id) ?? (id === 'me' ? profile?.dumpster : undefined)
+  const { profile } = useApp()
+  const [remote, setRemote] = useState<DumpsterPage | null | undefined>(REMOTE ? undefined : null)
+  useEffect(() => {
+    if (!REMOTE || !id) return
+    let live = true
+    setRemote(undefined)
+    market.dumpster(id).then((r) => r.company).catch(() => null).then(async (c) => {
+      if (c) return dumpFromServer(c)
+      if (profile && !profile.guest && profile.id === id) { const mine = await market.myDumpster().catch(() => null); if (mine?.company) return dumpFromServer(mine.company) }
+      return null
+    }).then((d) => { if (live) setRemote(d) })
+    return () => { live = false }
+  }, [id, profile?.id])
+  const d = REMOTE ? remote : allDumpsters(profile?.dumpster).find((x) => x.id === id) ?? (id === 'me' ? profile?.dumpster : undefined)
   useSeo(d ? `${d.company} dumpster rental` : 'Dumpster rental', d ? `${d.company}: ${d.tagline || 'roll-off dumpster rental'}. See sizes, prices and service areas, and request a quote.` : 'Dumpster rental')
-  const [f, setF] = useState({ name: '', phone: '', email: '', metroId: d?.metros[0] ?? 'dal', size: d?.sizes[0]?.yd ?? 20, start: '', message: '' })
+  if (REMOTE && remote === undefined) return <div className="card empty"><p className="dim">Loading…</p></div>
+  if (!d) return <div className="card empty"><h3 className="stencil">Company not found</h3><Link className="btn" to="/dumpsters">All dumpster rentals</Link></div>
+  // keyed on the company so the form always starts with that company's first city and size
+  return <DumpsterView key={d.id} d={d} />
+}
+
+function DumpsterView({ d }: { d: DumpsterPage }) {
+  const { profile, submitLead, toast } = useApp()
+  const [f, setF] = useState({ name: '', phone: '', email: '', metroId: d.metros[0] ?? 'dal', size: d.sizes[0]?.yd ?? 20, start: '', message: '' })
   const [sent, setSent] = useState(false)
   const [err, setErr] = useState('')
-  if (REMOTE && server === null) return <div className="card empty"><p className="dim">Loading…</p></div>
-  if (!d) return <div className="card empty"><h3 className="stencil">Company not found</h3><Link className="btn" to="/dumpsters">All dumpster rentals</Link></div>
   const send = (e: React.FormEvent) => {
     e.preventDefault()
     const hasPhone = f.phone.replace(/\D/g, '').length >= 10

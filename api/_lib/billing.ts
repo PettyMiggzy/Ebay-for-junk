@@ -110,9 +110,15 @@ export function verifySignature(raw: string, header: string | null, secret: stri
 }
 
 /** Handle one verified Stripe event. Safe to receive twice. Returns what was done, for the logs and tests. */
-export async function handleEvent(db: Db, ev: { id: string; type: string; data: { object: any } }): Promise<string> {
-  const seen = await db.query('insert into jj.stripe_events (id, type) values ($1,$2) on conflict (id) do nothing returning id', [ev.id, ev.type])
-  if (!seen.length) return 'duplicate'
+export async function handleEvent(db: Db, ev: { id: string; type: string; created?: number; data: { object: any } }): Promise<string> {
+  // Remember the event only AFTER it worked, so a failed attempt is retried by Stripe instead of being skipped as a duplicate.
+  if ((await db.query('select 1 from jj.stripe_events where id = $1', [ev.id])).length) return 'duplicate'
+  const result = await processEvent(db, ev)
+  await db.query('insert into jj.stripe_events (id, type) values ($1,$2) on conflict (id) do nothing', [ev.id, ev.type])
+  return result
+}
+
+async function processEvent(db: Db, ev: { id: string; type: string; created?: number; data: { object: any } }): Promise<string> {
   const o = ev.data.object
   if (ev.type === 'checkout.session.completed' && o.mode === 'subscription' && o.customer && typeof o.metadata?.account_id === 'string') {
     // remember the customer; the subscription events below set the plan
@@ -130,7 +136,11 @@ export async function handleEvent(db: Db, ev: { id: string; type: string; data: 
     const cust = (await db.query<{ stripe_customer_id: string }>('select stripe_customer_id from jj.billing_customers where account_id = $1', [accountId]))[0]
     if (cust && cust.stripe_customer_id !== o.customer) return 'ignored: customer mismatch'
     const periodEnd = o.current_period_end ?? o.items?.data?.[0]?.current_period_end
-    await db.query('select jj.apply_subscription($1,$2,$3,$4,$5,$6)', [accountId, plan, status, String(o.customer), String(o.id), periodEnd ? new Date(Number(periodEnd) * 1000).toISOString() : null])
+    const r = (await db.query<{ r: string }>('select jj.apply_subscription($1,$2,$3,$4,$5,$6,$7) as r', [accountId, plan, status, String(o.customer), String(o.id), periodEnd ? new Date(Number(periodEnd) * 1000).toISOString() : null, Number.isFinite(ev.created) ? Number(ev.created) : 0]))[0].r
+    if (r.startsWith('ignored')) {
+      if (r === 'ignored: other subscription') console.error('billing: a second live subscription for account', accountId, 'subscription', o.id, '- check Stripe and refund the duplicate')
+      return r
+    }
     return `plan ${plan} ${status}`
   }
   return 'ignored'

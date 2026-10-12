@@ -304,9 +304,9 @@ create or replace function jj.channel_allowed(t text, ch text) returns boolean l
   select case ch when 'email' then jj.tier_rank(t) >= 2 when 'sms' then jj.tier_rank(t) >= 3 else false end
 $$;
 
--- Hauler plans gate alert channels. Customers and businesses posting jobs always get notices about their own listings.
+-- Hauler plans gate alert channels. Customers and businesses posting jobs always get notices about their own listings, and dumpster companies always get email about quote requests.
 create or replace function jj.channel_ok(p_role text, p_tier text, ch text) returns boolean language sql stable as $$
-  select p_role in ('customer','commercial') or jj.channel_allowed(jj.effective_tier(p_tier), ch) or (ch = 'email' and jj.launch_free())
+  select p_role in ('customer','commercial') or (p_role = 'dumpster' and ch = 'email') or jj.channel_allowed(jj.effective_tier(p_tier), ch) or (ch = 'email' and jj.launch_free())
 $$;
 
 -- ---------- views ----------
@@ -989,6 +989,7 @@ alter table jj.dumpster_companies drop constraint if exists dumpster_discount_pc
 alter table jj.dumpster_companies add constraint dumpster_discount_pct_check check (discount_pct = 0 or discount_pct between 10 and 50);
 update jj.dumpster_companies set discount_pct = 10 where discount_ok and discount_pct = 0;
 alter table jj.dumpster_leads alter column phone drop not null;
+alter table jj.dumpster_leads add column if not exists account_id uuid references jj.accounts(id) on delete set null;
 alter table jj.dumpster_leads drop constraint if exists dumpster_leads_contact_check;
 alter table jj.dumpster_leads add constraint dumpster_leads_contact_check check (phone is not null or email is not null);
 
@@ -1014,6 +1015,7 @@ begin
     seen := seen || yd;
   end loop;
   if coalesce(p->>'delivery_cents', '0') !~ '^\d{1,6}$' or coalesce(p->>'extra_day_cents', '0') !~ '^\d{1,6}$' then raise exception 'bad_dumpster'; end if;
+  if coalesce(p->>'published', 'false') not in ('true', 'false') or coalesce(p->>'discount_ok', 'false') not in ('true', 'false') then raise exception 'bad_dumpster'; end if;
   pub := coalesce((p->>'published')::boolean, false);
   -- the percent off for Junk Junkies customers: 0 (none) or 10 to 50. The old on/off flag still means 10.
   if coalesce(p->>'discount_pct', '0') !~ '^\d{1,2}$' then raise exception 'bad_dumpster'; end if;
@@ -1053,7 +1055,8 @@ create or replace function jj.add_dumpster_lead(p_account uuid, p_company uuid, 
 returns jj.dumpster_leads language plpgsql as $$
 declare c jj.dumpster_companies; l jj.dumpster_leads; digits text := regexp_replace(coalesce(p_phone, ''), '\D', '', 'g'); em text := nullif(trim(coalesce(p_email, '')), '');
 begin
-  select * into c from jj.dumpster_companies where account_id = p_company and published;
+  -- only a company visitors can actually see (published, not struck off, free launch or discount or paid)
+  select * into c from jj.dumpster_companies where account_id = p_company and published and exists (select 1 from jj.dumpster_public where id = p_company);
   if not found then raise exception 'company_not_found'; end if;
   if p_account = p_company then raise exception 'own_listing'; end if;
   if char_length(trim(coalesce(p_name, ''))) not between 2 and 60 then raise exception 'bad_name'; end if;
@@ -1064,9 +1067,12 @@ begin
   if p_yards is not null and not exists (select 1 from jj.dumpster_sizes where account_id = p_company and yards = p_yards) then raise exception 'bad_dumpster'; end if;
   if p_needed is not null and (p_needed < current_date or p_needed > current_date + 365) then raise exception 'bad_date'; end if;
   if exists (select 1 from jj.dumpster_leads where company_id = p_company and lower(name) = lower(trim(p_name)) and coalesce(phone, '') = digits and coalesce(email, '') = coalesce(em, '') and created_at > now() - interval '24 hours') then raise exception 'duplicate_request'; end if;
-  if (select count(*) from jj.dumpster_leads x where x.company_id <> p_company and x.created_at > now() - interval '24 hours' and lower(x.name) = lower(trim(p_name)) and coalesce(x.phone, '') = digits) >= 5 then raise exception 'too_many_requests'; end if;
-  insert into jj.dumpster_leads (company_id, name, phone, email, metro_id, yards, needed_by, message)
-    values (p_company, trim(p_name), nullif(digits, ''), em, p_metro, p_yards, p_needed, left(coalesce(p_msg, ''), 400)) returning * into l;
+  -- limits are per account, not per typed name: 5 requests a day in all, 2 to the same company, and a company gets at most 40 a day
+  if (select count(*) from jj.dumpster_leads x where x.account_id = p_account and x.created_at > now() - interval '24 hours') >= 5 then raise exception 'too_many_requests'; end if;
+  if (select count(*) from jj.dumpster_leads x where x.account_id = p_account and x.company_id = p_company and x.created_at > now() - interval '24 hours') >= 2 then raise exception 'duplicate_request'; end if;
+  if (select count(*) from jj.dumpster_leads x where x.company_id = p_company and x.created_at > now() - interval '24 hours') >= 40 then raise exception 'too_many_requests'; end if;
+  insert into jj.dumpster_leads (account_id, company_id, name, phone, email, metro_id, yards, needed_by, message)
+    values (p_account, p_company, trim(p_name), nullif(digits, ''), em, p_metro, p_yards, p_needed, left(coalesce(p_msg, ''), 400)) returning * into l;
   perform jj._enqueue(p_company, 'dumpster_lead', jsonb_build_object('lead_id', l.id, 'name', l.name, 'city', (select city from jj.metros where id = p_metro), 'yards', p_yards, 'needed_by', p_needed, 'discount_pct', c.discount_pct));
   return l;
 end $$;
@@ -1189,16 +1195,25 @@ end $$;
 
 -- Called only by the Stripe webhook. A live subscription (active, trialing, past_due while Stripe retries) gives the plan;
 -- anything else (canceled, unpaid, incomplete) puts the account back on the free plan.
-create or replace function jj.apply_subscription(p_id uuid, p_plan text, p_status text, p_customer text, p_sub text, p_period_end timestamptz)
+alter table jj.subscriptions add column if not exists event_created bigint not null default 0;
+drop function if exists jj.apply_subscription(uuid, text, text, text, text, timestamptz);
+create or replace function jj.apply_subscription(p_id uuid, p_plan text, p_status text, p_customer text, p_sub text, p_period_end timestamptz, p_event_created bigint default 0)
 returns text language plpgsql as $$
-declare live boolean := p_status in ('active', 'trialing', 'past_due');
+declare live boolean := p_status in ('active', 'trialing', 'past_due'); cur jj.subscriptions;
 begin
   if p_plan not in ('hauler','pro','crew','partner') then raise exception 'bad_tier'; end if;
   if not exists (select 1 from jj.accounts where id = p_id) then raise exception 'account_not_found'; end if;
-  insert into jj.subscriptions (account_id, tier, status, stripe_customer_id, stripe_subscription_id, current_period_end)
-    values (p_id, p_plan, p_status, p_customer, p_sub, p_period_end)
+  select * into cur from jj.subscriptions where account_id = p_id for update;
+  if found then
+    -- Stripe does not promise delivery order: a late "active" must not undo a newer "canceled" for the same subscription
+    if cur.stripe_subscription_id = p_sub and p_event_created > 0 and p_event_created < cur.event_created then return 'ignored: older event'; end if;
+    -- an account with a live subscription keeps it: events for a second (duplicate) subscription change nothing here
+    if cur.stripe_subscription_id is distinct from p_sub and cur.status in ('active', 'trialing', 'past_due') then return 'ignored: other subscription'; end if;
+  end if;
+  insert into jj.subscriptions (account_id, tier, status, stripe_customer_id, stripe_subscription_id, current_period_end, event_created)
+    values (p_id, p_plan, p_status, p_customer, p_sub, p_period_end, p_event_created)
     on conflict (account_id) do update set tier = excluded.tier, status = excluded.status, stripe_customer_id = excluded.stripe_customer_id,
-      stripe_subscription_id = excluded.stripe_subscription_id, current_period_end = excluded.current_period_end, updated_at = now();
+      stripe_subscription_id = excluded.stripe_subscription_id, current_period_end = excluded.current_period_end, event_created = excluded.event_created, updated_at = now();
   if p_plan <> 'partner' then
     perform jj.set_tier(p_id, case when live then p_plan else 'free' end);
   end if;

@@ -19,6 +19,8 @@ export default function Pricing() {
   const cur = profile?.tier ?? 'free'
   const go = (t: Tier) => {
     if (t === cur) return
+    // connected mode and already paying: changing plan or going back to free happens in Stripe's customer page
+    if (REMOTE && profile?.subscription) return void market.portal().then((r) => { window.location.href = r.url }).catch((e) => toast((e as Error).message, 'warn'))
     if (t === 'free') { setTier('free'); toast('Switched to Lookie-Loo', 'info'); return }
     if (REMOTE) {
       // connected mode: real payments through Stripe, only once the owner has opened paid plans

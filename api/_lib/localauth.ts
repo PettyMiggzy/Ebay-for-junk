@@ -17,7 +17,7 @@ import { ApiError, fromDbError } from './errors.js'
 
 export const COOKIE = 'jj_session'
 /** The exact wording a person agrees to when they tick the email box at sign-up. It is stored with the consent record. */
-export const ALERT_CONSENT_TEXT = 'Email me about my jobs and bids, new jobs near me (if I bid on jobs), and changes to plans or pricing.'
+export const ALERT_CONSENT_TEXT = 'Email me about my jobs and bids, quote requests, new jobs near me (if I bid on jobs), and changes to plans or pricing.'
 const SESSION_DAYS = 30
 const MAX_SESSIONS = 10
 const SCRYPT = { N: 32768, r: 8, p: 1, keylen: 32, maxmem: 96 * 1024 * 1024 }
