@@ -24,6 +24,7 @@ async function call<T>(path: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE', 
       credentials: 'same-origin',
       headers: payload === undefined ? undefined : { 'content-type': 'application/json' },
       body: payload === undefined ? undefined : JSON.stringify(payload),
+      ...(typeof AbortSignal !== 'undefined' && 'timeout' in AbortSignal ? { signal: AbortSignal.timeout(20000) } : {}),   // a stalled connection ends with a plain message instead of waiting forever
     })
   } catch {
     throw new ApiFail(0, 'offline', 'Could not reach the server. Check your connection and try again.')

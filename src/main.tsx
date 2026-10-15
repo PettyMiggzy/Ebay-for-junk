@@ -11,7 +11,7 @@ import { setLaunch } from './lib/launch'
 async function start() {
   if (REMOTE) {
     try {
-      const c = await Promise.race([fetch('/api/config').then((r) => r.json()), new Promise<never>((_, no) => setTimeout(() => no(new Error('slow')), 4000))])
+      const c = await Promise.race([fetch('/api/config').then((r) => r.json()), new Promise<never>((_, no) => setTimeout(() => no(new Error('slow')), 1500))])
       setLaunch(c.launchFree === true, c.subscriptionsStart ?? null, c.billingOpen === true, c.billingProvider === 'stripe' ? 'stripe' : 'square')
     } catch {
       /* the server did not answer in time: keep the build-time setting */

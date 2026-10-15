@@ -16,12 +16,14 @@ export function CustomerDashboard() {
   const [tab, setTab] = useState<Tab>('open')
   const mine = state.listings.filter((l) => l.ownerId === profile!.id)
   const open = mine.filter((l) => l.status === 'open' || l.status === 'choosing')
-  const hired = mine.filter((l) => l.status === 'awarded' || l.status === 'closed').filter((l) => l.winner)
+  const hiredAll = mine.filter((l) => l.status === 'awarded' || l.status === 'closed').filter((l) => l.winner)
+  // the Hired tab is for jobs still to do; finished (rated) and no-show jobs move to Past
+  const hired = hiredAll.filter((l) => (l.winner!.status ?? 'hired') === 'hired')
   const past = mine.filter((l) => !open.includes(l) && !hired.includes(l))
   const offers = open.reduce((n, l) => n + (l.bids.length ? 0 : (l.offers ?? []).filter((o) => o.status === 'pending').length), 0)
   const bidsIn = open.reduce((n, l) => n + l.bids.length, 0)
   // only jobs hired at or under the customer's own price count as savings (offers can cost more)
-  const saved = hired.reduce((n, l) => n + (l.winner!.via === 'offer' ? 0 : Math.max(0, l.getItNow - l.winner!.amount)), 0)
+  const saved = hiredAll.reduce((n, l) => n + (l.winner!.via === 'offer' ? 0 : Math.max(0, l.getItNow - l.winner!.amount)), 0)
 
   const attention: { key: string; to: string; icon: string; text: string }[] = []
   for (const l of open) {
@@ -94,7 +96,7 @@ function JobRow({ l }: { l: Listing }) {
 /** The hauler's schedule: jobs they won, by pickup day. */
 export function PickupSchedule() {
   const { state, profile, now } = useApp()
-  const wins = state.listings.filter((l) => l.winner?.haulerId === profile!.id)
+  const wins = state.listings.filter((l) => l.winner?.haulerId === profile!.id && (l.winner.status ?? 'hired') === 'hired')   // finished and no-show jobs are history, not pickups
   const t0 = new Date(now); t0.setHours(0, 0, 0, 0)
   const today = t0.getTime()
   const dated = wins.filter((l) => scheduledFor(l) !== null && scheduledFor(l)! >= today - 86400000).sort((a, b) => scheduledFor(a)! - scheduledFor(b)!)
