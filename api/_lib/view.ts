@@ -34,7 +34,7 @@ export async function clientView(db: Db, me: string | null) {
     ),
     db.query('select listing_id, url from jj.listing_photos where listing_id = any($1::uuid[]) order by position', [ids]),
     db.query(
-      `select b.id, b.listing_id, b.hauler_id, b.amount_cents, b.created_at, a.name, a.tier, coalesce(p.rating, 0)::float as rating
+      `select b.id, b.listing_id, b.hauler_id, b.amount_cents, b.created_at, a.name, a.tier, coalesce(p.rating, 0)::float as rating, coalesce(jj.top_rated(p.rating, p.review_count), false) as top_rated
          from jj.bids b join jj.accounts a on a.id = b.hauler_id left join jj.hauler_profiles p on p.account_id = a.id
         where b.listing_id = any($1::uuid[]) order by b.created_at`,
       [ids],
@@ -67,7 +67,7 @@ export async function clientView(db: Db, me: string | null) {
         id: l.id, title: l.title, desc: l.description, category: l.category, size: l.size, access: l.access,
         photos: (P.get(l.id) ?? []).map((p: any) => p.url), area: l.city, city: l.city, region: l.region, country: l.country, lat: l.lat, lng: l.lng,
         createdAt: ms(l.created_at), earlyUntil: ms(l.early_until), endsAt: ms(l.ends_at), getItNow: dollars(l.get_it_now_cents), floor: dollars(l.floor_cents),
-        bids: (B.get(l.id) ?? []).map((b: any) => ({ id: b.id, haulerId: b.hauler_id, haulerName: b.name, rating: b.rating, tier: b.tier, amount: dollars(b.amount_cents), at: ms(b.created_at) })),
+        bids: (B.get(l.id) ?? []).map((b: any) => ({ id: b.id, haulerId: b.hauler_id, haulerName: b.name, rating: b.rating, topRated: b.top_rated === true, tier: b.tier, amount: dollars(b.amount_cents), at: ms(b.created_at) })),
         offers: (O.get(l.id) ?? []).map((o: any) => ({ id: o.id, haulerId: o.hauler_id, haulerName: o.name, rating: o.rating, tier: o.tier, amount: dollars(o.amount_cents), note: o.note, at: ms(o.created_at), status: o.status })),
         pickUntil: ms(l.pick_until),
         adjustment: adj ? { amount: dollars(adj.amount_cents), note: adj.note, status: adj.status, at: ms(adj.created_at) } : undefined,

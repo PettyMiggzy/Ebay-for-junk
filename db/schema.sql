@@ -320,12 +320,7 @@ select l.*,
        (now() < l.early_until) as early_access
 from jj.listings l;
 
-create or replace view jj.hauler_directory as
-select a.id, a.name, a.tier, (a.tier = 'crew') as featured,
-       p.bio, p.services, p.states, p.insured, p.licensed, p.fleet, p.rating, p.review_count, p.jobs_completed,
-       (p.verified_at is not null) as verified
-from jj.accounts a join jj.hauler_profiles p on p.account_id = a.id
-where jj.tier_rank(a.tier) >= 1;
+
 
 -- ---------- service areas: a hauler works around the home city plus extra cities in the same state or province ----------
 alter table jj.accounts add column if not exists areas_changed_at timestamptz;
@@ -412,15 +407,11 @@ begin
   return l;
 end $$;
 
-create or replace function jj.place_bid(p_listing uuid, p_hauler uuid, p_amount int) returns jj.bids
+-- The checks and the insert for one bid. Callers hold the listing lock and have already run _bid_gate.
+create or replace function jj._insert_bid(l jj.listings, h jj.accounts, p_amount int) returns jj.bids
 language plpgsql as $$
-declare l jj.listings; h jj.accounts; low int; b jj.bids;
+declare low int; b jj.bids;
 begin
-  select * into l from jj.listings where id = p_listing for update;      -- serialises bidders
-  if not found then raise exception 'listing_not_found'; end if;
-  select * into h from jj.accounts where id = p_hauler;
-  if not found then raise exception 'account_not_found'; end if;
-  perform jj._bid_gate(l, h);
   select min(amount_cents) into low from jj.bids where listing_id = l.id;
   low := coalesce(low, l.get_it_now_cents);
   -- you cannot outbid yourself (it would only spam the customer with alerts)
@@ -437,6 +428,20 @@ begin
     insert into jj.awards (listing_id, hauler_id, amount_cents, via) values (l.id, h.id, p_amount, 'auto');
     update jj.listings set status = 'awarded' where id = l.id;
   end if;
+  return b;
+end $$;
+
+create or replace function jj.place_bid(p_listing uuid, p_hauler uuid, p_amount int) returns jj.bids
+language plpgsql as $$
+declare l jj.listings; h jj.accounts; b jj.bids;
+begin
+  select * into l from jj.listings where id = p_listing for update;      -- serialises bidders
+  if not found then raise exception 'listing_not_found'; end if;
+  select * into h from jj.accounts where id = p_hauler;
+  if not found then raise exception 'account_not_found'; end if;
+  perform jj._bid_gate(l, h);
+  b := jj._insert_bid(l, h, p_amount);
+  perform jj._run_autobids(l.id);                                         -- other haulers' auto-bids answer this bid
   return b;
 end $$;
 
@@ -1257,6 +1262,7 @@ begin
      or exists (select 1 from jj.bids b join jj.listings l on l.id = b.listing_id where b.hauler_id = p_id and l.status = 'choosing')
   then raise exception 'open_jobs'; end if;
   update jj.listings set status = 'cancelled' where owner_id = p_id and status = 'open';
+  delete from jj.auto_bids where hauler_id = p_id;
   delete from jj.bids b using jj.listings l where b.hauler_id = p_id and l.id = b.listing_id and l.status = 'open';
   delete from jj.credentials where account_id = p_id;
   delete from jj.sessions where account_id = p_id;
@@ -1343,3 +1349,133 @@ begin
   values (p_account, left(p_label, 80), left(coalesce(p_q, ''), 80), coalesce(p_cat, 'All'), p_metro, coalesce(p_radius, 25)) returning * into s;
   return s;
 end $$;
+
+-- ---------- auto-bid: "keep me in the lead on this job, but never go below my floor" ----------
+-- Free during the launch, a Pro feature after it. An auto-bid only ever places an ordinary bid (the 2% / $5 step rule and every
+-- other bidding check still apply), so it cannot win by shaving a penny and cannot bid below the customer's own minimum.
+create table if not exists jj.auto_bids (
+  listing_id uuid not null references jj.listings(id) on delete cascade,
+  hauler_id uuid not null references jj.accounts(id) on delete cascade,
+  floor_cents int not null check (floor_cents between 100 and 500000),
+  active boolean not null default true,
+  note text,                                   -- why it stopped (for example the plan ended)
+  created_at timestamptz not null default now(),
+  primary key (listing_id, hauler_id)
+);
+create index if not exists auto_bids_hauler_idx on jj.auto_bids (hauler_id);
+
+create or replace function jj._autobid_allowed(a jj.accounts) returns boolean language sql stable as $$
+  select a.role = 'hauler' and a.deleted_at is null and (jj.launch_free() or jj.tier_rank(a.tier) >= 2)
+$$;
+
+-- The next bid that beats the low by the required step (never under the customer's floor).
+create or replace function jj._next_bid(l jj.listings) returns int language sql stable as $$
+  with cur as (select coalesce((select min(amount_cents) from jj.bids where listing_id = l.id), l.get_it_now_cents) as low)
+  select greatest(low - greatest(500, (ceil(low * 0.02 / 100.0) * 100)::int), l.floor_cents) from cur
+$$;
+
+-- Caller holds the listing lock. Lets waiting auto-bids answer, one bid at a time, until nobody can go lower.
+create or replace function jj._run_autobids(p_listing uuid) returns int language plpgsql as $$
+declare l jj.listings; h jj.accounts; ab jj.auto_bids; low int; lowh uuid; nxt int; n int := 0;
+begin
+  while n < 60 loop
+    select * into l from jj.listings where id = p_listing;
+    exit when not found or l.status <> 'open' or now() >= l.ends_at;
+    select amount_cents, hauler_id into low, lowh from jj.bids where listing_id = l.id order by amount_cents asc, created_at asc limit 1;
+    low := coalesce(low, l.get_it_now_cents);
+    nxt := jj._next_bid(l);
+    exit when nxt >= low;
+    select * into ab from jj.auto_bids where listing_id = l.id and active and hauler_id is distinct from lowh and floor_cents <= nxt order by created_at, hauler_id limit 1;
+    exit when not found;
+    select * into h from jj.accounts where id = ab.hauler_id;
+    begin
+      if not jj._autobid_allowed(h) then raise exception 'autobid_not_in_plan'; end if;
+      perform jj._bid_gate(l, h);
+      perform jj._insert_bid(l, h, nxt);
+      n := n + 1;
+    exception when others then
+      update jj.auto_bids set active = false, note = left(sqlerrm, 80) where listing_id = ab.listing_id and hauler_id = ab.hauler_id;
+    end;
+  end loop;
+  return n;
+end $$;
+
+create or replace function jj.set_auto_bid(p_account uuid, p_listing uuid, p_floor int) returns jj.auto_bids language plpgsql as $$
+declare l jj.listings; h jj.accounts; ab jj.auto_bids;
+begin
+  select * into l from jj.listings where id = p_listing for update;
+  if not found then raise exception 'listing_not_found'; end if;
+  select * into h from jj.accounts where id = p_account;
+  if not found or h.role <> 'hauler' then raise exception 'not_hauler'; end if;
+  if not jj._autobid_allowed(h) then raise exception 'autobid_not_in_plan'; end if;
+  perform jj._bid_gate(l, h);
+  if p_floor is null or p_floor < 100 then raise exception 'bad_input'; end if;
+  if p_floor > jj._next_bid(l) then raise exception 'auto_floor_too_high'; end if;     -- you could never place a bid with that floor
+  if (select count(*) from jj.auto_bids a join jj.listings x on x.id = a.listing_id
+       where a.hauler_id = p_account and a.active and x.status = 'open' and a.listing_id <> p_listing) >= 20 then raise exception 'too_many_auto_bids'; end if;
+  insert into jj.auto_bids (listing_id, hauler_id, floor_cents) values (p_listing, p_account, p_floor)
+  on conflict (listing_id, hauler_id) do update set floor_cents = excluded.floor_cents, active = true, note = null
+  returning * into ab;
+  perform jj._run_autobids(p_listing);
+  select * into ab from jj.auto_bids where listing_id = p_listing and hauler_id = p_account;
+  return ab;
+end $$;
+
+-- Portfolio photos: up to 6 pictures of past work on the public profile (the hauler's own uploads). Free during the launch, a Pro feature after it.
+alter table jj.hauler_profiles add column if not exists photos text[] not null default '{}';
+-- "Top rated": a 4.8 average or better over at least 10 reviews. These are my starting numbers (not from any outside rule); change them here only.
+create or replace function jj.top_rated(p_rating numeric, p_reviews int) returns boolean language sql immutable as $$
+  select coalesce(p_rating >= 4.8 and p_reviews >= 10, false)
+$$;
+create or replace function jj._portfolio_ok(a jj.accounts) returns boolean language sql stable as $$
+  select a.role = 'hauler' and a.deleted_at is null and (jj.launch_free() or jj.tier_rank(a.tier) >= 2)
+$$;
+
+create or replace view jj.hauler_directory as
+select a.id, a.name, a.tier, (a.tier = 'crew') as featured,
+       p.bio, p.services, p.states, p.insured, p.licensed, p.fleet, p.rating, p.review_count, p.jobs_completed,
+       (p.verified_at is not null) as verified,
+       case when jj._portfolio_ok(a) then p.photos else '{}'::text[] end as photos,
+       jj.top_rated(p.rating, p.review_count) as top_rated
+from jj.accounts a join jj.hauler_profiles p on p.account_id = a.id
+where a.deleted_at is null and jj.tier_rank(jj.effective_tier(a.tier)) >= 1;
+
+create or replace function jj.set_hauler_photos(p_id uuid, p_photos text[]) returns text[] language plpgsql as $$
+declare a jj.accounts; clean text[];
+begin
+  select * into a from jj.accounts where id = p_id;
+  if not found or a.role <> 'hauler' then raise exception 'not_hauler'; end if;
+  select coalesce(array_agg(u order by o), '{}') into clean from (select u, min(o) o from unnest(coalesce(p_photos, '{}')) with ordinality t(u, o) group by u) d;
+  if coalesce(array_length(clean, 1), 0) > 6 then raise exception 'too_many_photos'; end if;
+  if coalesce(array_length(clean, 1), 0) > 0 and not jj._portfolio_ok(a) then raise exception 'portfolio_not_in_plan'; end if;
+  -- only pictures this account uploaded itself
+  if exists (select 1 from unnest(clean) u where not exists (select 1 from jj.uploads x where x.account_id = p_id and '/uploads/' || x.name = u)) then raise exception 'bad_photo'; end if;
+  insert into jj.hauler_profiles (account_id, photos) values (p_id, clean) on conflict (account_id) do update set photos = excluded.photos;
+  return clean;
+end $$;
+
+-- ---------- price guide: what similar jobs really hired for ----------
+-- The middle price and the typical range (25th to 75th percentile) of jobs in the same city and category that were hired in the last 180 days
+-- through real competition (a winning bid, an accepted bid or an instant hire; not Get It Now and not offers, which are the customer's own ceiling).
+-- Shown only with at least 5 jobs from at least 3 different haulers, so no single deal can be read out of it and two accounts cannot set the number.
+-- The 180 days, 5 jobs and 3 haulers are my starting numbers, not from any outside source. Free during the launch, a Pro feature after it.
+create or replace function jj.price_guide(p_account uuid, p_listing uuid) returns jsonb language plpgsql as $$
+declare a jj.accounts; l jj.listings; n int; h int; med numeric; lo numeric; hi numeric;
+begin
+  select * into a from jj.accounts where id = p_account;
+  if not found or a.role <> 'hauler' then raise exception 'not_hauler'; end if;
+  if not (jj.launch_free() or jj.tier_rank(a.tier) >= 2) then raise exception 'priceguide_not_in_plan'; end if;
+  select * into l from jj.listings where id = p_listing;
+  if not found or l.hidden then raise exception 'listing_not_found'; end if;
+  select count(*), count(distinct w.hauler_id),
+         percentile_cont(0.5) within group (order by coalesce(w.original_cents, w.amount_cents)),
+         percentile_cont(0.25) within group (order by coalesce(w.original_cents, w.amount_cents)),
+         percentile_cont(0.75) within group (order by coalesce(w.original_cents, w.amount_cents))
+    into n, h, med, lo, hi
+    from jj.awards w join jj.listings x on x.id = w.listing_id
+   where x.metro_id = l.metro_id and x.category = l.category and x.id <> l.id
+     and w.via in ('bid', 'accepted', 'auto') and w.status in ('hired', 'completed') and w.at > now() - interval '180 days';
+  if n < 5 or h < 3 then return jsonb_build_object('enough', false); end if;
+  return jsonb_build_object('enough', true, 'jobs', n, 'median_cents', round(med / 100.0)::int * 100, 'low_cents', round(lo / 100.0)::int * 100, 'high_cents', round(hi / 100.0)::int * 100, 'category', l.category, 'city', (select city from jj.metros where id = l.metro_id));
+end $$;
+

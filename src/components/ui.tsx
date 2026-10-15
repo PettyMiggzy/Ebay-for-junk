@@ -19,6 +19,11 @@ export function VerifiedBadge({ long }: { long?: boolean }) {
   return <span className="badge b-verified" title="Junk Junkies checked this hauler's license and insurance papers">{long ? '✓ PAPERS CHECKED BY JUNK JUNKIES' : '✓ VERIFIED'}</span>
 }
 
+/** Rated 4.8 or better over at least 10 reviews. The server decides; this only shows it. */
+export function TopRatedBadge() {
+  return <span className="badge b-top" title="4.8 stars or better over at least 10 reviews">★ TOP RATED</span>
+}
+
 export function Stars({ v, n }: { v: number; n?: number }) {
   return (
     <span className="stars" aria-label={`${v} stars`}>

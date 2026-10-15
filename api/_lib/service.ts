@@ -147,6 +147,32 @@ export async function placeBid(db: Db, haulerId: string, listingId: string, amou
   const rows = await db.query('select * from jj.place_bid($1,$2,$3)', [listingId, haulerId, int(amountCents, 'Bid', 1, 500000)])
   return rows[0]
 }
+/** Auto-bid: keep this hauler in the lead on one job, never below their floor. It places ordinary bids, so every bidding rule still applies. */
+export async function setAutoBid(db: Db, haulerId: string, listingId: string, b: Record<string, unknown>) {
+  await requireVerified(db, haulerId)
+  const rows = await db.query('select * from jj.set_auto_bid($1,$2,$3)', [haulerId, listingId, int(b.floor_cents, 'Lowest price', 100, 500000)])
+  return rows[0]
+}
+export async function removeAutoBid(db: Db, haulerId: string, listingId: string) {
+  await db.query('delete from jj.auto_bids where listing_id = $1 and hauler_id = $2', [listingId, haulerId])
+  return { removed: true }
+}
+/** My auto-bids on open jobs, with where I stand on each. */
+export async function listAutoBids(db: Db, haulerId: string) {
+  return db.query(
+    `select a.listing_id, a.floor_cents, a.active, a.note, l.title, l.ends_at,
+            (select min(amount_cents) from jj.bids where listing_id = l.id) as low_cents,
+            exists (select 1 from jj.bids b where b.listing_id = l.id and b.hauler_id = a.hauler_id
+                     and b.amount_cents = (select min(amount_cents) from jj.bids where listing_id = l.id)) as leading
+       from jj.auto_bids a join jj.listings l on l.id = a.listing_id
+      where a.hauler_id = $1 and l.status = 'open' and l.ends_at > now() order by l.ends_at`,
+    [haulerId],
+  )
+}
+/** What similar jobs in this city really hired for (see jj.price_guide for the rules). */
+export async function priceGuide(db: Db, haulerId: string, listingId: string) {
+  return (await db.query<{ g: unknown }>('select jj.price_guide($1,$2) as g', [haulerId, listingId]))[0].g
+}
 export async function buyNow(db: Db, haulerId: string, listingId: string) {
   await requireVerified(db, haulerId)
   return (await db.query('select * from jj.buy_now($1,$2)', [listingId, haulerId]))[0]
@@ -208,7 +234,7 @@ export async function getMe(db: Db, id: string) {
     db.query('select channel, address, enabled from jj.channels where account_id = $1', [id]),
     db.query('select listing_id from jj.watchlist where account_id = $1 order by created_at desc', [id]),
     db.query('select id, label, q, category, metro_id, radius_mi, alerts from jj.saved_searches where account_id = $1 order by created_at', [id]),
-    db.query('select bio, services, states, insured, licensed, fleet, (verified_at is not null) as verified from jj.hauler_profiles where account_id = $1', [id]),
+    db.query('select bio, services, states, insured, licensed, fleet, photos, (verified_at is not null) as verified, jj.top_rated(rating, review_count) as top_rated from jj.hauler_profiles where account_id = $1', [id]),
     db.query('select metro_id, radius_mi from jj.service_areas where account_id = $1 order by metro_id', [id]),
     db.query("select tier, status, current_period_end from jj.subscriptions where account_id = $1 and status in ('active','trialing','past_due')", [id]),
   ])
@@ -272,13 +298,15 @@ export async function updateHaulerProfile(db: Db, id: string, b: Record<string, 
   if (role !== 'hauler') throw new ApiError(403, 'not_hauler', 'Only hauler accounts have a public hauler profile.')
   const list = (v: unknown, max: number, len: number) => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string').map((x) => x.trim().slice(0, len)).filter(Boolean))].slice(0, max) : [])
   const states = list(b.states, 60, 4).map((x) => x.toUpperCase())
+  // work photos are only changed when the request sends a list (an older app version that does not send one leaves them alone)
+  const photos = Array.isArray(b.photos) ? (await db.query<{ p: string[] }>('select jj.set_hauler_photos($1, $2::text[]) as p', [id, (b.photos as unknown[]).filter((u): u is string => typeof u === 'string').slice(0, 20)]))[0].p : (await db.query<{ p: string[] }>('select photos as p from jj.hauler_profiles where account_id = $1', [id]))[0]?.p ?? []
   const rows = await db.query(
     `insert into jj.hauler_profiles (account_id, bio, services, states, insured, licensed, fleet) values ($1,$2,$3,$4,$5,$6,$7)
      on conflict (account_id) do update set bio = excluded.bio, services = excluded.services, states = excluded.states, insured = excluded.insured, licensed = excluded.licensed, fleet = excluded.fleet
      returning bio, services, states, insured, licensed, fleet, (verified_at is not null) as verified`,
     [id, typeof b.bio === 'string' ? b.bio.trim().slice(0, 600) : '', list(b.services, 12, 60), states, b.insured === true, b.licensed === true, typeof b.fleet === 'string' ? b.fleet.trim().slice(0, 200) : ''],
   )
-  return rows[0]
+  return { ...rows[0], photos }
 }
 
 export async function watch(db: Db, id: string, listingId: string, on: boolean) {

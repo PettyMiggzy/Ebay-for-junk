@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import CityPicker from '../components/CityPicker'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {REGIONS, SERVICES, TIERS, effectiveTier, metroById, tierRank } from '../lib/data'
-import { market, REMOTE } from '../lib/api'
+import { market, REMOTE, uploadPhoto } from '../lib/api'
+import { shrink } from '../lib/image'
 import { BILLING_PROVIDER, IS_NATIVE_APP, LAUNCH_FREE } from '../lib/launch'
 import { EMAIL_CONSENT, SMS_CONSENT, SMS_FINE_PRINT } from '../lib/legal'
 import { useApp } from '../lib/store'
@@ -127,6 +128,22 @@ function AccountForm() {
             <div><div className="stencil xs">SERVICES</div><div className="row wrap gap">{SERVICES.map((s) => <button type="button" key={s} className={`chip ${pub.services.includes(s) ? 'on' : ''}`} aria-pressed={pub.services.includes(s)} onClick={() => flip('services', s)}>{s}</button>)}</div></div>
             <div><div className="stencil xs">STATES AND PROVINCES YOU SERVE</div><div className="row wrap gap">{Object.entries(REGIONS).map(([k, v]) => <button type="button" key={k} className={`chip ${pub.states.includes(k) ? 'on' : ''}`} aria-pressed={pub.states.includes(k)} onClick={() => flip('states', k)}>{v}</button>)}</div></div>
             <label>Trucks and equipment<input value={pub.fleet} maxLength={80} onChange={(e) => setPub({ ...pub, fleet: e.target.value })} placeholder="e.g. 2 trucks, 16 ft dump trailer" /></label>
+            {REMOTE && (
+              <div>
+                <div className="stencil xs">PHOTOS OF YOUR WORK ({(pub.photos ?? []).length}/6)</div>
+                {!(LAUNCH_FREE || rank >= tierRank('pro')) ? <p className="dim sm"><Link to="/pricing">Work photos are a Pro feature.</Link></p> : (
+                  <>
+                    <div className="wphotos">{(pub.photos ?? []).map((u) => <span key={u} className="wph"><img src={u} alt="Your work" width="96" height="96" /><button type="button" className="icon-btn" aria-label="Remove photo" onClick={() => setPub({ ...pub, photos: (pub.photos ?? []).filter((x) => x !== u) })}>×</button></span>)}</div>
+                    {(pub.photos ?? []).length < 6 && <label className="btn ghost">Add a photo<input type="file" accept="image/*" hidden onChange={async (e) => {
+                      const f = e.target.files?.[0]; e.target.value = ''
+                      if (!f) return
+                      try { const url = await uploadPhoto(await shrink(f)); setPub((x) => ({ ...x, photos: [...(x.photos ?? []), url].slice(0, 6) })) } catch (ex) { toast((ex as Error).message || 'That photo could not be used. Try another.', 'warn') }
+                    }} /></label>}
+                    <p className="dim xs">Show real pictures of jobs you finished. Only your own uploads work. Save the public profile to publish changes.</p>
+                  </>
+                )}
+              </div>
+            )}
             <label className="agree"><input type="checkbox" checked={pub.insured} onChange={(e) => setPub({ ...pub, insured: e.target.checked })} /> <span>I carry business insurance (shown as self-reported)</span></label>
             <label className="agree"><input type="checkbox" checked={pub.licensed} onChange={(e) => setPub({ ...pub, licensed: e.target.checked })} /> <span>I hold the licenses required where I operate (shown as self-reported)</span></label>
             <button className="btn" onClick={() => savePub(pub)}>Save public profile</button>

@@ -4,7 +4,7 @@ import { REGIONS, SERVICES } from '../lib/data'
 import { buildDirectory, initials } from '../lib/directory'
 import { useApp } from '../lib/store'
 import type { HaulerPublic } from '../lib/types'
-import { Stars, Stripe, TierBadge, VerifiedBadge } from '../components/ui'
+import { Stars, Stripe, TierBadge, TopRatedBadge, VerifiedBadge } from '../components/ui'
 import { useSeo } from '../lib/seo'
 import { DISCLAIMER } from '../lib/legal'
 import Icon from '../components/Icon'
@@ -27,8 +27,9 @@ export function HaulerCard({ h }: { h: HaulerPublic }) {
           <Link to={`/hauler/${h.id}`}><h3 className="ltitle">{h.name}</h3></Link>
           <div className="dim sm"><Stars v={h.rating} n={h.reviews} /> · {h.jobs} jobs</div>
         </div>
-        <div className="col end gap"><TierBadge tier={h.tier} />{h.verified && <VerifiedBadge />}</div>
+        <div className="col end gap"><TierBadge tier={h.tier} />{h.topRated && <TopRatedBadge />}{h.verified && <VerifiedBadge />}</div>
       </div>
+      {!!h.photos?.length && <div className="wphotos sm-ph">{h.photos.slice(0, 3).map((u) => <img key={u} src={u} alt="" loading="lazy" width="96" height="96" />)}</div>}
       <p className="dim sm clamp">{h.bio}</p>
       <div className="row wrap gap">{h.states.map((s) => <span key={s} className="pill">{REGIONS[s] ?? s}</span>)}</div>
       <div className="row wrap gap">{h.services.slice(0, 3).map((s) => <span key={s} className="chip good sm">{s}</span>)}{h.services.length > 3 && <span className="dim sm">+{h.services.length - 3}</span>}</div>
@@ -101,6 +102,10 @@ export function HaulerProfile() {
           <SaveBtn id={h.id} />
         </div>
         {h.tier === 'crew' && <div className="status ok"><Icon n="trophy" s={14} /> Featured hauler</div>}
+        {h.topRated && <div className="row wrap gap"><TopRatedBadge /></div>}
+        {!!h.photos?.length && (
+          <div><div className="dim xs stencil">RECENT WORK</div><div className="wphotos">{h.photos.map((u) => <a key={u} href={u} target="_blank" rel="noreferrer"><img src={u} alt="Photo of this hauler's work" loading="lazy" width="140" height="140" /></a>)}</div></div>
+        )}
         <p>{h.bio}</p>
         <Stripe />
         <div className="two-up">

@@ -3,10 +3,13 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { currentPrice, earlyLeft, isEarly, lowBid, useApp } from '../lib/store'
 import { ago, dur, money } from '../lib/util'
-import { Countdown, Modal, ShareButton, Stars, Stripe, TierBadge } from '../components/ui'
+import { Countdown, Modal, ShareButton, Stars, Stripe, TierBadge, TopRatedBadge } from '../components/ui'
 import Icon from '../components/Icon'
 import { DISCLAIMER } from '../lib/legal'
 import { HaulerHiredPanel, PhonePrompt } from '../components/HiredPanels'
+import AutoBid from '../components/AutoBid'
+import PriceGuide from '../components/PriceGuide'
+import { REMOTE } from '../lib/api'
 
 export default function JobDetail() {
   const { id } = useParams()
@@ -102,7 +105,7 @@ export default function JobDetail() {
               {bids.map((b) => (
                 <li key={b.id} className={b.haulerId === profile?.id ? 'me' : ''}>
                   <span className="dim sm">{ago(now - b.at)}</span>
-                  <span>{b.haulerId === profile?.id ? 'You' : b.haulerName} <TierBadge tier={b.tier} />{profile?.tier === 'crew' && b.haulerId === profile.id && <span className="badge b-crew">FEATURED</span>}</span>
+                  <span>{b.haulerId === profile?.id ? 'You' : b.haulerName} <TierBadge tier={b.tier} />{b.topRated && <TopRatedBadge />}{profile?.tier === 'crew' && b.haulerId === profile.id && <span className="badge b-crew">FEATURED</span>}</span>
                   <b className="num">{money(b.amount)}</b>
                 </li>
               ))}
@@ -140,6 +143,8 @@ export default function JobDetail() {
                   <div className="row gap wrap">{suggest.map((v) => <button key={v} className="chip" onClick={() => setAmt(String(v))}>{money(v)}</button>)}</div>
                   {err && <div className="err" role="alert">{err}</div>}
                   <button className="btn lg" onClick={submit}>Place bid</button>
+                  {REMOTE && !isOwner && <PriceGuide listingId={l.id} />}
+                  {REMOTE && !isOwner && <AutoBid listingId={l.id} next={top} bidCount={l.bids.length} />}
                   {l.bids.length === 0 ? <button className="btn ghost lg" onClick={() => setBuy(true)}>Get It Now {money(l.getItNow)}</button> : <div className="dim sm center">Get It Now ended when bidding started.</div>}
                   {l.bids.length === 0 && (
                     <div className="offerbox">

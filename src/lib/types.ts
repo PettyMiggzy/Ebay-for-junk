@@ -7,6 +7,7 @@ export interface Bid {
   haulerId: string
   haulerName: string
   rating: number
+  topRated?: boolean
   tier: Tier
   amount: number
   at: number
@@ -90,6 +91,8 @@ export interface PublicProfile {
   insured: boolean
   licensed: boolean
   fleet: string
+  /** Up to 6 pictures of past work (the hauler's own uploads). Connected mode only. */
+  photos?: string[]
   /** The owner looked at their license and insurance papers. Only the server can set this; the demo marks some sample haulers. */
   verified?: boolean
 }
@@ -102,6 +105,8 @@ export interface HaulerPublic extends PublicProfile {
   reviews: number
   jobs: number
   years: number
+  /** Rated 4.8 or better over at least 10 reviews (decided by the server). */
+  topRated?: boolean
 }
 
 export interface CrewMember {

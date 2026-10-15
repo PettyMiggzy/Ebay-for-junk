@@ -10,6 +10,7 @@ export const setRemoteHaulers = (list: HaulerPublic[]) => { remoteHaulers = list
 export const haulerFromServer = (r: any): HaulerPublic => ({
   id: r.id, name: r.name, tier: r.tier, rating: Number(r.rating) || 0, reviews: r.review_count ?? 0, jobs: r.jobs_completed ?? 0, years: 0,
   bio: r.bio || 'New on Junk Junkies.', services: r.services ?? [], states: r.states ?? [], insured: !!r.insured, licensed: !!r.licensed, fleet: r.fleet || 'Not listed', verified: !!r.verified,
+  photos: Array.isArray(r.photos) ? r.photos : [], topRated: r.top_rated === true,
 })
 
 export function buildDirectory(profile: Profile | null, listings: Listing[], now: number): HaulerPublic[] {

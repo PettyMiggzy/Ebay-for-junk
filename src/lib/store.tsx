@@ -290,7 +290,7 @@ function profileFromServer(me: any, prev: Profile | null): Profile {
   return {
     id: a.id, name: a.name, email: a.email, emailVerified: a.email_verified !== false, company: a.company ?? undefined, industry: a.industry ?? undefined,
     role: a.role as Role, tier, metroId: a.metro_id ?? 'dal', radius: a.radius_mi, phone: a.phone ?? '', strikes: a.strikes,
-    pub: hp ? { bio: hp.bio, services: hp.services, states: hp.states, insured: hp.insured, licensed: hp.licensed, fleet: hp.fleet } : { bio: '', services: [], states: [], insured: false, licensed: false, fleet: '' },
+    pub: hp ? { bio: hp.bio, services: hp.services, states: hp.states, insured: hp.insured, licensed: hp.licensed, fleet: hp.fleet, photos: hp.photos ?? [] } : { bio: '', services: [], states: [], insured: false, licensed: false, fleet: '' },
     billingTester: me.billing_test === true,
     areaLimit: typeof me.area_limit === 'number' ? me.area_limit : undefined,
     subscription: me.subscription ? { tier: me.subscription.tier, status: me.subscription.status } : undefined,

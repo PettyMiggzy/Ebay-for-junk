@@ -48,6 +48,8 @@ export const auth = {
 /** Same wording the server stores when someone ticks the box at sign-up. It is saved with the consent record. */
 const ALERT_TEXT = 'Email me about my jobs and bids, quote requests, new jobs near me (if I bid on jobs), and changes to plans or pricing.'
 const cents = (dollars: number) => Math.round(dollars * 100)
+export interface ServerAutoBid { listing_id: string; floor_cents: number; active: boolean; note: string | null; title: string; ends_at: string; low_cents: number | null; leading: boolean }
+export type ServerPriceGuide = { enough: false } | { enough: true; jobs: number; median_cents: number; low_cents: number; high_cents: number; category: string; city: string }
 export const job = (id: string) => `/listings/${encodeURIComponent(id)}`
 
 /** Calls for the signed-in marketplace. Money goes to the server in whole cents. */
@@ -77,6 +79,10 @@ export const market = {
   changeCard: (source_id: string, verification_token?: string) => call<{ ok: true }>('/billing/card', 'POST', { source_id, verification_token }),
   checkout: (plan: 'hauler' | 'pro' | 'crew' | 'partner') => call<{ url: string }>('/billing/checkout', 'POST', { plan }),
   portal: () => call<{ url: string }>('/billing/portal', 'POST', {}),
+  autoBids: () => call<{ autobids: ServerAutoBid[] }>('/me/autobids', 'GET'),
+  priceGuide: (id: string) => call<{ guide: ServerPriceGuide }>(job(id) + '/priceguide', 'GET'),
+  setAutoBid: (id: string, floorDollars: number) => call(job(id) + '/autobid', 'PUT', { floor_cents: cents(floorDollars) }),
+  clearAutoBid: (id: string) => call(job(id) + '/autobid', 'DELETE'),
   areas: (areas: { metro_id: string; radius_mi: number }[]) => call('/me/areas', 'PUT', { areas }),
   channel: (channel: 'email' | 'sms', enabled: boolean, address: string) => call('/me/channels', 'PUT', { channel, enabled, address, consent_text: ALERT_TEXT }),
   addSearch: (b: Record<string, unknown>) => call('/me/searches', 'POST', b),
