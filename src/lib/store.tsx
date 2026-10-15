@@ -11,9 +11,11 @@ import { disablePush, pushAvailable } from './push'
 
 const KEY = 'jj_state_v2'
 
+// A visitor's browsing city and radius live here (not on the server) and survive the periodic refresh.
+const guestPick: { metroId?: string; radius?: number } = {}
 // Visitors are dropped into the app as a preview guest so nothing is gated behind sign-up yet.
 const guestProfile = (): Profile => ({
-  id: 'me', name: 'Guest', email: '', guest: true, role: 'hauler', tier: REMOTE ? 'free' : 'pro', metroId: 'dal', radius: REMOTE ? 25 : TIERS.pro.radius, phone: REMOTE ? '' : '(214) 555-0100',
+  id: 'me', name: 'Guest', email: '', guest: true, role: 'hauler', tier: REMOTE ? 'free' : 'pro', metroId: guestPick.metroId ?? 'dal', radius: guestPick.radius ?? (REMOTE ? 25 : TIERS.pro.radius), phone: REMOTE ? '' : '(214) 555-0100',
   prefs: { newListings: true, outbid: true, early: true, wins: true }, crew: [], featuredShown: 0, saved: [], watching: [], searches: [], lastVisit: Date.now() - 6 * 3600000,
   pub: { bio: '', services: [], states: [], insured: false, licensed: false, fleet: '' }, channels: { email: false, sms: false }, consent: {},
 })
@@ -337,6 +339,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (!REMOTE) return
     try {
       const v = await market.view()
+      if (!Array.isArray(v.listings)) throw new Error('bad answer')   // a half-received answer must never wipe what is on screen
       dispatch({ t: 'sync', listings: v.listings as Listing[], profile: v.signedIn && v.me ? profileFromServer(v.me, sref.current.profile) : null })
     } catch {
       /* offline for a moment: keep what is on screen and try again on the next tick */
@@ -561,11 +564,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setMetro: (metroId) => {
         dispatch({ t: 'profile', patch: { metroId } })
         // a signed-in person's home city is an account setting with a 30-day lock, saved only from the Account page; a guest just browses a city
-        if (REMOTE && !sref.current.profile?.guest) run(market.profile({ metro_id: metroId }))
+        if (REMOTE && sref.current.profile?.guest) guestPick.metroId = metroId
+        else if (REMOTE) run(market.profile({ metro_id: metroId }))
       },
       setRadius: (radius) => {
         dispatch({ t: 'profile', patch: { radius } })
-        if (REMOTE) run(market.profile({ radius_mi: radius }))
+        if (REMOTE && sref.current.profile?.guest) guestPick.radius = radius
+        else if (REMOTE) run(market.profile({ radius_mi: radius }))
       },
       updatePrefs: (p, phone) => {
         dispatch({ t: 'profile', patch: { prefs: { ...sref.current.profile!.prefs, ...p }, ...(phone !== undefined ? { phone } : {}) } })
@@ -729,8 +734,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (price < l.getItNow + OFFER_MIN_OVER) return { ok: false, error: `The new price must be at least ${'$' + OFFER_MIN_OVER} higher` }
         if (price > l.getItNow * RAISE_MAX_MULT) return { ok: false, error: `The new price cannot be more than ${RAISE_MAX_MULT} times the old one` }
         optimistic({ t: 'raise', id, price, now: Date.now() })
-        if (REMOTE) run(market.raise(id, price))
-        toast(`Price raised to ${'$' + price}. Haulers have at least 24 more hours.`, 'ok')
+        const msg = `Price raised to ${'$' + price}. Haulers have at least 24 more hours.`
+        if (REMOTE) run(market.raise(id, price), msg)
+        else toast(msg, 'ok')
         return { ok: true }
       },
       postListing: (d) => {

@@ -29,7 +29,10 @@ async function call<T>(path: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE', 
   } catch {
     throw new ApiFail(0, 'offline', 'Could not reach the server. Check your connection and try again.')
   }
-  const data = await res.json().catch(() => ({}))
+  let parsed = true
+  const data = await res.json().catch(() => { parsed = false; return {} })
+  // a body that stalled or was cut off is a failed request, not an empty success
+  if (res.ok && !parsed) throw new ApiFail(0, 'offline', 'Could not reach the server. Check your connection and try again.')
   if (!res.ok) throw new ApiFail(res.status, typeof data?.error === 'string' ? data.error : 'error', data?.message ?? 'Something went wrong. Try again.')
   return data as T
 }
