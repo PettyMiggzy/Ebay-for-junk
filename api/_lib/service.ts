@@ -128,7 +128,7 @@ export async function jobOutcome(db: Db, accountId: string, listingId: string, b
   switch (b.action) {
     case 'complete': return { award: (await db.query('select * from jj.complete_job($1,$2,$3,$4)', [listingId, accountId, int(b.rating, 'Rating', 1, 5), typeof b.review === 'string' ? b.review.slice(0, 500) : null]))[0] }
     case 'no_show': return { listing: (await db.query('select * from jj.report_no_show($1,$2)', [listingId, accountId]))[0] }
-    case 'hauler_cancel': { const { owner_id: _o, ...listing } = (await db.query<any>('select * from jj.hauler_cancel($1,$2)', [listingId, accountId]))[0]; return { listing } }   // the customer's account id stays private
+    case 'hauler_cancel': { const l = (await db.query<any>('select * from jj.hauler_cancel($1,$2)', [listingId, accountId]))[0]; return { listing: { id: l.id, status: l.status } } }   // nothing else about the customer's job is handed back
     case 'customer_no_show': return { award: (await db.query('select * from jj.report_customer_no_show($1,$2)', [listingId, accountId]))[0] }
     case 'adjust_request': return { adjustment: (await db.query('select * from jj.request_adjustment($1,$2,$3,$4)', [listingId, accountId, int(b.amount_cents, 'New price', 1, 5000000), typeof b.note === 'string' ? b.note : '']))[0] }
     case 'adjust_answer':
@@ -160,6 +160,8 @@ export async function blockPerson(db: Db, accountId: string, b: Record<string, u
   else if (typeof b.account_id === 'string' && UUID.test(b.account_id)) target = b.account_id
   if (!target) throw new ApiError(404, 'target_not_found', 'That person or page was not found.')
   await db.query('select jj.block_account($1,$2)', [accountId, target])
+  // blocked from a job page: the poster stays anonymous in the block list, whoever they are
+  if (typeof b.listing_id === 'string') await db.query("update jj.user_blocks set label = 'Customer' where blocker_id = $1 and blocked_id = $2", [accountId, target])
   return { blocked: true }
 }
 export async function unblockPerson(db: Db, accountId: string, blockId: string) {

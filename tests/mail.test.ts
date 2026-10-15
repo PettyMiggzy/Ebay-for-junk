@@ -144,3 +144,20 @@ test('mail goes out as text plus HTML', async () => {
   const raw = inbox[before]?.raw ?? ''
   assert.match(raw, /text\/plain/); assert.match(raw, /text\/html/); assert.match(raw, /email-logo\.png/)
 })
+
+test('an alert address nobody confirmed gets nothing (someone could have signed up with another person\'s email)', async () => {
+  const a = (await pg.query<{ id: string }>("insert into jj.accounts (email,name,role,auth_id,email_verified_at) values ('victim@example.com','Victim','hauler','local:abc',null) returning id")).rows[0].id
+  ids.victim = a
+  await pg.query("insert into jj.channels (account_id, channel, address, enabled) values ($1,'email','victim@example.com',true)", [a])
+  const q = await queue('victim', 'new_job', { listing_id: 'x', title: 'Couch', price_cents: 20000, city: 'Dallas' })
+  const before = inbox.length
+  const r = await drainOnce(db, sender(), ENV)
+  assert.equal(inbox.length, before, 'nothing was sent')
+  assert.equal(r.skipped >= 1, true)
+  assert.match((await row(q)).last_error, /not confirmed/)
+  // once confirmed, later alerts go out
+  await pg.query('update jj.accounts set email_verified_at = now() where id=$1', [a])
+  await queue('victim', 'new_job', { listing_id: 'y', title: 'Couch 2', price_cents: 20000, city: 'Dallas' })
+  await drainOnce(db, sender(), ENV)
+  assert.equal(inbox.length, before + 1)
+})

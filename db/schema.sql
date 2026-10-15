@@ -1311,7 +1311,9 @@ begin
   if jj.delete_blocked_by_jobs(p_id) then raise exception 'open_jobs'; end if;
   update jj.offers set status = 'lapsed' where hauler_id = p_id and status = 'pending';
   delete from jj.dumpster_leads where account_id = p_id;                 -- quote requests this person sent (name, phone, email, message)
-  update jj.listings set status = 'cancelled' where owner_id = p_id and status = 'open';
+  -- the open jobs they posted are cancelled and stop showing their words and photos
+  update jj.listing_photos set url = '/img/favicon-192.png' where listing_id in (select id from jj.listings where owner_id = p_id and status = 'open');
+  update jj.listings set status = 'cancelled', title = 'Removed job', description = 'The person who posted this job deleted their account.' where owner_id = p_id and status = 'open';
   delete from jj.auto_bids where hauler_id = p_id;
   delete from jj.push_tokens where account_id = p_id;
   delete from jj.user_blocks where blocker_id = p_id or blocked_id = p_id;
@@ -1504,7 +1506,7 @@ select a.id, a.name, a.tier, (a.tier = 'crew') as featured,
        case when jj._portfolio_ok(a) then p.photos else '{}'::text[] end as photos,
        jj.top_rated_acct(a.id) as top_rated
 from jj.accounts a join jj.hauler_profiles p on p.account_id = a.id
-where a.deleted_at is null and not p.hidden and jj.tier_rank(jj.effective_tier(a.tier)) >= 1;
+where a.deleted_at is null and a.role = 'hauler' and not p.hidden and jj.tier_rank(jj.effective_tier(a.tier)) >= 1;
 
 create or replace function jj.set_hauler_photos(p_id uuid, p_photos text[]) returns text[] language plpgsql as $$
 declare a jj.accounts; clean text[];
@@ -1606,7 +1608,7 @@ begin
   if not exists (select 1 from jj.accounts where id = p_target and deleted_at is null) then raise exception 'target_not_found'; end if;
   if (select count(*) from jj.user_blocks where blocker_id = p_blocker) >= 200 and not exists (select 1 from jj.user_blocks where blocker_id = p_blocker and blocked_id = p_target) then raise exception 'too_many_blocks'; end if;
   insert into jj.user_blocks (blocker_id, blocked_id, label)
-    values (p_blocker, p_target, coalesce((select a.name from jj.accounts a where a.id = p_target and (exists (select 1 from jj.hauler_profiles h where h.account_id = a.id) or exists (select 1 from jj.dumpster_companies d where d.account_id = a.id))), 'Customer'))
+    values (p_blocker, p_target, coalesce((select a.name from jj.accounts a where a.id = p_target and (exists (select 1 from jj.hauler_directory h where h.id = a.id) or exists (select 1 from jj.dumpster_public d where d.id = a.id))), 'Customer'))
     on conflict do nothing;
   -- Bids already placed stay (a bid is a commitment, and a job with bids cannot be cancelled or repriced, so blocking must not be a way around that).
   -- A bid from a hauler the customer blocked simply cannot win by default (see close_expired). Pending offers from the blocked hauler are closed.

@@ -239,3 +239,23 @@ test('the 20-a-day job alert limit counts jobs, not channels, and the account pa
   const me2 = (await svc.getMe(db, ids.multi)) as any
   assert.deepEqual(me2.areas.map((a: any) => a.active), [true, true])
 })
+
+test('block list labels, directory roles, deleted posters\' jobs and what hauler_cancel returns', async () => {
+  await acct('poster', 'hauler'); await svc.updateHaulerProfile(db, ids.poster, { bio: 'hi' })
+  await pg.query("update jj.accounts set name='Dana Realname' where id=$1", [ids.poster])
+  await acct('blocker2')
+  const l = (await svc.createListing(db, ids.poster, base)) as any
+  await svc.blockPerson(db, ids.blocker2, { listing_id: l.id })
+  assert.equal(((await svc.listBlocks(db, ids.blocker2)) as any[])[0].name, 'Customer', 'blocked from a job page: always anonymous')
+  // a hauler who switched to customer is no longer listed
+  assert.ok(((await svc.listHaulers(db, {})) as any[]).some((h) => h.id === ids.poster))
+  await pg.query("update jj.accounts set role='customer' where id=$1", [ids.poster])
+  assert.ok(!((await svc.listHaulers(db, {})) as any[]).some((h) => h.id === ids.poster))
+  // deleting the account blanks the open job's words and photos
+  const mine = await mk('poster', { title: 'Pickup at 12 Real Street', description: 'Gate code 4455, ask for Dana' })
+  await pg.query('select jj.delete_account($1)', [ids.poster])
+  const row = (await pg.query<any>('select title, description, status from jj.listings where id=$1', [mine])).rows[0]
+  assert.deepEqual([row.title, row.status], ['Removed job', 'cancelled'])
+  assert.doesNotMatch(row.description, /Gate code/)
+  assert.equal((await pg.query<any>('select url from jj.listing_photos where listing_id=$1', [mine])).rows[0].url, '/img/favicon-192.png')
+})

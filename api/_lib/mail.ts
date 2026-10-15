@@ -109,13 +109,16 @@ export async function drainOnce(db: Db, send: (m: Outgoing) => Promise<void>, en
      update jj.notification_queue q set status = 'sending', claimed_at = now(), attempts = q.attempts + 1 from pick
       where q.id = pick.id
   returning q.id, q.kind, q.payload, q.attempts,
-            (select ch.address from jj.channels ch where ch.account_id = q.account_id and ch.channel = 'email' and ch.enabled) as address`,
+            -- an address nobody has confirmed gets nothing: someone could have signed up with another person's email
+            (select ch.address from jj.channels ch join jj.accounts ac on ac.id = ch.account_id
+              where ch.account_id = q.account_id and ch.channel = 'email' and ch.enabled
+                and (ac.auth_id is null or ac.auth_id not like 'local:%' or ac.email_verified_at is not null)) as address`,
     [limit],
   )
   for (const row of rows) {
     const msg = row.address ? render(row.kind, row.payload, env) : null
     if (!row.address || !msg) {
-      await db.query("update jj.notification_queue set status = 'failed', last_error = $2 where id = $1", [row.id, row.address ? 'no email for this kind' : 'email channel is off'])
+      await db.query("update jj.notification_queue set status = 'failed', last_error = $2 where id = $1", [row.id, row.address ? 'no email for this kind' : 'email channel is off or the address is not confirmed'])
       r.skipped++
       continue
     }
