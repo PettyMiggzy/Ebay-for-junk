@@ -228,6 +228,8 @@ export interface DumpsterPage {
   discountPct?: number
   /** company picture: an uploaded file's address (connected) or a data URL (demo) */
   photo?: string
+  /** up to 3 more pictures (paid partner perk; free during the launch). Connected mode only. */
+  gallery?: string[]
 }
 
 export interface Lead {

@@ -83,6 +83,18 @@ function DumpsterDash() {
           <div className="stencil xs">COMPANY PHOTO</div>
           {d.photo && <img className="dimg" src={d.photo} alt="Your company photo" />}
           <input type="file" accept="image/jpeg,image/png,image/webp" aria-label="Choose a company photo" onChange={(e) => { void pickPhoto(e.target.files?.[0]); e.target.value = '' }} />
+          {REMOTE && (
+            <div className="stack">
+              <div className="stencil xs">MORE PHOTOS ({(d.gallery ?? []).length}/3)</div>
+              <div className="wphotos">{(d.gallery ?? []).map((u) => <span key={u} className="wph"><img src={u} alt="Company photo" width="96" height="96" /><button type="button" className="icon-btn" aria-label="Remove photo" onClick={() => setD((x) => ({ ...x, gallery: (x.gallery ?? []).filter((y) => y !== u) }))}>×</button></span>)}</div>
+              {(d.gallery ?? []).length < 3 && <label className="btn ghost">Add a photo<input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={async (e) => {
+                const f = e.target.files?.[0]; e.target.value = ''
+                if (!f) return
+                try { const url = await uploadPhoto(await shrink(f)); setD((x) => ({ ...x, gallery: [...(x.gallery ?? []), url].slice(0, 3) })) } catch (ex) { toast((ex as Error).message || 'That photo could not be used. Try another.', 'warn') }
+              }} /></label>}
+              <p className="dim xs">Extra photos of your trucks and dumpsters. A paid partner plan perk (free while we launch). Save your page to publish changes.</p>
+            </div>
+          )}
           <p className="dim xs">Shown on your card in the dumpster list and at the top of your page. A truck or dumpster photo works best. {d.photo && <button type="button" className="link" onClick={() => setD({ ...d, photo: undefined })}>Remove photo</button>}</p>
         </div>
         <label>Company name<input value={d.company} maxLength={60} onChange={(e) => setD({ ...d, company: e.target.value })} /></label>

@@ -146,3 +146,24 @@ test('after the free launch: companies still get quote emails, hidden or struck-
   await pg.query("update jj.accounts set email_verified_at = null where id = $1", [ids.late])
   await pg.query("update jj.settings set value='1' where key='launch_free'")
 })
+
+test('company gallery: up to 3 of the company\'s own uploads, kept when a request sends no list, hidden from visitors without the paid plan', async () => {
+  const up = async (k: string, n: number) => { const name = n.toString(16).padStart(32, '0') + '.jpg'; await pg.query('insert into jj.uploads (name, account_id, bytes) values ($1,$2,10)', [name, ids[k]]); return '/uploads/' + name }
+  const a = await up('co', 901); const b = await up('co', 902); const c = await up('co', 903); const d = await up('co', 904); const theirs = await up('co2', 905)
+  await free(true)
+  assert.deepEqual(((await svc.saveDumpster(db, ids.co, page({ gallery: [a, b, a] }))) as any).company.gallery, [a, b])
+  assert.deepEqual(((await svc.saveDumpster(db, ids.co, page())) as any).company.gallery, [a, b], 'a request without a list leaves the pictures alone')
+  assert.equal(await err(svc.saveDumpster(db, ids.co, page({ gallery: [a, b, c, d] }))), 'too_many_gallery')
+  assert.equal(await err(svc.saveDumpster(db, ids.co, page({ gallery: [a, theirs] }))), 'bad_photo')
+  for (const bad of ['https://evil.example/x.jpg', "/uploads/x'; --", 5, null, [a], { a: 1 }]) assert.notEqual(await err(svc.saveDumpster(db, ids.co, page({ gallery: [bad] as any }))), 'NO_ERROR', String(bad))
+  assert.notEqual(await err(svc.saveDumpster(db, ids.co, page({ gallery: 'nope' as any }))), 'NO_ERROR')
+  assert.deepEqual(((await svc.getDumpster(db, ids.co)) as any).gallery, [a, b])
+  // paid-plan mode: not on the partner plan, the extra pictures stay hidden and cannot be added
+  await free(false)
+  try {
+    await pg.query('update jj.dumpster_companies set discount_ok = true, discount_pct = 10 where account_id = $1', [ids.co])
+    assert.deepEqual(((await svc.getDumpster(db, ids.co)) as any).gallery, [])
+    assert.equal(await err(svc.saveDumpster(db, ids.co, page({ gallery: [a] }))), 'gallery_not_in_plan')
+    assert.equal(await err(svc.saveDumpster(db, ids.co, page({ gallery: [] }))), 'NO_ERROR', 'clearing is always allowed')
+  } finally { await free(true) }
+})

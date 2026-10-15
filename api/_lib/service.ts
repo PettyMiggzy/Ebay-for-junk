@@ -248,7 +248,7 @@ export async function setAreas(db: Db, id: string, b: Record<string, unknown>) {
 }
 
 // ---------- dumpster companies ----------
-const DUMP_SQL = `select p.id, p.company, p.tagline, p.about, p.phone, p.website, p.metro_ids, p.delivery_cents, p.extra_day_cents, p.discount_ok, p.discount_pct, p.photo_url,
+const DUMP_SQL = `select p.id, p.company, p.tagline, p.about, p.phone, p.website, p.metro_ids, p.delivery_cents, p.extra_day_cents, p.discount_ok, p.discount_pct, p.photo_url, p.gallery,
   coalesce((select json_agg(json_build_object('yards', s.yards, 'price_cents', s.price_cents, 'rental_days', s.rental_days, 'included_tons', s.included_tons) order by s.yards) from jj.dumpster_sizes s where s.account_id = p.id), '[]'::json) as sizes
   from jj.dumpster_public p`
 export const listDumpsters = (db: Db, q: { metro?: string | null; yards?: number | null }) =>
@@ -260,7 +260,7 @@ export async function getDumpster(db: Db, id: string) {
 }
 /** The company's own page (even as a draft) and the quote requests sent to it. */
 export async function myDumpster(db: Db, id: string) {
-  const c = (await db.query(`select c.account_id as id, c.company, c.tagline, c.about, c.phone, c.website, c.metro_ids, c.delivery_cents, c.extra_day_cents, c.published, c.discount_ok, c.discount_pct, c.photo_url,
+  const c = (await db.query(`select c.account_id as id, c.company, c.tagline, c.about, c.phone, c.website, c.metro_ids, c.delivery_cents, c.extra_day_cents, c.published, c.discount_ok, c.discount_pct, c.photo_url, c.gallery,
     coalesce((select json_agg(json_build_object('yards', s.yards, 'price_cents', s.price_cents, 'rental_days', s.rental_days, 'included_tons', s.included_tons) order by s.yards) from jj.dumpster_sizes s where s.account_id = c.account_id), '[]'::json) as sizes
     from jj.dumpster_companies c where c.account_id = $1`, [id]))[0] ?? null
   const leads = c ? await db.query('select id, name, phone, email, metro_id, yards, needed_by, message, created_at from jj.dumpster_leads where company_id = $1 order by created_at desc limit 200', [id]) : []

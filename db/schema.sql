@@ -1014,6 +1014,8 @@ alter table jj.dumpster_companies add column if not exists discount_at timestamp
 alter table jj.dumpster_companies add column if not exists discount_pct int not null default 0;
 -- one picture for the company card and page: only a file this account uploaded to this site
 alter table jj.dumpster_companies add column if not exists photo_url text;
+-- up to 3 more pictures on the company page; a perk of the paid partner plan (free during the launch)
+alter table jj.dumpster_companies add column if not exists gallery text[] not null default '{}';
 alter table jj.dumpster_companies drop constraint if exists dumpster_discount_pct_check;
 alter table jj.dumpster_companies add constraint dumpster_discount_pct_check check (discount_pct = 0 or discount_pct between 10 and 50);
 update jj.dumpster_companies set discount_pct = 10 where discount_ok and discount_pct = 0;
@@ -1023,7 +1025,7 @@ alter table jj.dumpster_leads drop constraint if exists dumpster_leads_contact_c
 alter table jj.dumpster_leads add constraint dumpster_leads_contact_check check (phone is not null or email is not null);
 
 create or replace function jj.save_dumpster(p_id uuid, p jsonb) returns jj.dumpster_companies language plpgsql as $$
-declare a jj.accounts; c jj.dumpster_companies; digits text; el jsonb; mid text; seen int[] := '{}'; yd int; pub boolean; disc boolean; pct int; photo text;
+declare a jj.accounts; c jj.dumpster_companies; digits text; el jsonb; mid text; seen int[] := '{}'; yd int; pub boolean; disc boolean; pct int; photo text; gal text[];
 begin
   select * into a from jj.accounts where id = p_id for update;
   if not found then raise exception 'account_not_found'; end if;
@@ -1054,17 +1056,28 @@ begin
   disc := pct >= 10;
   photo := nullif(p->>'photo_url', '');
   if photo is not null and not exists (select 1 from jj.uploads u where u.account_id = p_id and '/uploads/' || u.name = photo) then raise exception 'bad_photo'; end if;
+  -- extra pictures: only changed when the request sends a list; each must be this account's own upload
+  if p ? 'gallery' then
+    if jsonb_typeof(p->'gallery') is distinct from 'array' then raise exception 'bad_dumpster'; end if;
+    if jsonb_array_length(p->'gallery') > 3 then raise exception 'too_many_gallery'; end if;
+    if exists (select 1 from jsonb_array_elements(p->'gallery') g where jsonb_typeof(g) is distinct from 'string') then raise exception 'bad_photo'; end if;
+    select coalesce(array_agg(u order by o), '{}') into gal from (select u, min(o) o from jsonb_array_elements_text(p->'gallery') with ordinality t(u, o) group by u) d;
+    if exists (select 1 from unnest(gal) u where not exists (select 1 from jj.uploads x where x.account_id = p_id and '/uploads/' || x.name = u)) then raise exception 'bad_photo'; end if;
+    if coalesce(array_length(gal, 1), 0) > 0 and not (jj.launch_free() or jj.partner_paid(p_id)) then raise exception 'gallery_not_in_plan'; end if;
+  else
+    select coalesce((select gallery from jj.dumpster_companies where account_id = p_id), '{}') into gal;
+  end if;
   if disc and digits = '' then raise exception 'dumpster_phone_required'; end if;
   if pub and not (jj.launch_free() or disc or jj.partner_paid(p_id)) then raise exception 'dumpster_plan_required'; end if;
   if pub and (jsonb_array_length(coalesce(p->'sizes', '[]'::jsonb)) = 0 or jsonb_array_length(coalesce(p->'metro_ids', '[]'::jsonb)) = 0) then raise exception 'dumpster_incomplete'; end if;
-  insert into jj.dumpster_companies (account_id, company, tagline, about, phone, website, metro_ids, delivery_cents, extra_day_cents, published, discount_ok, discount_at, discount_pct, photo_url)
+  insert into jj.dumpster_companies (account_id, company, tagline, about, phone, website, metro_ids, delivery_cents, extra_day_cents, published, discount_ok, discount_at, discount_pct, photo_url, gallery)
     values (p_id, trim(p->>'company'), left(coalesce(p->>'tagline', ''), 120), left(coalesce(p->>'about', ''), 800), digits, left(coalesce(p->>'website', ''), 120),
             (select coalesce(array_agg(distinct m), '{}') from jsonb_array_elements_text(coalesce(p->'metro_ids', '[]'::jsonb)) m),
-            coalesce(p->>'delivery_cents', '0')::int, coalesce(p->>'extra_day_cents', '0')::int, pub, disc, case when disc then now() end, pct, photo)
+            coalesce(p->>'delivery_cents', '0')::int, coalesce(p->>'extra_day_cents', '0')::int, pub, disc, case when disc then now() end, pct, photo, gal)
     on conflict (account_id) do update set company = excluded.company, tagline = excluded.tagline, about = excluded.about, phone = excluded.phone,
       website = excluded.website, metro_ids = excluded.metro_ids, delivery_cents = excluded.delivery_cents, extra_day_cents = excluded.extra_day_cents,
       published = excluded.published, discount_at = case when excluded.discount_ok and not jj.dumpster_companies.discount_ok then now() when excluded.discount_ok then jj.dumpster_companies.discount_at end,
-      discount_ok = excluded.discount_ok, discount_pct = excluded.discount_pct, photo_url = excluded.photo_url, updated_at = now()
+      discount_ok = excluded.discount_ok, discount_pct = excluded.discount_pct, photo_url = excluded.photo_url, gallery = excluded.gallery, updated_at = now()
     returning * into c;
   delete from jj.dumpster_sizes where account_id = p_id;
   insert into jj.dumpster_sizes (account_id, yards, price_cents, rental_days, included_tons)
@@ -1075,7 +1088,8 @@ end $$;
 -- What visitors may see: published companies only, and the phone number only if the company agreed to the 10% discount.
 create or replace view jj.dumpster_public as
 select c.account_id as id, c.company, c.tagline, c.about, case when c.discount_ok or jj.partner_paid(c.account_id) then c.phone else '' end as phone, c.website, c.metro_ids,
-       c.delivery_cents, c.extra_day_cents, c.discount_ok, c.discount_pct, c.photo_url
+       c.delivery_cents, c.extra_day_cents, c.discount_ok, c.discount_pct, c.photo_url,
+       case when jj.launch_free() or jj.partner_paid(c.account_id) then c.gallery else '{}'::text[] end as gallery
   from jj.dumpster_companies c join jj.accounts a on a.id = c.account_id
  where c.published and a.strikes < 3 and (jj.launch_free() or c.discount_ok or jj.partner_paid(c.account_id));
 

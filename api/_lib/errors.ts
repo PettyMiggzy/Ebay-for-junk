@@ -76,6 +76,8 @@ const DB_ERRORS: Record<string, [number, string]> = {
   subscription_active: [409, 'Cancel your plan first, then delete your account.'],
   confirm_required: [400, 'Type DELETE to confirm.'],
   search_not_found: [404, 'That saved search was not found.'],
+  too_many_gallery: [400, 'You can add up to 3 more photos.'],
+  gallery_not_in_plan: [403, 'More photos are part of the paid partner plan. They are free while we launch.'],
   priceguide_not_in_plan: [403, 'The price guide is a Pro feature. It is free while we launch.'],
   too_many_photos: [400, 'You can show up to 6 photos of your work.'],
   portfolio_not_in_plan: [403, 'Work photos are a Pro feature. They are free while we launch.'],

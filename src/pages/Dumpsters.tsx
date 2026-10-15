@@ -123,6 +123,7 @@ function DumpsterView({ d }: { d: DumpsterPage }) {
       <div className="d-grid">
         <section className="card hprofile">
           {d.photo && <img className="dimg big" src={d.photo} alt={`${d.company} dumpsters`} />}
+          {!!d.gallery?.length && <div className="wphotos">{d.gallery.map((u) => <a key={u} href={u} target="_blank" rel="noreferrer"><img src={u} alt={`${d.company} photo`} loading="lazy" width="140" height="140" /></a>)}</div>}
           <h1 className="stencil title">{d.company}</h1>
           {d.tagline && <div className="dim">{d.tagline}</div>}
           <p>{d.about || 'This company has not added a description yet.'}</p>

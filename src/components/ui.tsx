@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import type { Listing, Tier } from '../lib/types'
 import { TIERS, EARLY_MS, dayStr, pickupLabel } from '../lib/data'
 import { currentPrice, earlyLeft, isEarly, useApp } from '../lib/store'
-import { dur, money } from '../lib/util'
+import { dur, money, placeName } from '../lib/util'
 import Icon from './Icon'
 import { LAUNCH_FREE, subsStartLabel } from '../lib/launch'
 
@@ -111,7 +111,7 @@ export function ListingCard({ l }: { l: Listing }) {
       </Link>
       <div className="card-b">
         <div className="row between wrap">
-          <span className="pill"><Icon n="pin" s={14} /> {l.area} {l.city}, {l.region} · {Math.round(distance(l))} mi</span>
+          <span className="pill"><Icon n="pin" s={14} /> {placeName(l)}, {l.region} · {Math.round(distance(l))} mi</span>
           <Countdown to={l.endsAt} />
         </div>
         <Link to={`/job/${l.id}`}><h3 className="ltitle">{l.title}</h3></Link>
@@ -189,7 +189,7 @@ export function ListingRow({ l }: { l: Listing }) {
           <div className="rprice"><b className="big num">{money(c.low ?? l.getItNow)}</b><span className="dim sm"> {c.low === null ? 'start' : 'low bid'} · {l.bids.length} bid{l.bids.length === 1 ? '' : 's'}</span></div>
         )}
         <div className="row between gap wrap">
-          <span className="dim xs"><Icon n="pin" s={12} /> {l.area} {l.city}, {l.region} · {c.mi} mi</span>
+          <span className="dim xs"><Icon n="pin" s={12} /> {placeName(l)}, {l.region} · {c.mi} mi</span>
           <Countdown to={l.endsAt} />
         </div>
         {!c.locked && (c.g.ok ? (

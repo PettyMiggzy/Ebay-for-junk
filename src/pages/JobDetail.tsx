@@ -2,7 +2,7 @@ import { maxNextBid, pickupLabel, specialLabel } from '../lib/data'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { currentPrice, earlyLeft, isEarly, lowBid, useApp } from '../lib/store'
-import { ago, dur, money } from '../lib/util'
+import { ago, dur, money, placeName } from '../lib/util'
 import { Countdown, Modal, ShareButton, Stars, Stripe, TierBadge, TopRatedBadge } from '../components/ui'
 import Icon from '../components/Icon'
 import { DISCLAIMER } from '../lib/legal'
@@ -83,7 +83,7 @@ export default function JobDetail() {
           <h1 className="stencil title">{l.title}</h1>
           <div className="row wrap gap"><ShareButton l={l} /></div>
           <div className="row wrap gap sm dim">
-            <span className="pill"><Icon n="pin" s={14} /> {l.area} {l.city}, {l.region} · {Math.round(distance(l))} mi</span>
+            <span className="pill"><Icon n="pin" s={14} /> {placeName(l)}, {l.region} · {Math.round(distance(l))} mi</span>
             {l.commercial && <span className="pill biz-pill">{l.commercial.company} · {l.commercial.recurring}</span>}<span className="pill">{l.category}</span><span className="pill">{l.size}</span><span className="pill">{l.access}</span>
           </div>
           <div className="row gap wrap">

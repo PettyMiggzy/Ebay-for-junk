@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { pickupLabel } from '../lib/data'
 import { currentPrice, isEarly, lowBid, useApp } from '../lib/store'
 import { scheduledFor } from '../lib/stats'
-import { money } from '../lib/util'
+import { money, placeName } from '../lib/util'
 import type { Listing } from '../lib/types'
 import { CompactCard, Countdown } from '../components/ui'
 import Icon from '../components/Icon'
@@ -107,14 +107,14 @@ export function PickupSchedule() {
           {dated.map((l) => (
             <Link key={l.id} to={`/job/${l.id}`} className="card bidcard">
               <img className="mini" src={l.photos[0]} alt="" />
-              <div className="grow"><b>{l.title}</b><div className="dim sm">{l.area}, {l.city} · {money(l.winner!.amount)}</div></div>
+              <div className="grow"><b>{l.title}</b><div className="dim sm">{placeName(l, ', ')} · {money(l.winner!.amount)}</div></div>
               <span className={`badge ${scheduledFor(l)! <= today + 86400000 ? 'b-pro' : ''}`}>{pickupLabel(l.pickupOn).toUpperCase()}</span>
             </Link>
           ))}
           {undated.map((l) => (
             <Link key={l.id} to={`/job/${l.id}`} className="card bidcard">
               <img className="mini" src={l.photos[0]} alt="" />
-              <div className="grow"><b>{l.title}</b><div className="dim sm">{l.area}, {l.city} · {money(l.winner!.amount)} · customer said any day</div></div>
+              <div className="grow"><b>{l.title}</b><div className="dim sm">{placeName(l, ', ')} · {money(l.winner!.amount)} · customer said any day</div></div>
               <span className="badge">ANY DAY</span>
             </Link>
           ))}

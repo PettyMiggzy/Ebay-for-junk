@@ -53,3 +53,6 @@ function subscribe(cb: () => void) {
 export function useNow() {
   return useSyncExternalStore(subscribe, () => nowVal)
 }
+
+/** Neighbourhood and city, without saying the city twice (connected mode has no neighbourhood, so area is the city). */
+export const placeName = (l: { area: string; city: string }, sep = ' ') => (l.area && l.area !== l.city ? `${l.area}${sep}${l.city}` : l.city)

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { customerNoShowOpen, fakePhone, noShowOpen, pickupLabel } from '../lib/data'
 import { useApp } from '../lib/store'
 import type { Listing } from '../lib/types'
-import { money } from '../lib/util'
+import { money, placeName } from '../lib/util'
 import { Modal } from './ui'
 import { market, REMOTE } from '../lib/api'
 import Icon from './Icon'
@@ -123,7 +123,7 @@ export function HaulerHiredPanel({ l }: { l: Listing }) {
   return (
     <div className="stack">
       <h3 className="stencil">You're hired</h3>
-      <div className="row between wrap"><div><b>{l.ownerName}</b><div className="dim sm">{money(w.amount)} · pickup {pickupLabel(l.pickupOn).toLowerCase()} · {l.area}, {l.city}</div></div>
+      <div className="row between wrap"><div><b>{l.ownerName}</b><div className="dim sm">{money(w.amount)} · pickup {pickupLabel(l.pickupOn).toLowerCase()} · {placeName(l, ', ')}</div></div>
         {st !== 'customer_no_show' && <CallButton listingId={l.id} demoSeed={l.ownerId} />}
       </div>
       {st === 'hired' && (
