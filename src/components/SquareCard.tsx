@@ -15,7 +15,7 @@ const loadScript = (src: string) =>
     if (!have) document.head.appendChild(s)
   })
 
-export default function SquareCard({ amount, name, email, label, onToken }: { amount?: number; name: string; email: string; label: string; onToken: (token: string) => Promise<void> }) {
+export default function SquareCard({ name, email, label, onToken }: { amount?: number; name: string; email: string; label: string; onToken: (token: string) => Promise<void> }) {
   const card = useRef<SquareCardObj | null>(null)
   const [ready, setReady] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -42,7 +42,8 @@ export default function SquareCard({ amount, name, email, label, onToken }: { am
     if (!card.current || busy) return
     setBusy(true); setErr('')
     try {
-      const r = await card.current.tokenize({ intent: 'STORE', amount: amount ? amount.toFixed(2) : undefined, currencyCode: 'USD', customerInitiated: true, sellerKeyedIn: false, billingContact: { givenName: name, email } })
+      const r = await card.current.tokenize({ intent: 'STORE',   // Square refuses an amount or currency with the STORE intent (found in real sandbox tests)
+        customerInitiated: true, sellerKeyedIn: false, billingContact: { givenName: name, email } })
       if (r.status !== 'OK' || !r.token) throw new Error(r.errors?.[0]?.message || 'The card was not accepted. Check the details and try again.')
       await onToken(r.token)
     } catch (e) {
