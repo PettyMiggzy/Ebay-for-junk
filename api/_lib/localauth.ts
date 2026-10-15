@@ -14,6 +14,7 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
 import type { Db } from './db.js'
 import { ApiError, fromDbError } from './errors.js'
+import { plainText } from './http.js'
 
 export const COOKIE = 'jj_session'
 /** The exact wording a person agrees to when they tick the email box at sign-up. It is stored with the consent record. */
@@ -132,7 +133,7 @@ export async function signup(db: Db, req: Request, b: Record<string, unknown>) {
   const hash = await hashPassword(password)
   let account: { id: string; email: string; name: string; role: string }
   try {
-    account = (await db.query<typeof account>('select id, email, name, role from jj.create_local_account($1,$2,$3,$4,$5)', [email, b.name, hash, terms, role]))[0]
+    account = (await db.query<typeof account>('select id, email, name, role from jj.create_local_account($1,$2,$3,$4,$5)', [email, plainText(b.name), hash, terms, role]))[0]
   } catch (e) {
     throw fromDbError(e) ?? e
   }

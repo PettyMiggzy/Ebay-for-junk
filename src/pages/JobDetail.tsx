@@ -40,7 +40,7 @@ export default function JobDetail() {
     }
   }, [sp, setSp])
 
-  if (!l) return <div className="card empty"><h3 className="stencil">Job not found</h3><Link to="/jobs" className="btn">Back to browse</Link></div>
+  if (!l) return <div className="card empty"><h3 className="stencil">This job is not open for bids</h3><p className="dim">It may have ended, been hired, or been taken down.</p><Link to="/jobs" className="btn">Back to browse</Link></div>
   const g = gate(l, now)
   const price = currentPrice(l)
   const low = lowBid(l)

@@ -9,6 +9,9 @@ import { DISCLAIMER } from '../lib/legal'
 import { REMOTE } from '../lib/api'
 import { shrink } from '../lib/image'
 
+/** "$1,200.50" -> "1200": keeps the dollars the person meant instead of gluing the cents on. */
+const wholeDollars = (v: string) => v.replace(/[,$\s]/g, '').split('.')[0].replace(/\D/g, '')
+
 export default function Post() {
   const { profile } = useApp()
   // connected mode: ask visitors to sign in before they spend time on the form and photos
@@ -84,6 +87,7 @@ function PostForm() {
     if (desc.trim().length < 10) er.desc = 'Tell haulers what is there (10+ characters).'
     const n = Number(price)
     if (!Number.isFinite(n) || n < MIN_PRICE) er.price = `The minimum price is ${money(MIN_PRICE)}. Nobody hauls for less.`
+    else if (n > 5000) er.price = 'The most you can set is $5,000. For bigger jobs, post it in parts.'
     const pickupOn = pickup === 'any' ? undefined : pickup === 'today' ? dayStr(0) : pickup === 'tomorrow' ? dayStr(1) : pickDate
     if (pickup === 'date' && (pickDate < dayStr(0) || pickDate > dayStr(30))) er.pickup = 'Pick a day from today to 30 days out.'
     // the auction has to finish by the end of the pickup day
@@ -152,7 +156,7 @@ function PostForm() {
         <div className="three">
           <CityPicker value={metroId} onChange={(id) => { setPickedCity(true); setMetroId(id) }} label="Location" />
           <label>Auction length<select value={hours} onChange={(e) => setHours(e.target.value)}>{[[2, '2 hours'], [4, '4 hours'], [12, '12 hours'], [24, '24 hours'], [48, '48 hours'], [72, '72 hours']].map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>{err.hours && <span className="err">{err.hours}</span>}</label>
-          <label>Get It Now price<div className="money"><span>$</span><input inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value.replace(/\D/g, ''))} placeholder="140" /></div>{err.price && <span className="err">{err.price}</span>}</label>
+          <label>Get It Now price<div className="money"><span>$</span><input inputMode="numeric" value={price} onChange={(e) => setPrice(wholeDollars(e.target.value))} placeholder="140" /></div>{err.price && <span className="err">{err.price}</span>}</label>
         </div>
         {Number(price) >= MIN_PRICE && (() => {
           const want = suggestedPrice(size, category, access)
@@ -184,7 +188,7 @@ function PostForm() {
           <span className="dim sm">Tap to price it at what haulers usually charge and hire the first fair bid on the spot.</span>
           <button type="button" className="btn ghost" onClick={fastHire}>Hire fast at the going rate · {money(suggestedPrice(size, category, access))}</button>
         </div>
-        <label>Auto-hire (optional)<div className="money"><span>$</span><input inputMode="numeric" value={auto} onChange={(e) => setAuto(e.target.value.replace(/\D/g, ''))} placeholder={price ? String(Math.round(Number(price) * 0.8)) : 'e.g. 120'} /></div>{err.auto && <span className="err">{err.auto}</span>}</label>
+        <label>Auto-hire (optional)<div className="money"><span>$</span><input inputMode="numeric" value={auto} onChange={(e) => setAuto(wholeDollars(e.target.value))} placeholder={price ? String(Math.round(Number(price) * 0.8)) : 'e.g. 120'} /></div>{err.auto && <span className="err">{err.auto}</span>}</label>
         <p className="dim sm">Auto-hire: the first hauler to bid this much or less is hired on the spot, no waiting. Leave blank to choose yourself. Haulers see this price, so it also brings bids faster.</p>
         <label>Your phone number (optional)<input inputMode="tel" value={phone} onChange={(e) => setPhoneIn(e.target.value)} placeholder="(555) 123-4567" />{err.phone && <span className="err">{err.phone}</span>}</label>
         <p className="dim sm">Optional. If you add it, only the hauler you hire sees it, after you hire them. If you leave it blank, they contact you by your account email (also shown only after hiring). Never shown on your listing.</p>

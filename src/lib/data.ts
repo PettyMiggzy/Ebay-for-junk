@@ -49,10 +49,10 @@ export const fakePhone = (seed: string) => {
 export const MAX_STRIKES = 3
 /** After an auction ends with bids, the customer has a quarter of the auction length to choose (30 minutes to 24 hours). Mirrors jj.close_expired. */
 export const pickWindowMs = (createdAt: number, endsAt: number) => Math.min(24 * 3600000, Math.max(30 * 60000, (endsAt - createdAt) / 4))
-/** No-show reports open once the pickup day has passed, or 48 hours after hiring when the customer said any day. Mirrors jj.report_no_show. */
-export const noShowOpen = (pickupOn: string | undefined, hiredAt: number, now: number) => (pickupOn ? pickupOn < dayStr(0) : now > hiredAt + 48 * 3600000)
-/** Same timing, but the pickup day itself counts (a hauler can report a customer who was not there). Mirrors jj.report_customer_no_show. */
-export const customerNoShowOpen = (pickupOn: string | undefined, hiredAt: number, now: number) => (pickupOn ? pickupOn <= dayStr(0) : now > hiredAt + 48 * 3600000)
+/** No-show reports open once the pickup day was at least 2 days ago (so it is over in every time zone), or 48 hours after hiring when the customer said any day. Mirrors jj.report_no_show. */
+export const noShowOpen = (pickupOn: string | undefined, hiredAt: number, now: number) => (pickupOn ? pickupOn < dayStr(-1) : now > hiredAt + 48 * 3600000)
+/** Same timing for a hauler reporting a customer who was not there. Mirrors jj.report_customer_no_show. */
+export const customerNoShowOpen = (pickupOn: string | undefined, hiredAt: number, now: number) => (pickupOn ? pickupOn < dayStr(-1) : now > hiredAt + 48 * 3600000)
 /** A hauler cancelling the day before the pickup day or later gets a strike; earlier is free. Mirrors jj.hauler_cancel. */
 export const lateCancel = (pickupOn: string | undefined, hiredAt: number, now: number) => (pickupOn ? pickupOn <= dayStr(1) : now > hiredAt + 2 * 3600000)
 /** Offers: a hauler can ask for more than the customer's price, while there are no bids. Mirrors jj.make_offer / jj.raise_price. */

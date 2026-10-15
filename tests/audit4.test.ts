@@ -259,3 +259,8 @@ test('block list labels, directory roles, deleted posters\' jobs and what hauler
   assert.doesNotMatch(row.description, /Gate code/)
   assert.equal((await pg.query<any>('select url from jj.listing_photos where listing_id=$1', [mine])).rows[0].url, '/img/favicon-192.png')
 })
+
+test('names cannot contain text-direction overrides or zero-width characters', async () => {
+  const { plainText } = await import('../api/_lib/http.js')
+  assert.equal(plainText('Evil‮man​⁦x'), 'Evilmanx')
+})

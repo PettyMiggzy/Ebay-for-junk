@@ -106,7 +106,7 @@ function PreviewBar() {
 }
 
 export default function Layout() {
-  const { profile, setRole } = useApp()
+  const { profile, setRole, ready } = useApp()
   const loc = useLocation()
   // a block body on purpose: React treats anything an effect returns as its cleanup, and some browsers and extensions make scrollTo return a value
   useEffect(() => {
@@ -171,7 +171,7 @@ export default function Layout() {
       <Ticker />
       <VerifyBanner />
       <PreviewBar />
-      <main id="main" className="wrap-in page"><ErrorBoundary resetKey={loc.pathname}><Suspense fallback={<div className="dim center">Loading…</div>}><Outlet /></Suspense></ErrorBoundary></main>
+      <main id="main" className="wrap-in page"><ErrorBoundary resetKey={loc.pathname}><Suspense fallback={<div className="dim center">Loading…</div>}>{ready ? <Outlet /> : <div className="dim center">Loading…</div>}</Suspense></ErrorBoundary></main>
       <footer className="foot wrap-in">
         <Stripe />
         <p className="dim sm">Junk Junkies · Junk pickup auctions across the USA &amp; Canada</p>

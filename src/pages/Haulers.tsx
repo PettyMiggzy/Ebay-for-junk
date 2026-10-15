@@ -89,7 +89,7 @@ export function HaulerProfile() {
   const { id } = useParams()
   const { profile, state, now } = useApp()
   const h = buildDirectory(profile, state.listings, now).find((x) => x.id === id)
-  if (!h) return <div className="card empty"><h3 className="stencil">Hauler not found</h3><Link className="btn" to="/haulers">All haulers</Link></div>
+  if (!h) return <div className="card empty"><h3 className="stencil">No public profile yet</h3><p className="dim">This hauler has not set up a public profile.</p><Link className="btn" to="/haulers">All haulers</Link></div>
   return (
     <div>
       <Link className="link" to="/haulers"><Icon n="back" s={16} /> All haulers</Link>

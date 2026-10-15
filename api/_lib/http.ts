@@ -20,9 +20,11 @@ export function idAt(req: Request, index: number): string {
   return id
 }
 
+/** Text direction overrides and zero-width characters can make a name read backwards or look blank, so they are removed. */
+export const plainText = (s: string) => s.replace(/[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '')
 export const str = (v: unknown, name: string, min: number, max: number) => {
   if (typeof v !== 'string') throw new ApiError(400, 'bad_input', `${name} is required.`)
-  const t = v.trim()
+  const t = plainText(v).trim()
   if (t.length < min || t.length > max) throw new ApiError(400, 'bad_input', `${name} must be ${min}-${max} characters.`)
   return t
 }

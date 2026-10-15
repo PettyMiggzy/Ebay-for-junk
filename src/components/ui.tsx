@@ -25,6 +25,7 @@ export function TopRatedBadge() {
 }
 
 export function Stars({ v, n }: { v: number; n?: number }) {
+  if (!v && !n) return <span className="stars dim">New</span>   // no reviews yet: do not show a scary 0.0
   return (
     <span className="stars" aria-label={`${v} stars`}>
       <Icon n="star" s={14} c="var(--g)" /> {v.toFixed(1)}

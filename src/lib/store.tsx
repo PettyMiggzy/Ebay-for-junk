@@ -277,6 +277,8 @@ interface Ctx {
   toast: (text: string, tone?: Toast['tone']) => void
   /** connected mode: pull the latest from the server now (used right after signing in) */
   refresh: () => Promise<void>
+  /** false only in connected mode before the server has answered the first time */
+  ready: boolean
 }
 
 const C = createContext<Ctx>(null as unknown as Ctx)
@@ -321,6 +323,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [])
 
   // Connected mode: the server decides everything. Screens update at once (same rules as the server), then the real answer replaces them.
+  // connected mode: until the first answer from the server arrives we do not know who is signed in, so screens wait instead of showing guest pages
+  const [ready, setReady] = useState(!REMOTE)
   const sync = useCallback(async () => {
     if (!REMOTE) return
     try {
@@ -328,6 +332,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       dispatch({ t: 'sync', listings: v.listings as Listing[], profile: v.signedIn && v.me ? profileFromServer(v.me, sref.current.profile) : null })
     } catch {
       /* offline for a moment: keep what is on screen and try again on the next tick */
+    } finally {
+      setReady(true)
     }
   }, [])
   const syncHaulers = useCallback(async () => {
@@ -461,7 +467,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const value = useMemo<Ctx>(() => {
     const byId = (id: string) => sref.current.listings.find((l) => l.id === id)
     return {
-      state, profile, now, toasts, distance, inReach, maxRadius, gate, toast, refresh: sync,
+      state, profile, now, toasts, distance, inReach, maxRadius, gate, toast, refresh: sync, ready,
       acceptTerms: () => {
         dispatch({ t: 'profile', patch: { terms: { at: Date.now(), v: LEGAL_VERSION } } })
         if (REMOTE && !sref.current.profile?.guest) run(market.profile({ terms_version: LEGAL_VERSION }))
@@ -570,8 +576,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (amount < l.floor) return { ok: false, error: `Lowest allowed bid is ${'$' + l.floor}` }
         dispatch({ t: 'bid', id, bid: { id: uid(), haulerId: p.id, haulerName: p.name, rating: 4.7, tier: p.tier, amount, at: Date.now() } })
         if (p.tier === 'crew') dispatch({ t: 'profile', patch: { featuredShown: p.featuredShown + 1 } })
-        toast(`Bid placed: ${'$' + amount}`, 'ok')
-        if (REMOTE) run(market.bid(id, amount))
+        if (REMOTE) run(market.bid(id, amount), `Bid placed: ${'$' + amount}`)   // say it worked only after the server said so
+        else toast(`Bid placed: ${'$' + amount}`, 'ok')
         return { ok: true }
       },
       buyNow: (id) => {
@@ -581,14 +587,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (!g.ok) return { ok: false, error: g.reason }
         if (l.bids.length) return { ok: false, error: 'Get It Now ended when bidding started' }
         dispatch({ t: 'buy', id, at: Date.now() })
-        toast(`Job claimed for ${'$' + l.getItNow}`, 'ok')
-        if (REMOTE) run(market.buy(id))
+        if (REMOTE) run(market.buy(id), `Job claimed for ${'$' + l.getItNow}`)   // say it worked only after the server said so
+        else toast(`Job claimed for ${'$' + l.getItNow}`, 'ok')
         return { ok: true }
       },
       acceptBid: (id, bidId) => {
         dispatch({ t: 'accept', id, bidId, at: Date.now() })
-        toast('Bid accepted. Hauler notified.', 'ok')
-        if (REMOTE) run(market.accept(id, bidId))
+        if (REMOTE) run(market.accept(id, bidId), 'Bid accepted. Hauler notified.')   // say it worked only after the server said so
+        else toast('Bid accepted. Hauler notified.', 'ok')
       },
       reportListing: (id, reason, note) => {
         const p = sref.current.profile
@@ -616,18 +622,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (!l.winner || (l.winner.status ?? 'hired') !== 'hired') return { ok: false, error: 'This job is not in the hired state' }
         if (!Number.isInteger(rating) || rating < 1 || rating > 5) return { ok: false, error: 'Rating must be 1 to 5' }
         dispatch({ t: 'complete', id, rating, review: review.trim().slice(0, 500) })
-        if (REMOTE) run(market.outcome(id, { action: 'complete', rating, review: review.trim().slice(0, 500) }))
-        toast('Thanks! Your rating was saved', 'ok')
+        if (REMOTE) run(market.outcome(id, { action: 'complete', rating, review: review.trim().slice(0, 500) }), 'Thanks! Your rating was saved')
+        else toast('Thanks! Your rating was saved', 'ok')
         return { ok: true }
       },
       reportNoShow: (id) => {
         const l = byId(id)
         if (!l || l.ownerId !== sref.current.profile?.id) return { ok: false, error: 'Listing not found' }
         if (!l.winner || (l.winner.status ?? 'hired') !== 'hired') return { ok: false, error: 'This job is not in the hired state' }
-        if (!noShowOpen(l.pickupOn, l.winner.at, Date.now())) return { ok: false, error: 'You can report a no-show only after the pickup day has passed (48 hours after hiring if any day was chosen)' }
+        if (!noShowOpen(l.pickupOn, l.winner.at, Date.now())) return { ok: false, error: 'You can report a no-show once the pickup day was at least 2 days ago (48 hours after hiring if any day was chosen)' }
         dispatch({ t: 'reopen', id, now: Date.now() })
-        if (REMOTE) run(market.outcome(id, { action: 'no_show' }))
-        toast('Reported. Your job is open again for 24 hours and the other bids are still there', 'ok')
+        if (REMOTE) run(market.outcome(id, { action: 'no_show' }), 'Reported. Your job is open again for 24 hours and the other bids are still there')
+        else toast('Reported. Your job is open again for 24 hours and the other bids are still there', 'ok')
         return { ok: true }
       },
       haulerCancel: (id) => {
@@ -637,9 +643,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         // no strike when the customer refused a price change for a bigger pile
         const late = lateCancel(l.pickupOn, l.winner.at, Date.now()) && l.adjustment?.status !== 'declined'
         dispatch({ t: 'reopen', id, now: Date.now() })
-        if (REMOTE) run(market.outcome(id, { action: 'hauler_cancel' }))
+        if (REMOTE) run(market.outcome(id, { action: 'hauler_cancel' }), late ? 'Cancelled. That was late, so it counts as a strike' : 'Cancelled with no strike. The job is open again')
         if (late) dispatch({ t: 'profile', patch: { strikes: (p.strikes ?? 0) + 1 } })
-        toast(late ? 'Cancelled. That was late, so it counts as a strike' : 'Cancelled with no strike. The job is open again', late ? 'warn' : 'ok')
+        if (!REMOTE) toast(late ? 'Cancelled. That was late, so it counts as a strike' : 'Cancelled with no strike. The job is open again', late ? 'warn' : 'ok')
         return { ok: true }
       },
       requestAdjustment: (id, amount, note) => {
@@ -650,8 +656,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (note.trim().length < 10) return { ok: false, error: 'Explain what changed, in at least 10 characters' }
         if (!Number.isFinite(amount) || amount !== Math.floor(amount) || amount < l.winner.amount + OFFER_MIN_OVER || amount > l.winner.amount * 2) return { ok: false, error: `A price change must be at least ${'$' + OFFER_MIN_OVER} more and at most double the hired price` }
         dispatch({ t: 'adjustReq', id, amount, note: note.trim().slice(0, 500), at: Date.now() })
-        if (REMOTE) run(market.outcome(id, { action: 'adjust_request', amount_cents: Math.round(amount * 100), note: note.trim().slice(0, 500) }))
-        toast('Sent. The price only changes if the customer says yes', 'ok')
+        if (REMOTE) run(market.outcome(id, { action: 'adjust_request', amount_cents: Math.round(amount * 100), note: note.trim().slice(0, 500) }), 'Sent. The price only changes if the customer says yes')
+        else toast('Sent. The price only changes if the customer says yes', 'ok')
         return { ok: true }
       },
       answerAdjustment: (id, accept) => {
@@ -659,8 +665,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (!l || l.ownerId !== sref.current.profile?.id) return { ok: false, error: 'Listing not found' }
         if (l.adjustment?.status !== 'pending') return { ok: false, error: 'There is no price change waiting for an answer' }
         dispatch({ t: 'adjustAns', id, accept })
-        if (REMOTE) run(market.outcome(id, { action: 'adjust_answer', accept }))
-        toast(accept ? 'Price change accepted' : 'Declined. The hired price stands', 'ok')
+        if (REMOTE) run(market.outcome(id, { action: 'adjust_answer', accept }), accept ? 'Price change accepted' : 'Declined. The hired price stands')
+        else toast(accept ? 'Price change accepted' : 'Declined. The hired price stands', 'ok')
         return { ok: true }
       },
       reportCustomerNoShow: (id) => {
@@ -669,8 +675,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (!l || !p || l.winner?.haulerId !== p.id || (l.winner.status ?? 'hired') !== 'hired') return { ok: false, error: 'This job is not in the hired state for you' }
         if (!customerNoShowOpen(l.pickupOn, l.winner.at, Date.now())) return { ok: false, error: 'You can report this on the pickup day, or 48 hours after hiring if the customer chose any day' }
         dispatch({ t: 'custNoShow', id })
-        if (REMOTE) run(market.outcome(id, { action: 'customer_no_show' }))
-        toast('Reported. The customer gets a strike', 'ok')
+        if (REMOTE) run(market.outcome(id, { action: 'customer_no_show' }), 'Reported. The customer gets a strike')
+        else toast('Reported. The customer gets a strike', 'ok')
         return { ok: true }
       },
       cancelListing: (id) => {
@@ -696,8 +702,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         const prev = l.offers?.find((o) => o.haulerId === p.id)
         if (prev?.status === 'declined' && amount <= prev.amount) return { ok: false, error: 'The customer declined that offer. Offer a higher amount' }
         dispatch({ t: 'offer', id, offer: { id: uid(), haulerId: p.id, haulerName: p.name, rating: 4.7, tier: p.tier, amount, note: note.trim().slice(0, 280), at: Date.now(), status: 'pending' } })
-        toast(`Offer sent: ${'$' + amount}. The customer will be alerted.`, 'ok')
-        if (REMOTE) run(market.offer(id, amount, note.trim().slice(0, 280)))
+        if (REMOTE) run(market.offer(id, amount, note.trim().slice(0, 280)), `Offer sent: ${'$' + amount}. The customer will be alerted.`)   // say it worked only after the server said so
+        else toast(`Offer sent: ${'$' + amount}. The customer will be alerted.`, 'ok')
         return { ok: true }
       },
       answerOffer: (id, offerId, accept) => {

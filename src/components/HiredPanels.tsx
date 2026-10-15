@@ -84,7 +84,7 @@ export function CustomerHiredPanel({ l }: { l: Listing }) {
             <button className="btn" onClick={() => setRate(true)}>Pickup done, rate hauler</button>
             <button className="btn ghost" disabled={!canReport} onClick={() => { setErr(''); setNoShow(true) }}>They did not show</button>
           </div>
-          {!canReport && <p className="dim xs">You can report a no-show after the pickup day has passed{l.pickupOn ? '' : ' (48 hours after hiring)'}.</p>}
+          {!canReport && <p className="dim xs">You can report a no-show once the pickup day was at least 2 days ago{l.pickupOn ? '' : ' (48 hours after hiring when the job had no set day)'}.</p>}
         </>
       )}
       {w.originalAmount !== undefined && <div className="dim sm">Price changed from {money(w.originalAmount)} to {money(w.amount)} (you agreed).</div>}
@@ -133,7 +133,7 @@ export function HaulerHiredPanel({ l }: { l: Listing }) {
             <button className="btn ghost" disabled={!canReport} onClick={() => { const r = reportCustomerNoShow(l.id); if (!r.ok) setErr(r.error ?? '') }}>Customer was not there</button>
             <button className="btn ghost" onClick={() => { setErr(''); setCancel(true) }}>I can't do this job</button>
           </div>
-          {!canReport && <p className="dim xs">Reporting a no-show opens on the pickup day{l.pickupOn ? '' : ' (48 hours after hiring)'}.</p>}
+          {!canReport && <p className="dim xs">You can report that the customer was not there once the pickup day was at least 2 days ago{l.pickupOn ? '' : ' (48 hours after hiring when the job had no set day)'}.</p>}
           {err && <div className="err" role="alert">{err}</div>}
           {w.originalAmount !== undefined && <div className="dim sm">Price changed from {money(w.originalAmount)} to {money(w.amount)} (the customer agreed).</div>}
           {!l.adjustment ? (
@@ -157,7 +157,7 @@ export function HaulerHiredPanel({ l }: { l: Listing }) {
       {st === 'completed' && <div className="status ok">Completed. The customer rated you {w.rating} of 5{w.review ? `: “${w.review}”` : ''}</div>}
       {st === 'customer_no_show' && <div className="status bad">You reported that the customer was not there.</div>}
       <Modal open={cancel} onClose={() => setCancel(false)} title="Drop this job?">
-        <p>The job opens again for other haulers and you cannot bid on it again. Dropping it the day before the pickup day or later counts as a strike. Three strikes suspend your account.</p>
+        <p>The job opens again for other haulers and you cannot bid on it again. Dropping it the day before the pickup day or later counts as a strike (for a job with no set day, more than 2 hours after you were hired). Three strikes suspend your account.</p>
         <div className="row gap"><button className="btn" onClick={() => { const r = haulerCancel(l.id); if (r.ok) setCancel(false); else setErr(r.error ?? '') }}>Drop job</button><button className="btn ghost" onClick={() => setCancel(false)}>Keep it</button></div>
       </Modal>
     </div>
