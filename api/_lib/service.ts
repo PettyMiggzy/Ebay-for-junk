@@ -142,13 +142,15 @@ export async function jobOutcome(db: Db, accountId: string, listingId: string, b
 async function tellOwner(db: Db, subject: string, body: string) {
   const to = process.env.SUPPORT_EMAIL
   if (!to) return
-  try { await db.query('insert into jj.system_mail (to_email, subject, body) values ($1,$2,$3)', [to, subject.slice(0, 120), body.slice(0, 1500)]) } catch { /* the report itself already succeeded */ }
+  // at most 20 such notes an hour, so nobody can use reports to flood the owner's inbox or the sign-up mail queue
+  try { await db.query("insert into jj.system_mail (to_email, subject, body) select $1,$2,$3 where (select count(*) from jj.system_mail where to_email = $1 and created_at > now() - interval '1 hour') < 20", [to, subject.slice(0, 120), body.slice(0, 1500)]) } catch { /* the report itself already succeeded */ }
 }
 export async function reportListing(db: Db, accountId: string, listingId: string, b: Record<string, unknown>) {
   const reason = typeof b.reason === 'string' ? b.reason : ''
   const note = typeof b.note === 'string' ? b.note.trim().slice(0, 500) : ''
+  const before = (await db.query('select 1 from jj.reports where listing_id = $1 and reporter_id = $2', [listingId, accountId])).length > 0
   const r = (await db.query('select * from jj.report_listing($1,$2,$3,$4)', [listingId, accountId, reason, note]))[0]
-  await tellOwner(db, 'New report on a job', `A job was reported (${reason}).\nJob id: ${listingId}\nNote: ${note || '(none)'}\n\nReview it on the server: docker compose exec app node scripts/moderate.mjs list`)
+  if (!before) await tellOwner(db, 'New report on a job', `A job was reported (${reason}).\nJob id: ${listingId}\nNote: ${note || '(none)'}\n\nReview it on the server: docker compose exec app node scripts/moderate.mjs list`)
   return { ok: true, id: r.id }
 }
 
@@ -156,8 +158,9 @@ export async function reportListing(db: Db, accountId: string, listingId: string
 export async function reportAccount(db: Db, accountId: string, kind: 'hauler' | 'dumpster', targetId: string, b: Record<string, unknown>) {
   const reason = typeof b.reason === 'string' ? b.reason : ''
   const note = typeof b.note === 'string' ? b.note.trim().slice(0, 500) : ''
+  const before = (await db.query('select 1 from jj.user_reports where reporter_id = $1 and target_id = $2 and kind = $3', [accountId, targetId, kind])).length > 0
   const r = (await db.query('select * from jj.report_account($1,$2,$3,$4,$5)', [accountId, kind, targetId, reason, note]))[0]
-  await tellOwner(db, `New report on a ${kind} page`, `A ${kind} page was reported (${reason}).\nAccount id: ${targetId}\nNote: ${note || '(none)'}\n\nReview it on the server: docker compose exec app node scripts/moderate.mjs accounts`)
+  if (!before) await tellOwner(db, `New report on a ${kind} page`, `A ${kind} page was reported (${reason}).\nAccount id: ${targetId}\nNote: ${note || '(none)'}\n\nReview it on the server: docker compose exec app node scripts/moderate.mjs accounts`)
   return { ok: true, id: r.id }
 }
 /** Block a person by account id, or the owner of a listing by listing id. */

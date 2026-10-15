@@ -278,3 +278,18 @@ test('the owner gets an email when something is reported', async () => {
     assert.match(mails[1].subject, /hauler page/)
   } finally { delete process.env.SUPPORT_EMAIL }
 })
+
+test('sending the same report again does not email the owner again, and report notes are capped per hour', async () => {
+  await acct('flooder', 'customer'); await acct('floodtarget', 'hauler'); await svc.updateHaulerProfile(db, ids.floodtarget, { bio: 'x' })
+  process.env.SUPPORT_EMAIL = 'flood-owner@example.com'
+  try {
+    const id = await mk('cust')
+    for (let i = 0; i < 25; i++) await svc.reportListing(db, ids.flooder, id, { reason: 'scam', note: 'again ' + i })
+    const n = (await pg.query<any>("select count(*)::int n from jj.system_mail where to_email='flood-owner@example.com'")).rows[0].n
+    assert.equal(n, 1, 'one note for one report')
+    // many different reports are capped per hour
+    for (let i = 0; i < 30; i++) { await acct('fr' + i, 'customer'); await svc.reportListing(db, ids['fr' + i], id, { reason: 'other' }) }
+    const m = (await pg.query<any>("select count(*)::int n from jj.system_mail where to_email='flood-owner@example.com'")).rows[0].n
+    assert.equal(m, 20)
+  } finally { delete process.env.SUPPORT_EMAIL }
+})
