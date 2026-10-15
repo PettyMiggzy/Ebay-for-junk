@@ -10,6 +10,13 @@ export let SUBS_START: string = import.meta.env?.VITE_SUBSCRIPTIONS_START ?? ''
 /** True only when the owner has opened paid plans on the server (scripts/billing.mjs on). */
 /** True inside the Android and iPhone apps (Capacitor adds its bridge to the page). */
 export const IS_NATIVE_APP = typeof window !== 'undefined' && !!(window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.()
+/**
+ * Owner's rule: nobody ever pays inside the phone apps. Plans are bought on the website so the app stores take no cut.
+ * Inside the apps the Pricing page shows no prices and no buy buttons, and no card form opens anywhere.
+ * A "pay on our website" link inside the apps is OFF: Apple allows such links only on its US storefront (per a 2025 US court
+ * ruling, under appeal) and I could not confirm Google Play's rule. Turn it on only after checking both stores' current policy.
+ */
+export const NATIVE_WEB_PAY_LINK = import.meta.env?.VITE_NATIVE_PAY_LINK === '1'
 export let BILLING_OPEN = false
 /** Which payment service the server uses: Square (default) or the dormant Stripe setup. */
 export let BILLING_PROVIDER: 'square' | 'stripe' = 'square'

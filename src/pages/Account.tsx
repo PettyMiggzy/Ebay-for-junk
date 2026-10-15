@@ -3,7 +3,7 @@ import CityPicker from '../components/CityPicker'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {REGIONS, SERVICES, TIERS, effectiveTier, metroById, tierRank } from '../lib/data'
 import { market, REMOTE } from '../lib/api'
-import { BILLING_PROVIDER, LAUNCH_FREE } from '../lib/launch'
+import { BILLING_PROVIDER, IS_NATIVE_APP, LAUNCH_FREE } from '../lib/launch'
 import { EMAIL_CONSENT, SMS_CONSENT, SMS_FINE_PRINT } from '../lib/legal'
 import { useApp } from '../lib/store'
 import { Locked, Modal, TierBadge } from '../components/ui'
@@ -73,10 +73,10 @@ function AccountForm() {
       {p.guest && <div className="card form"><b className="stencil">You are previewing as a guest</b><p className="dim sm">{REMOTE ? 'Browsing works without an account. Create a free one to post jobs, bid, and save your name, city and alert choices.' : 'Everything works without an account while we build. Create one to save your name, city and alert choices.'}</p><Link className="btn" to="/join">Create an account</Link></div>}
       <div className="card form">
         <div className="row between"><b>{p.name}</b><TierBadge tier={p.tier} /></div>
-        {REMOTE && !p.guest && (p.subscription || p.tier !== 'free') && (BILLING_PROVIDER === 'stripe'
+        {REMOTE && !p.guest && (p.subscription || p.tier !== 'free') && (BILLING_PROVIDER === 'stripe' && !IS_NATIVE_APP
           ? <button type="button" className="btn ghost" onClick={() => market.portal().then((r) => { window.location.href = r.url }).catch((e) => toast((e as Error).message, 'warn'))}>Manage subscription or cancel</button>
           : <div className="row gap wrap">
-              <button type="button" className="btn ghost" onClick={() => setCardOpen(true)}>Change card</button>
+              {!IS_NATIVE_APP && <button type="button" className="btn ghost" onClick={() => setCardOpen(true)}>Change card</button>}
               <button type="button" className="btn ghost" onClick={() => setCancelOpen(true)}>Cancel subscription</button>
             </div>)}
         <CityPicker value={p.metroId} onChange={setMetro} label="Home city" />

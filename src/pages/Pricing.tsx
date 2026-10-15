@@ -4,7 +4,7 @@ import { FEATURES, TIERS, TIER_ORDER, tierRank } from '../lib/data'
 import type { Tier } from '../lib/types'
 import { useApp } from '../lib/store'
 import { LaunchNote, Modal, Stripe } from '../components/ui'
-import { BILLING_OPEN, BILLING_PROVIDER, LAUNCH_FREE, subsStartLabel } from '../lib/launch'
+import { BILLING_OPEN, BILLING_PROVIDER, IS_NATIVE_APP, LAUNCH_FREE, subsStartLabel } from '../lib/launch'
 import SquareCard from '../components/SquareCard'
 import { market, REMOTE } from '../lib/api'
 import { useSeo } from '../lib/seo'
@@ -33,6 +33,15 @@ export default function Pricing() {
       return
     }
     setPick(t)
+  }
+  if (IS_NATIVE_APP) {
+    // no prices, no buy buttons, no card form inside the phone apps (see launch.ts)
+    return (
+      <div>
+        <h1 className="stencil title center">Plans</h1>
+        <div className="card empty stack"><p><b>Plans can't be bought in this app.</b></p><p className="dim">{LAUNCH_FREE ? 'Everything is free while we launch.' : 'Your plan and its features show in your account.'}</p></div>
+      </div>
+    )
   }
   return (
     <div>
