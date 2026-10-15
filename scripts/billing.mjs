@@ -18,8 +18,11 @@ const ssl = process.env.DATABASE_SSL === '1' ? { rejectUnauthorized: process.env
 const c = new pg.Client({ connectionString: url, ssl })
 await c.connect()
 try {
-  if (cmd === 'on' && !(process.env.STRIPE_SECRET_KEY && process.env.STRIPE_WEBHOOK_SECRET)) {
-    console.error('STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET are not set on this server, so checkout would fail. Add them to .env first.')
+  const provider = (await c.query("select value from jj.settings where key = 'billing_provider'")).rows[0]?.value === 'stripe' ? 'stripe' : 'square'
+  const need = provider === 'stripe' ? ['STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET'] : ['SQUARE_ACCESS_TOKEN', 'SQUARE_APPLICATION_ID', 'SQUARE_LOCATION_ID', 'SQUARE_WEBHOOK_SIGNATURE_KEY']
+  const missing = need.filter((k) => !process.env[k])
+  if (cmd === 'on' && missing.length) {
+    console.error(`Paid plans use ${provider}, and ${missing.join(', ')} ${missing.length > 1 ? 'are' : 'is'} not set on this server, so checkout would fail. Add them to .env first.`)
     process.exit(1)
   }
   if (cmd !== 'status') await c.query("insert into jj.settings (key, value) values ('billing_open', $1) on conflict (key) do update set value = excluded.value, updated_at = now()", [cmd === 'on' ? '1' : '0'])

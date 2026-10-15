@@ -3,10 +3,11 @@ import CityPicker from '../components/CityPicker'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {REGIONS, SERVICES, TIERS, effectiveTier, metroById, tierRank } from '../lib/data'
 import { market, REMOTE } from '../lib/api'
-import { BILLING_OPEN, LAUNCH_FREE } from '../lib/launch'
+import { BILLING_PROVIDER, LAUNCH_FREE } from '../lib/launch'
 import { EMAIL_CONSENT, SMS_CONSENT, SMS_FINE_PRINT } from '../lib/legal'
 import { useApp } from '../lib/store'
-import { Locked, TierBadge } from '../components/ui'
+import { Locked, Modal, TierBadge } from '../components/ui'
+import SquareCard from '../components/SquareCard'
 
 const when = (ms?: number) => (ms ? new Date(ms).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '')
 const goodEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)
@@ -44,6 +45,8 @@ function AccountForm() {
   const [pub, setPub] = useState(p.pub)
   const [areas, setAreas] = useState(p.areas ?? [])
   const [newCity, setNewCity] = useState('')
+  const [cardOpen, setCardOpen] = useState(false)
+  const [cancelOpen, setCancelOpen] = useState(false)
   const flip = (k: 'services' | 'states', v: string) => setPub((x) => ({ ...x, [k]: x[k].includes(v) ? x[k].filter((y) => y !== v) : [...x[k], v] }))
   const P = p.prefs
   const anyOn = p.channels.email || p.channels.sms
@@ -70,7 +73,12 @@ function AccountForm() {
       {p.guest && <div className="card form"><b className="stencil">You are previewing as a guest</b><p className="dim sm">{REMOTE ? 'Browsing works without an account. Create a free one to post jobs, bid, and save your name, city and alert choices.' : 'Everything works without an account while we build. Create one to save your name, city and alert choices.'}</p><Link className="btn" to="/join">Create an account</Link></div>}
       <div className="card form">
         <div className="row between"><b>{p.name}</b><TierBadge tier={p.tier} /></div>
-        {REMOTE && !p.guest && (p.subscription || p.tier !== 'free') && <button type="button" className="btn ghost" onClick={() => market.portal().then((r) => { window.location.href = r.url }).catch((e) => toast((e as Error).message, 'warn'))}>Manage subscription or cancel</button>}
+        {REMOTE && !p.guest && (p.subscription || p.tier !== 'free') && (BILLING_PROVIDER === 'stripe'
+          ? <button type="button" className="btn ghost" onClick={() => market.portal().then((r) => { window.location.href = r.url }).catch((e) => toast((e as Error).message, 'warn'))}>Manage subscription or cancel</button>
+          : <div className="row gap wrap">
+              <button type="button" className="btn ghost" onClick={() => setCardOpen(true)}>Change card</button>
+              <button type="button" className="btn ghost" onClick={() => setCancelOpen(true)}>Cancel subscription</button>
+            </div>)}
         <CityPicker value={p.metroId} onChange={setMetro} label="Home city" />
         <label>Account type<select value={p.role} onChange={(e) => { setRole(e.target.value as never); toast('Account type updated', 'ok') }}>
           <option value="hauler">Hauler</option><option value="customer">Homeowner / customer</option><option value="commercial">Business (builder, property manager)</option><option value="dumpster">Dumpster rental company</option>
@@ -167,6 +175,16 @@ function AccountForm() {
         <label>Switch plan to try features<select value={p.tier} onChange={(e) => setTier(e.target.value as never)}>{Object.entries(TIERS).map(([k, v]) => <option key={k} value={k}>{v.name}</option>)}</select></label>
         <div className="row gap wrap"><button className="btn ghost" onClick={() => { resetDemo(); toast('Listings reset', 'info') }}>Reset listings</button>{!p.guest && <button className="btn ghost" onClick={() => { logout(); nav('/') }}>Sign out</button>}</div>
       </div>
+      <Modal open={cardOpen} onClose={() => setCardOpen(false)} title="Change your card">
+        <SquareCard name={p.name} email={p.email} label="Save new card" onToken={async (token) => { await market.changeCard(token); setCardOpen(false); toast('Card updated', 'ok') }} />
+      </Modal>
+      <Modal open={cancelOpen} onClose={() => setCancelOpen(false)} title="Cancel your plan?">
+        <p className="dim">Your plan keeps working until the end of the month you already paid for, then it stops and you will not be charged again.</p>
+        <div className="row gap wrap">
+          <button className="btn" onClick={() => market.cancelPlan().then(() => { setCancelOpen(false); toast('Cancelled. Your plan runs to the end of this month.', 'ok'); void refresh() }).catch((e) => toast((e as Error).message, 'warn'))}>Yes, cancel</button>
+          <button className="btn ghost" onClick={() => setCancelOpen(false)}>Keep my plan</button>
+        </div>
+      </Modal>
     </div>
   )
 }

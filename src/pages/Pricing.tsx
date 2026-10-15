@@ -4,7 +4,8 @@ import { FEATURES, TIERS, TIER_ORDER, tierRank } from '../lib/data'
 import type { Tier } from '../lib/types'
 import { useApp } from '../lib/store'
 import { LaunchNote, Modal, Stripe } from '../components/ui'
-import { BILLING_OPEN, LAUNCH_FREE, subsStartLabel } from '../lib/launch'
+import { BILLING_OPEN, BILLING_PROVIDER, LAUNCH_FREE, subsStartLabel } from '../lib/launch'
+import SquareCard from '../components/SquareCard'
 import { market, REMOTE } from '../lib/api'
 import { useSeo } from '../lib/seo'
 import { FeeCompare } from '../components/FeeCompare'
@@ -16,6 +17,7 @@ export default function Pricing() {
   const nav = useNavigate()
   useSeo('Plans and pricing', 'Flat monthly plans for haulers: Hauler $9.99, Pro $19.99, Crew $39.99. Dumpster rental companies get their own page for $99.99 a month. No cut of your jobs.')
   const [pick, setPick] = useState<Tier | null>(null)
+  const [buy, setBuy] = useState<'hauler' | 'pro' | 'crew' | null>(null)
   const cur = profile?.tier ?? 'free'
   const go = (t: Tier) => {
     if (t === cur) return
@@ -26,6 +28,7 @@ export default function Pricing() {
       // connected mode: real payments through Stripe, only once the owner has opened paid plans
       if (!BILLING_OPEN) return void toast('Paid plans open soon. Everything is free while we launch.', 'info')
       if (profile?.guest) return void nav('/join')
+      if (BILLING_PROVIDER === 'square' && (t === 'hauler' || t === 'pro' || t === 'crew')) return void setBuy(t)
       if (t === 'hauler' || t === 'pro' || t === 'crew') market.checkout(t).then((r) => { window.location.href = r.url }).catch((e) => toast((e as Error).message, 'warn'))
       return
     }
@@ -65,6 +68,16 @@ export default function Pricing() {
         <ul className="feat"><li><Icon n="check" s={16} c="var(--g)" /> Your own company page</li><li><Icon n="check" s={16} c="var(--g)" /> Pick your service cities</li><li><Icon n="check" s={16} c="var(--g)" /> List sizes, prices and rental days</li><li><Icon n="check" s={16} c="var(--g)" /> Quote requests in your dashboard</li></ul>
         <div className="row gap wrap"><Link className="btn" to={profile?.guest ? '/join' : '/account'}>{profile?.guest ? 'Create a partner account' : 'Switch to a partner account'}</Link><Link className="btn ghost" to="/dumpsters">See dumpster rentals</Link></div>
       </section>
+      <Modal open={!!buy} onClose={() => setBuy(null)} title={buy ? `${TIERS[buy].name} plan` : ''}>
+        {buy && (
+          <>
+            <p className="big num">${TIERS[buy].price}<span className="dim sm">/mo</span></p>
+            <p className="dim sm">Charged monthly to your card. Cancel any time and the plan runs to the end of the month you paid for. We never take a cut of your jobs.</p>
+            <SquareCard amount={TIERS[buy].price} name={profile?.name ?? ''} email={profile?.email ?? ''} label={`Subscribe · $${TIERS[buy].price}/mo`}
+              onToken={async (token) => { await market.subscribe(buy, token); setBuy(null); nav('/account?billing=ok') }} />
+          </>
+        )}
+      </Modal>
       <Modal open={!!pick} onClose={() => setPick(null)} title={pick ? `${TIERS[pick].name} plan` : ''}>
         {pick && (
           <>

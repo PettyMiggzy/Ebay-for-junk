@@ -86,6 +86,7 @@ create table if not exists jj.subscriptions (
   updated_at timestamptz not null default now()
 );
 
+alter table jj.subscriptions add column if not exists provider text not null default 'stripe';
 alter table jj.subscriptions drop constraint if exists subscriptions_tier_check;
 alter table jj.subscriptions add constraint subscriptions_tier_check check (tier in ('hauler','pro','crew','partner'));
 -- Stripe customer per account (created at the first checkout) and the events already handled (Stripe may send one twice).
@@ -94,6 +95,8 @@ create table if not exists jj.billing_customers (
   stripe_customer_id text not null unique,
   created_at timestamptz not null default now()
 );
+-- the customer id column holds the payment provider's customer id (Stripe or Square)
+alter table jj.billing_customers add column if not exists provider text not null default 'stripe';
 create table if not exists jj.stripe_events (
   id text primary key,
   type text not null,
@@ -284,7 +287,7 @@ create table if not exists jj.settings (
   value text not null,
   updated_at timestamptz not null default now()
 );
-insert into jj.settings (key, value) values ('launch_free', '0'), ('subscriptions_start', ''), ('billing_open', '0') on conflict (key) do nothing;
+insert into jj.settings (key, value) values ('launch_free', '0'), ('subscriptions_start', ''), ('billing_open', '0'), ('billing_provider', 'square') on conflict (key) do nothing;
 create or replace function jj.launch_free() returns boolean language sql stable as $$
   select coalesce((select value = '1' from jj.settings where key = 'launch_free'), false)
 $$;

@@ -40,13 +40,13 @@ test('free launch is off by default: a free account cannot bid and has no email 
   assert.equal(await err(svc.placeBid(db, ids.freeh, id, 15000)), 'subscription_required')
   assert.equal(await err(svc.setChannel(db, ids.freeh, { channel: 'email', enabled: true, address: 'freeh@t.dev', consent_text: 'ok' })), 'channel_not_in_plan')
   const cfg = await (await configRoute.GET(new Request('http://x/api/config'))).json()
-  assert.deepEqual(cfg, { launchFree: false, subscriptionsStart: null, billingOpen: false })
+  assert.deepEqual(cfg, { launchFree: false, subscriptionsStart: null, billingOpen: false, billingProvider: 'square' })
 })
 
 test('free launch on: everyone bids like a Hauler, email alerts are free, texts stay paid, and there is no early-access wait', async () => {
   await free(true)
   await pg.query("update jj.settings set value='2026-12-01' where key='subscriptions_start'")
-  assert.deepEqual(await (await configRoute.GET(new Request('http://x/api/config'))).json(), { launchFree: true, subscriptionsStart: '2026-12-01', billingOpen: false })
+  assert.deepEqual(await (await configRoute.GET(new Request('http://x/api/config'))).json(), { launchFree: true, subscriptionsStart: '2026-12-01', billingOpen: false, billingProvider: 'square' })
   const id = await mk()
   assert.equal(await err(svc.placeBid(db, ids.freeh, id, 15000)), 'NO_ERROR')
   assert.equal(await err(svc.setChannel(db, ids.freeh, { channel: 'email', enabled: true, address: 'freeh@t.dev', consent_text: 'I agree' })), 'NO_ERROR')

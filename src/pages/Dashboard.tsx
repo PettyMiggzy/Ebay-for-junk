@@ -15,17 +15,20 @@ import { market, REMOTE, uploadPhoto } from '../lib/api'
 import { dumpFromServer, dumpToServer, leadFromServer } from '../lib/dumpMap'
 import { shrink } from '../lib/image'
 import type { DumpsterPage, Lead } from '../lib/types'
-import { BILLING_OPEN, LAUNCH_FREE } from '../lib/launch'
+import { BILLING_OPEN, BILLING_PROVIDER, LAUNCH_FREE } from '../lib/launch'
+import SquareCard from '../components/SquareCard'
+import { Modal } from '../components/ui'
 import { CustomerDashboard, NewNearYou, PickupSchedule } from './dashParts'
 import { Stars } from '../components/ui'
 import FuelCard from '../components/FuelCard'
 
 function DumpsterDash() {
-  const { state, profile, now, saveDumpster, toast } = useApp()
+  const { state, profile, now, saveDumpster, toast, refresh } = useApp()
   const blank: DumpsterPage = { id: 'me', company: profile!.company || profile!.name, tagline: '', about: '', phone: profile!.phone || '', website: '', metros: [profile!.metroId], sizes: [], delivery: 0, extraDay: 0, published: false, discountPct: 0 }
   const [d, setD] = useState(profile!.dumpster ?? blank)
   const [serverLeads, setServerLeads] = useState<Lead[]>([])
   const [ready, setReady] = useState(!REMOTE)
+  const [payOpen, setPayOpen] = useState(false)
   // connected mode: the page and its quote requests live on the server
   useEffect(() => {
     if (!REMOTE) return
@@ -111,12 +114,19 @@ function DumpsterDash() {
             <option value={0}>No discount</option>
             {[10, 15, 20, 25, 30, 40, 50].map((n) => <option key={n} value={n}>{n}% off</option>)}
           </select></label>
-          {REMOTE && profile!.subscription && <button type="button" className="btn ghost" onClick={() => market.portal().then((r) => { window.location.href = r.url }).catch((e) => toast((e as Error).message, 'warn'))}>Manage or cancel your partner subscription</button>}
-          {REMOTE && !profile!.subscription && BILLING_OPEN && !LAUNCH_FREE && <button type="button" className="btn ghost" onClick={() => market.checkout('partner').then((r) => { window.location.href = r.url }).catch((e) => toast((e as Error).message, 'warn'))}>Or pay the $99.99/mo partner fee</button>}
+          {REMOTE && profile!.subscription && (BILLING_PROVIDER === 'stripe'
+            ? <button type="button" className="btn ghost" onClick={() => market.portal().then((r) => { window.location.href = r.url }).catch((e) => toast((e as Error).message, 'warn'))}>Manage or cancel your partner subscription</button>
+            : <button type="button" className="btn ghost" onClick={() => market.cancelPlan().then(() => toast('Cancelled. Your listing runs to the end of this month.', 'ok')).catch((e) => toast((e as Error).message, 'warn'))}>Cancel partner subscription</button>)}
+          {REMOTE && !profile!.subscription && BILLING_OPEN && !LAUNCH_FREE && <button type="button" className="btn ghost" onClick={() => (BILLING_PROVIDER === 'stripe' ? market.checkout('partner').then((r) => { window.location.href = r.url }).catch((e) => toast((e as Error).message, 'warn')) : setPayOpen(true))}>Or pay the $99.99/mo partner fee</button>}
         </div>
         <label className="agree"><input type="checkbox" checked={d.published} onChange={(e) => setD({ ...d, published: e.target.checked })} /> <span>Publish my page so customers can find it</span></label>
         <button className="btn lg" onClick={save}>Save page</button>
       </section>
+      <Modal open={payOpen} onClose={() => setPayOpen(false)} title="Partner listing">
+        <p className="big num">$99.99<span className="dim sm">/mo</span></p>
+        <p className="dim sm">Charged monthly. Cancel any time and the listing runs to the end of the month you paid for.</p>
+        <SquareCard amount={99.99} name={profile!.name} email={profile!.email} label="Subscribe · $99.99/mo" onToken={async (token) => { await market.subscribe('partner', token); setPayOpen(false); toast('You are subscribed.', 'ok'); void refresh() }} />
+      </Modal>
     </div>
   )
 }

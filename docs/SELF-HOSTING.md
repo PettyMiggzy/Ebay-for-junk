@@ -144,19 +144,22 @@ Email confirmation turns on by itself once SMTP is set up (`SMTP_HOST`, `MAIL_FR
 
 Verified badge: after you have looked at a hauler's license and insurance papers, run `docker compose exec app node scripts/verify-hauler.mjs on <email>` (`off <email>` removes it, `list` shows everyone). Nothing on the website can give a hauler this badge.
 
-## Paid plans with Stripe (built, switched off)
+## Paid plans with Square (built, switched off)
 
-The code for paid plans is in the site, but nobody can pay until you switch it on. Plans keep unlocking free during the free launch.
+The code for paid plans is in the site, but nobody can pay until you switch it on. Plans keep unlocking free during the free launch. Stripe was built first and is left dormant (its code, products and webhook still exist); the setting `billing_provider` chooses which one the site uses and is `square`.
 
-What exists in Stripe (live account "Junk Junkies"): four products with a monthly price each, found by lookup key, so no price ids go in any settings:
-Hauler $9.99 (`jj_hauler_monthly`), Pro $19.99 (`jj_pro_monthly`), Crew $39.99 (`jj_crew_monthly`), dumpster partner $99.99 (`jj_partner_monthly`). All in US dollars.
+How it works: the card form on the Pricing page is Square's own (Web Payments SDK), so card numbers never reach our server. The server creates the Square customer (tagged with our account id), saves the card on file and creates the subscription; Square charges monthly. Cancelling lets the plan run to the end of the paid month. All US dollars (the Square seller account is US).
+
+Plans are found by NAME in the Square catalog (Catalog, Subscription plan variations), so no ids go in settings. The four names must exist exactly:
+`Junk Junkies Hauler monthly` $9.99, `Junk Junkies Pro monthly` $19.99, `Junk Junkies Crew monthly` $39.99, `Junk Junkies Dumpster partner monthly` $99.99.
 
 To turn it on later:
-1. In the Stripe dashboard, create a **restricted key** (Developers, API keys) that can write Checkout Sessions, Customers, Customer portal sessions, and read Prices. Never use the full secret key.
-2. The webhook endpoint `https://junkjunkiesmarket.online/api/billing/webhook` already exists in Stripe (events: checkout.session.completed, customer.subscription.created/updated/deleted). Reveal its **signing secret** in Stripe (Developers, Webhooks, the endpoint, Signing secret).
-3. The **Customer portal** is already set up (change card, see invoices, cancel at the end of the period).
-4. Put these in `/opt/junkjunkies/.env` (never in the code or in chat): `STRIPE_SECRET_KEY=rk_live_...` and `STRIPE_WEBHOOK_SECRET=whsec_...`. Then `docker compose up -d`.
-5. Announce the start date by email first, then: `docker compose exec app node scripts/launch.mjs off` (ends the free launch) and `docker compose exec app node scripts/billing.mjs on` (opens checkout).
-6. To close it again: `docker compose exec app node scripts/billing.mjs off`. People who already pay keep their plan.
+1. In the Square Developer dashboard (developer.squareup.com/apps) create an application. Copy its **Application ID** and its **production Access Token**.
+2. The seller location id is in the Square dashboard (Account, Business, Locations).
+3. Add a webhook subscription for `https://junkjunkiesmarket.online/api/billing/webhook` with events `subscription.created` and `subscription.updated`; copy its **Signature key**.
+4. Put these in `/opt/junkjunkies/.env` (never in the code or in chat): `SQUARE_ACCESS_TOKEN`, `SQUARE_APPLICATION_ID`, `SQUARE_LOCATION_ID`, `SQUARE_WEBHOOK_SIGNATURE_KEY`. Optional: `SQUARE_WEBHOOK_URL` if the registered address differs, `SQUARE_ENV=sandbox` for testing. Then `docker compose up -d`.
+5. Try it first in Square's sandbox (SQUARE_ENV=sandbox with sandbox credentials and a sandbox location) with Square's test card numbers.
+6. Announce the start date by email first, then: `docker compose exec app node scripts/launch.mjs off` (ends the free launch) and `docker compose exec app node scripts/billing.mjs on` (opens checkout). It refuses to open if the Square settings are missing.
+7. To close it again: `docker compose exec app node scripts/billing.mjs off`. People who already pay keep their plan.
 
-Before step 5, still open and not done: sales tax (talk to an accountant; the growth plan lists what I found), whether Canadian customers should pay in CAD, and the refund handling (7 days, done by hand in Stripe).
+Still open before step 6: sales tax (ask an accountant), refunds (7 days, done by hand in the Square dashboard), and whether Canadian cards work on a US Square account (not confirmed).
