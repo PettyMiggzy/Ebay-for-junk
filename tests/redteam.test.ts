@@ -664,3 +664,15 @@ test('saved-search alerts: matching jobs only, one email per job, owner never al
   assert.equal(await err(svc.setSearchAlerts(db, h2, await add(h2, 'x', 'All'), { alerts: true })), 'channel_not_in_plan', 'a Pro feature after the launch')
   await pg.query("update jj.settings set value = '1' where key = 'launch_free'")
 })
+
+test('job export: my own jobs only, formulas cannot run in a spreadsheet, commas and quotes stay inside their cell', async () => {
+  const { jobsCsv, csvCell } = await import('../api/_lib/service.js')
+  assert.equal(csvCell('=HYPERLINK("http://evil","x")'), '"\'=HYPERLINK(""http://evil"",""x"")"')
+  for (const bad of ['=1+1', '+1', '-1', '@SUM(A1)', '\tx']) assert.ok(csvCell(bad).startsWith("'"), bad)
+  assert.equal(csvCell('a,b'), '"a,b"'); assert.equal(csvCell('say "hi"'), '"say ""hi"""'); assert.equal(csvCell(null), '')
+  const id = await mk({ title: '=cmd|calc, "bad" title' })
+  const mine = await jobsCsv(db, ids.owner)
+  assert.match(mine, /^Role,Date,Job,/); assert.ok(mine.includes("\"'=cmd|calc, \"\"bad\"\" title\""), 'the title is neutralized and quoted')
+  assert.ok(!(await jobsCsv(db, ids.other)).includes('cmd|calc'), "someone else's export never shows my job")
+  void id
+})

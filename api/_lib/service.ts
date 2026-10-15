@@ -297,6 +297,24 @@ export async function addSearch(db: Db, id: string, b: Record<string, unknown>) 
   ])
   return rows[0]
 }
+/** A spreadsheet cell that cannot run as a formula when opened in Excel or Sheets, and is quoted so commas and line breaks stay inside it. */
+export const csvCell = (v: unknown): string => {
+  let s = v === null || v === undefined ? '' : String(v)
+  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s
+  return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s
+}
+export async function jobsCsv(db: Db, id: string): Promise<string> {
+  const rows = await db.query<any>(`
+    select 'I did this job' as role, w.at::date as day, l.title, m.city, m.region, w.amount_cents, w.status, w.rating, l.pickup_on
+      from jj.awards w join jj.listings l on l.id = w.listing_id join jj.metros m on m.id = l.metro_id where w.hauler_id = $1
+    union all
+    select 'I posted this job', l.created_at::date, l.title, m.city, m.region, coalesce(w.amount_cents, l.get_it_now_cents), coalesce(w.status, l.status), w.rating, l.pickup_on
+      from jj.listings l join jj.metros m on m.id = l.metro_id left join jj.awards w on w.listing_id = l.id where l.owner_id = $1
+    order by day desc, title limit 5000`, [id])
+  const head = ['Role', 'Date', 'Job', 'City', 'State or province', 'Price (USD)', 'Status', 'Rating', 'Pickup day']
+  const lines = rows.map((r) => [r.role, r.day instanceof Date ? r.day.toISOString().slice(0, 10) : r.day, r.title, r.city, r.region, (Number(r.amount_cents) / 100).toFixed(2), r.status, r.rating ?? '', r.pickup_on instanceof Date ? r.pickup_on.toISOString().slice(0, 10) : r.pickup_on ?? ''].map(csvCell).join(','))
+  return [head.join(','), ...lines].join('\r\n') + '\r\n'
+}
 export async function setSearchAlerts(db: Db, id: string, searchId: string, b: Record<string, unknown>) {
   await db.query('select jj.set_search_alerts($1,$2,$3)', [id, searchId, b.alerts === true])
   return { alerts: b.alerts === true }
