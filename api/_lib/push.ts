@@ -22,7 +22,11 @@ export function loadServiceAccount(env = process.env): ServiceAccount | null {
     if (!raw) return null
     const j = JSON.parse(raw)
     return typeof j.project_id === 'string' && typeof j.client_email === 'string' && typeof j.private_key === 'string' ? j : null
-  } catch { return null }
+  } catch (e) {
+    // set but unusable: say so in the log (nothing secret in the message), otherwise phone notifications just never arrive
+    if (env.FCM_SERVICE_ACCOUNT || env.FCM_SERVICE_ACCOUNT_FILE) console.error('Phone notifications are OFF: the Firebase service account could not be read.', (e as Error).message.replace(/\{[\s\S]*/, '').slice(0, 120))
+    return null
+  }
 }
 
 const b64u = (b: Buffer | string) => Buffer.from(b).toString('base64url')

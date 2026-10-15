@@ -32,7 +32,15 @@ services:
       db:
         condition: service_healthy
     environment:
-      DATABASE_URL: postgres://junkjunkies:${DB_PASSWORD}@db:5432/junkjunkies
+      DATABASE_URL: ${DATABASE_URL:-postgres://junkjunkies:${DB_PASSWORD}@db:5432/junkjunkies}   # set DATABASE_URL in .env to use a managed database instead
+      DATABASE_SSL: ${DATABASE_SSL:-}
+      DATABASE_SSL_VERIFY: ${DATABASE_SSL_VERIFY:-}
+      DB_DRIVER: ${DB_DRIVER:-}
+      DB_POOL_MAX: ${DB_POOL_MAX:-}
+      SMTP_SECURE: ${SMTP_SECURE:-}
+      CHAT_ENABLED: ${CHAT_ENABLED:-}
+      CHAT_MODEL: ${CHAT_MODEL:-}
+      CHAT_FALLBACK_MODEL: ${CHAT_FALLBACK_MODEL:-}
       CRON_SECRET: ${CRON_SECRET:-}
       AUTH_JWKS_URL: ${AUTH_JWKS_URL:-}
       AUTH_ISSUER: ${AUTH_ISSUER:-}

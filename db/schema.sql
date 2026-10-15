@@ -269,6 +269,14 @@ create table if not exists jj.uploads (
   created_at timestamptz not null default now()
 );
 create index if not exists uploads_acct_idx on jj.uploads (account_id, created_at);
+-- Reserve a place for one upload, enforcing the daily cap. Takes a per-account lock so parallel uploads cannot all pass the check.
+create or replace function jj.reserve_upload(p_account uuid, p_name text, p_bytes int, p_max int) returns boolean language plpgsql as $$
+begin
+  perform pg_advisory_xact_lock(hashtext('upload:' || p_account::text));
+  if (select count(*) from jj.uploads where account_id = p_account and created_at > now() - interval '1 day') >= p_max then return false; end if;
+  insert into jj.uploads (name, account_id, bytes) values (p_name, p_account, p_bytes);
+  return true;
+end $$;
 
 -- ---------- helpers ----------
 create or replace function jj.tier_rank(t text) returns int language sql immutable as $$

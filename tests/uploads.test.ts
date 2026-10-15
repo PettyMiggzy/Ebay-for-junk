@@ -58,3 +58,12 @@ test('a job can use uploaded photos and https photos, and drops anything else', 
   const rows = (await pg.query<{ url: string }>('select url from jj.listing_photos where listing_id = $1 order by position', [l.id])).rows.map((r) => r.url)
   assert.deepEqual(rows, [good, 'https://e.com/a.jpg'])
 })
+
+test('many uploads at the same moment cannot get past the daily limit', async () => {
+  const racer = (await pg.query<{ id: string }>("insert into jj.accounts (email,name,role,tier,metro_id) values ('race@t.dev','r','customer','free','dal') returning id")).rows[0].id
+  const raceDir = mkdtempSync(join(tmpdir(), 'jj-race-'))
+  const results = await Promise.allSettled(Array.from({ length: MAX_PHOTOS_PER_DAY + 30 }, () => savePhoto(db, racer, jpg(), raceDir)))
+  assert.equal(results.filter((r) => r.status === 'fulfilled').length, MAX_PHOTOS_PER_DAY)
+  assert.equal(readdirSync(raceDir).length, MAX_PHOTOS_PER_DAY, 'no stray files on disk')
+  assert.equal((await pg.query<any>('select count(*)::int n from jj.uploads where account_id=$1', [racer])).rows[0].n, MAX_PHOTOS_PER_DAY)
+})

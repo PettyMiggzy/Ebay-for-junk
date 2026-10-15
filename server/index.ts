@@ -153,7 +153,8 @@ export async function createApp(opts: AppOptions = {}): Promise<Server & { stopJ
   const server = createServer(async (nreq, res) => {
     try {
       const host = nreq.headers.host ?? 'localhost'
-      const url = new URL(nreq.url ?? '/', `http://${host}`)
+      let url: URL
+      try { url = new URL(nreq.url ?? '/', `http://${host}`) } catch { return sendJson(res, 400, { error: 'bad_request', message: 'That request could not be understood.' }) }
       const method = (nreq.method ?? 'GET').toUpperCase()
       if (url.pathname === '/healthz') return sendJson(res, 200, { ok: true })
 

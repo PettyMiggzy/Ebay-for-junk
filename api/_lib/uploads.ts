@@ -22,11 +22,16 @@ export async function savePhoto(db: Db, accountId: string, bytes: Uint8Array, di
   if (bytes.length > MAX_PHOTO_BYTES) throw new ApiError(413, 'photo_too_big', 'That photo is too large. Try a smaller one.')
   const ext = sniffImage(bytes)
   if (!ext) throw new ApiError(400, 'bad_photo', 'Only JPG, PNG or WebP photos can be uploaded.')
-  const today = (await db.query<{ n: number }>("select count(*)::int n from jj.uploads where account_id = $1 and created_at > now() - interval '1 day'", [accountId]))[0].n
-  if (today >= MAX_PHOTOS_PER_DAY) throw new ApiError(429, 'too_many_photos', 'You have uploaded a lot of photos today. Try again tomorrow.')
   const name = `${randomBytes(16).toString('hex')}.${ext}`
-  await mkdir(dir, { recursive: true })
-  await writeFile(join(dir, name), bytes, { flag: 'wx' })
-  await db.query('insert into jj.uploads (name, account_id, bytes) values ($1,$2,$3)', [name, accountId, bytes.length])
+  // the place is reserved (and the daily cap enforced) in one locked step before anything is written, so parallel uploads cannot get past the cap
+  const ok = (await db.query<{ ok: boolean }>('select jj.reserve_upload($1,$2,$3,$4) as ok', [accountId, name, bytes.length, MAX_PHOTOS_PER_DAY]))[0].ok
+  if (!ok) throw new ApiError(429, 'too_many_photos', 'You have uploaded a lot of photos today. Try again tomorrow.')
+  try {
+    await mkdir(dir, { recursive: true })
+    await writeFile(join(dir, name), bytes, { flag: 'wx' })
+  } catch (e) {
+    await db.query('delete from jj.uploads where name = $1', [name])
+    throw e
+  }
   return `/uploads/${name}`
 }
