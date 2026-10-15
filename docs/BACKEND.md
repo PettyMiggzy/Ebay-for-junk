@@ -4,7 +4,7 @@ Postgres (Neon) + Vercel Functions in `/api`. The auction rules live in database
 
 ## Status
 Built and tested: schema, auction functions, notification outbox, consent log, API routes.
-Not wired yet: the React app still runs on local demo data. Auth, payments and messaging are not connected.
+Wired: with `VITE_REMOTE=1` the React app uses these API routes (sign-in, jobs, bids, photos, dumpster pages, plans through Square, email alerts, phone notifications). Without it the site runs as a demo on local sample data. See docs/SELF-HOSTING.md for the live setup.
 
 ## Turn it on
 Two ways to host: Vercel + Neon (below), or your own server with plain Postgres: see `docs/SELF-HOSTING.md`.
@@ -68,16 +68,12 @@ Safety layers: our system prompt is added server-side (clients can only send use
 Model choice came from `scripts/chat-eval.ts` (about 10 cents per run): Gemma 4 31B passed every injection, impersonation and vendor-probe test. Mistral Small 3.2 leaked its instructions and Gemma 3 27B pretended to be a human, so they are not used. Re-run the script before changing models: `VENICE_API_KEY=... npx tsx scripts/chat-eval.ts <model>` (add `ATTACKS=1` or `ATTACKS=vendor` for the adversarial sets).
 
 ## Dumpster partners
-Tables exist (`jj.dumpster_companies`, `dumpster_sizes`, `dumpster_leads`) for the $99.99/mo partner page, but there are no API routes yet. The React preview already has the directory, company pages, editor and quote requests on local data. A page may only be `published` while the partner subscription is active (enforce this in the Stripe webhook).
+Tables `jj.dumpster_companies`, `dumpster_sizes`, `dumpster_leads` with routes under `api/dumpsters` and `api/me/dumpster`. During the free launch a page may be published freely; afterwards only with the customer discount or an active partner plan (see `jj.save_dumpster`).
 
 ## SEO
 `npm run build` runs `scripts/prerender.ts`, which writes a real HTML file per public route (home, haulers, dumpsters, pricing, terms, privacy and one page per city under `/junk-removal/<city>`) with its own title, description, canonical, Open Graph tags and JSON-LD, plus `sitemap.xml` and `robots.txt`. Set `SITE_URL` in Vercel to the real domain so canonicals, social images and the sitemap use it. Sample haulers and dumpster companies are demo data and are deliberately left out of the sitemap.
 
 ## Still to build
-- **Auth** (needs a decision): Neon Auth, Clerk, or Auth.js. Create `jj.accounts` on first sign-in (`auth_id`).
-- **Photo storage:** upload to Vercel Blob (or Neon storage) and store the https URL. The API rejects non-https URLs and does not accept raw uploads.
-- **Stripe:** Checkout + webhook that writes `jj.subscriptions` and updates `jj.accounts.tier`. Subscriptions are sold on the website only.
-- **Notification worker:** drains `jj.notification_queue`: email provider for email, Twilio for text (needs 10DLC or toll-free verification, STOP/HELP handling that writes `jj.consents`, and inbound `BID 120` parsing).
-- **Profile/crew endpoints:** hauler profile editing (`jj.hauler_profiles`), crew members, saved haulers, account onboarding.
-- **Ratings/reviews** after a completed job, and verification of insurance/licenses (currently self-reported).
-- Rate limiting, abuse reporting, admin tools, and moving the React app from local demo state to these endpoints.
+- **Text alerts** through Twilio (needs 10DLC or toll-free verification, STOP/HELP handling that writes `jj.consents`, and inbound `BID 120` parsing). Not started.
+- **Verification of insurance and licenses** is by hand (`scripts/verify-hauler.mjs`); profile details are otherwise self-reported.
+- Sales tax and currency handling for Canada have not been decided.

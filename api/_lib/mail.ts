@@ -102,9 +102,22 @@ export async function drainOnce(db: Db, send: (m: Outgoing) => Promise<void>, en
   const r: DrainResult = { sent: 0, failed: 0, retry: 0, skipped: 0 }
   // a worker that died mid-send leaves rows in 'sending'; put them back after 10 minutes
   await db.query("update jj.notification_queue set status = 'pending' where status = 'sending' and claimed_at < now() - interval '10 minutes'")
+  // A job alert that is many hours old is not worth sending late, and a small email plan has a daily limit (MAIL_DAILY_LIMIT, optional):
+  // new-job alerts stop at 70% of it and other alerts at 90%, so confirmation and password-reset emails always have room.
+  await db.query("update jj.notification_queue set status = 'failed', last_error = 'too old to send' where status = 'pending' and channel = 'email' and kind in ('new_job', 'saved_search') and created_at < now() - interval '12 hours'")
+  const cap = Number(process.env.MAIL_DAILY_LIMIT ?? 0)
+  let bulkOk = true
+  let otherOk = true
+  if (cap > 0) {
+    const used = (await db.query<{ n: number }>("select ((select count(*) from jj.notification_queue where channel = 'email' and status = 'sent' and sent_at > now() - interval '24 hours') + (select count(*) from jj.system_mail where status = 'sent' and sent_at > now() - interval '24 hours'))::int as n"))[0].n
+    bulkOk = used < cap * 0.7
+    otherOk = used < cap * 0.9
+  }
   const rows = await db.query<{ id: number; kind: string; payload: Record<string, any>; attempts: number; address: string | null }>(
     `with pick as (
-       select id from jj.notification_queue where status = 'pending' and channel = 'email' and next_try <= now() order by id limit $1 for update skip locked
+       select id from jj.notification_queue where status = 'pending' and channel = 'email' and next_try <= now()
+          and case when kind in ('new_job', 'saved_search') then $2::boolean else $3::boolean end
+        order by id limit $1 for update skip locked
      )
      update jj.notification_queue q set status = 'sending', claimed_at = now(), attempts = q.attempts + 1 from pick
       where q.id = pick.id
@@ -113,7 +126,7 @@ export async function drainOnce(db: Db, send: (m: Outgoing) => Promise<void>, en
             (select ch.address from jj.channels ch join jj.accounts ac on ac.id = ch.account_id
               where ch.account_id = q.account_id and ch.channel = 'email' and ch.enabled
                 and (ac.auth_id is null or ac.auth_id not like 'local:%' or ac.email_verified_at is not null)) as address`,
-    [limit],
+    [limit, bulkOk, otherOk],
   )
   for (const row of rows) {
     const msg = row.address ? render(row.kind, row.payload, env) : null

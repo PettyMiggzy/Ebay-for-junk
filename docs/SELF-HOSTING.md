@@ -78,7 +78,7 @@ Brevo's own docs list 587 and 2525 for plain SMTP and say 2525 is the usual fall
 4. From then on, new accounts must confirm their email before posting or bidding. Accounts made before this was on see a banner with "Send it again".
 Free option, Resend (https://resend.com/docs/send-with-smtp): `SMTP_HOST=smtp.resend.com`, `SMTP_PORT=2587`, `SMTP_USER=resend`, `SMTP_PASS=` your Resend API key, and
 `MAIL_FROM` on a domain you verified in Resend (it gives you DNS records to add). Resend's SMTP ports include 2465 and 2587, which are not on DigitalOcean's blocked list.
-Its free plan is reported as 3,000 emails a month and 100 a day (third-party comparison articles; check resend.com/pricing). Job alerts count toward that, so watch the daily cap.
+Its free plan is reported as 3,000 emails a month and 100 a day (third-party comparison articles; check resend.com/pricing). Job alerts count toward that, so set `MAIL_DAILY_LIMIT` in `.env` to your plan's daily number (for example 100): new-job alerts then stop at 70% of it and other alerts at 90%, which keeps room for sign-up confirmation and password-reset emails.
 
 ## Option B: keep the website on Vercel, run only the API + database on the droplet
 Add a rewrite to `vercel.json` (Vercel documents rewrites to external origins:

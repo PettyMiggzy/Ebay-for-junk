@@ -161,3 +161,21 @@ test('an alert address nobody confirmed gets nothing (someone could have signed 
   await drainOnce(db, sender(), ENV)
   assert.equal(inbox.length, before + 1)
 })
+
+test('a daily email limit keeps room for sign-up emails: job alerts stop first, old alerts are dropped', async () => {
+  const a = (await pg.query<{ id: string }>("insert into jj.accounts (email,name,role) values ('cap@example.com','Cap','hauler') returning id")).rows[0].id
+  ids.cap = a
+  await pg.query("insert into jj.channels (account_id, channel, address, enabled) values ($1,'email','cap@example.com',true)", [a])
+  process.env.MAIL_DAILY_LIMIT = '100'
+  try {
+    for (let i = 0; i < 70; i++) await pg.query("insert into jj.notification_queue (account_id, channel, kind, payload, status, sent_at) values ($1,'email','new_job','{}','sent', now())", [a])   // about 70% used: job alerts are done for today
+    const job = await queue('cap', 'new_job', { listing_id: 'a', title: 'Couch', price_cents: 20000, city: 'Dallas' })
+    const out = await queue('cap', 'outbid', { listing_id: 'a', title: 'Couch', new_low_cents: 15000 })
+    const old = await queue('cap', 'new_job', { listing_id: 'b', title: 'Old', price_cents: 20000, city: 'Dallas' })
+    await pg.query("update jj.notification_queue set created_at = now() - interval '20 hours' where id=$1", [old])
+    await drainOnce(db, sender(), ENV)
+    assert.equal((await row(job)).status, 'pending', 'job alerts wait')
+    assert.equal((await row(out)).status, 'sent', 'other alerts still go until 90%')
+    assert.equal((await row(old)).status, 'failed', 'a job alert that old is dropped')
+  } finally { delete process.env.MAIL_DAILY_LIMIT }
+})

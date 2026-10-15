@@ -81,7 +81,7 @@ export default function Pricing() {
         <div className="price num">Free now<span className="dim sm"> · then $99.99/mo, or 10% off for our customers</span></div>
         <p className="dim">Your own page on Junk Junkies: service cities, dumpster sizes and prices, your website, and customer quote requests sent straight to you. Your phone number shows on your page if you give Junk Junkies customers 10% off. Once paid plans start, you can keep a page by offering that discount or by paying the $99.99/mo partner fee.</p>
         <ul className="feat"><li><Icon n="check" s={16} c="var(--g)" /> Your own company page</li><li><Icon n="check" s={16} c="var(--g)" /> Pick your service cities</li><li><Icon n="check" s={16} c="var(--g)" /> List sizes, prices and rental days</li><li><Icon n="check" s={16} c="var(--g)" /> Quote requests in your dashboard</li></ul>
-        <div className="row gap wrap"><Link className="btn" to={profile?.guest ? '/join' : '/account'}>{profile?.guest ? 'Create a partner account' : 'Switch to a partner account'}</Link><Link className="btn ghost" to="/dumpsters">See dumpster rentals</Link></div>
+        <div className="row gap wrap"><Link className="btn" to={profile?.guest ? '/join?mode=up&role=dumpster' : '/account'}>{profile?.guest ? 'Create a partner account' : 'Switch to a partner account'}</Link><Link className="btn ghost" to="/dumpsters">See dumpster rentals</Link></div>
       </section>
       <Modal open={!!buy} onClose={() => setBuy(null)} title={buy ? `${TIERS[buy].name} plan` : ''}>
         {buy && (

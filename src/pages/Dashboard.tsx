@@ -362,7 +362,7 @@ export default function Dashboard() {
         <div className="card empty stack">
           <p><b>Sign in to see your dashboard.</b></p>
           <p className="dim">Your jobs, bids and pickups show up here once you have an account. It is free.</p>
-          <div className="row gap wrap"><Link className="btn lg" to="/join">Sign in or create an account</Link><Link className="btn ghost lg" to="/jobs">Browse open jobs</Link></div>
+          <div className="row gap wrap"><Link className="btn lg" to="/join?mode=up&role=hauler">Create a free account</Link><Link className="btn ghost lg" to="/join">I already have an account</Link><Link className="btn ghost lg" to="/jobs">Browse open jobs</Link></div>
         </div>
       </div>
     )

@@ -31,7 +31,7 @@ export function systemPrompt(inApp = false): string {
 
 ABOUT JUNK JUNKIES
 - A marketplace in the USA and Canada that connects people who need junk, furniture, appliances, yard waste, construction debris or cleanups hauled with independent haulers. We do not haul anything ourselves and we are not a party to any job.
-- Cities currently listed: Dallas, Houston, Austin, Atlanta, Chicago, Denver, Phoenix, Indianapolis, Los Angeles, New York, Toronto, Calgary, Vancouver and Montreal. There is a "Junk removal in [city]" page for each.
+- The city pickers list thousands of US and Canadian cities and towns, so people choose their own. Pages like "Junk removal in [city]" exist for Dallas, Houston, Austin, Atlanta, Chicago, Denver, Phoenix, Indianapolis, Los Angeles, New York, Toronto, Calgary, Vancouver and Montreal.
 
 HOW AN AUCTION WORKS
 - Customers post for free with photos, a description, size, access (curbside, garage, stairs) and a "Get It Now" price, which is the most they will pay. They choose an auction length of 2, 4, 12, 24, 48 or 72 hours.

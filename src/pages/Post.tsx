@@ -164,7 +164,7 @@ function PostForm() {
           if (Number(price) > want * 2.5) return (
             <div className="pricecheck low" role="status">
               <b>That is a lot higher than usual</b>
-              <span> Haulers typically charge about {money(want)} for a job like this. Check you did not type an extra zero. You can lower the price later only by posting again once bids start, because a price can only go up after posting.</span>
+              <span> Haulers typically charge about {money(want)} for a job like this. Check you did not type an extra zero. After you post, a price can only go up, never down, so if this is a typo fix it now (or cancel and post again before the first bid).</span>
               <button type="button" className="btn ghost sm-btn" onClick={() => setPrice(String(want))}>Use {money(want)}</button>
             </div>
           )

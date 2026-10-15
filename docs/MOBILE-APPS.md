@@ -19,7 +19,7 @@ The apps are a native shell around the live website (Capacitor 8). They open `ht
 - **Test login for the reviewers:** create a dedicated demo customer and hauler account on the live site, with a few real-looking jobs. Reviewers need a way in.
 
 ## Gaps to close before submitting (honest list)
-1. **Apple 4.2 risk:** Apple's guideline says an app should go beyond a repackaged website. This one is a thin shell today. Push notifications for new jobs and bids are the native feature to add first (needs a Firebase project for Android and an APNs key for iPhone, a device-token table and a sender on the server).
+1. **Apple 4.2 risk:** Apple's guideline says an app should go beyond a repackaged website. This one is a thin shell today. Push notifications are built (see the Firebase steps below) but stay off until the Firebase project and the Apple push key exist. Adding more native value (camera, share sheet, deep links) lowers the rejection risk.
 2. **In-app account deletion** is built (Account page). Confirm each store's current wording on the policy page.
 3. **Payments inside the app:** the apps never show payment screens (`IS_NATIVE_APP` in `src/lib/launch.ts` turns them off), because the stores may require their own purchase system for digital subscriptions. Plans are sold on the website only. Before billing opens, re-check each store's current rule on whether an app may point people to the website to pay.
 4. **Screenshots** for each device size the stores ask for (take them from the live site once real jobs are on it).

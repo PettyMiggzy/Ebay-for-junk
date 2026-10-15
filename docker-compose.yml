@@ -63,6 +63,7 @@ services:
       SQUARE_ENV: ${SQUARE_ENV:-}
       FCM_SERVICE_ACCOUNT_FILE: ${FCM_SERVICE_ACCOUNT_FILE:-}   # phone notifications: path to the Firebase service account file inside the container
       BILLING_TEST_EMAILS: ${BILLING_TEST_EMAILS:-}   # practice mode: these accounts can try paying while plans are closed to everyone else
+      MAIL_DAILY_LIMIT: ${MAIL_DAILY_LIMIT:-}
       MAIL_FROM: ${MAIL_FROM:-}
       MAIL_FOOTER_ADDRESS: ${MAIL_FOOTER_ADDRESS:-}
       CHAT_STATUS_NOTE: ${CHAT_STATUS_NOTE:-}

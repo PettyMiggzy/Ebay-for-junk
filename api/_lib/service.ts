@@ -138,10 +138,17 @@ export async function jobOutcome(db: Db, accountId: string, listingId: string, b
   }
 }
 
+/** A short note to the owner's support address when somebody reports something, so reports are seen without polling the server. Never blocks the report. */
+async function tellOwner(db: Db, subject: string, body: string) {
+  const to = process.env.SUPPORT_EMAIL
+  if (!to) return
+  try { await db.query('insert into jj.system_mail (to_email, subject, body) values ($1,$2,$3)', [to, subject.slice(0, 120), body.slice(0, 1500)]) } catch { /* the report itself already succeeded */ }
+}
 export async function reportListing(db: Db, accountId: string, listingId: string, b: Record<string, unknown>) {
   const reason = typeof b.reason === 'string' ? b.reason : ''
   const note = typeof b.note === 'string' ? b.note.trim().slice(0, 500) : ''
   const r = (await db.query('select * from jj.report_listing($1,$2,$3,$4)', [listingId, accountId, reason, note]))[0]
+  await tellOwner(db, 'New report on a job', `A job was reported (${reason}).\nJob id: ${listingId}\nNote: ${note || '(none)'}\n\nReview it on the server: docker compose exec app node scripts/moderate.mjs list`)
   return { ok: true, id: r.id }
 }
 
@@ -150,6 +157,7 @@ export async function reportAccount(db: Db, accountId: string, kind: 'hauler' | 
   const reason = typeof b.reason === 'string' ? b.reason : ''
   const note = typeof b.note === 'string' ? b.note.trim().slice(0, 500) : ''
   const r = (await db.query('select * from jj.report_account($1,$2,$3,$4,$5)', [accountId, kind, targetId, reason, note]))[0]
+  await tellOwner(db, `New report on a ${kind} page`, `A ${kind} page was reported (${reason}).\nAccount id: ${targetId}\nNote: ${note || '(none)'}\n\nReview it on the server: docker compose exec app node scripts/moderate.mjs accounts`)
   return { ok: true, id: r.id }
 }
 /** Block a person by account id, or the owner of a listing by listing id. */

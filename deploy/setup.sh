@@ -108,7 +108,9 @@ if [ "$ok" -ne 1 ]; then
 fi
 
 # a database that already existed before this version needs the newer tables and columns added
-for i in 1 2 3 4 5 6 7 8 9 10; do docker compose exec -T app node scripts/apply-schema.mjs && break; echo "(waiting for the database, try $i of 10)"; sleep 3; done
+applied=0
+for i in 1 2 3 4 5 6 7 8 9 10; do docker compose exec -T app node scripts/apply-schema.mjs && { applied=1; break; }; echo "(waiting for the database, try $i of 10)"; sleep 3; done
+[ "$applied" -eq 1 ] || die "The database setup failed. Nothing was lost. Send me the lines above."
 
 ip=$(curl -fsS https://api.ipify.org 2>/dev/null || hostname -I | awk '{print $1}')
 dom=$(grep '^DOMAIN=' .env | cut -d= -f2-)

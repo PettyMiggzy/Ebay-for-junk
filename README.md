@@ -24,8 +24,6 @@ All state is local to the browser (`localStorage`) and competing haulers are sim
 See `docs/BACKEND.md`. Schema in `db/schema.sql`, API in `api/`, tests with `npm test` (no external services needed).
 
 ## Not built yet (needs your accounts)
-- Real auth and database (Neon Postgres)
-- Payments for subscriptions on the web (Stripe)
 - Text alerts and bid-by-text/phone (Twilio; needs 10DLC or toll-free verification)
 - Map tiles use OpenStreetMap for the demo; use a paid provider for production traffic
 
