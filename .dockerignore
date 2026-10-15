@@ -9,3 +9,7 @@ build-server
 brand
 app-assets
 demo-data
+android
+ios
+assets
+capacitor.config.ts
