@@ -90,7 +90,7 @@ function AccountForm() {
       {p.role === 'hauler' && !p.guest && rank >= tierRank('hauler') && (
         <div className="card form">
           <b className="stencil">Where you work</b>
-          <p className="dim sm">Home city: {metroById(p.metroId).city}, up to {Math.min(p.radius, maxRadius)} miles. Add up to {4 - areas.length > 0 ? 4 - areas.length : 0} more cities in {metroById(p.metroId).region}. You get job alerts and can bid in each one. You can change this list once every 30 days.</p>
+          <p className="dim sm">Home city: {metroById(p.metroId).city}, up to {Math.min(p.radius, maxRadius)} miles. Add up to {Math.max(0, (p.areaLimit ?? 5) - 1 - areas.length)} more cities in {metroById(p.metroId).region}. You get job alerts and can bid in each one. You can change this list once every 30 days.</p>
           {areas.map((a) => (
             <div className="row between gap" key={a.metroId}>
               <span>{metroById(a.metroId).city}</span>
@@ -102,7 +102,7 @@ function AccountForm() {
               </span>
             </div>
           ))}
-          {areas.length < 4 && (
+          {areas.length < (p.areaLimit ?? 5) - 1 && (
             <div className="stack">
               <CityPicker value={newCity || p.metroId} onChange={(id) => setNewCity(id)} label="Add a city" />
               <button type="button" className="btn ghost" disabled={!newCity || newCity === p.metroId || areas.some((a) => a.metroId === newCity)} onClick={() => { setAreas((x) => [...x, { metroId: newCity, radius: Math.min(25, maxRadius) }]); setNewCity('') }}>Add this city</button>

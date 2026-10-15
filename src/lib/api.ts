@@ -80,6 +80,7 @@ export const market = {
   areas: (areas: { metro_id: string; radius_mi: number }[]) => call('/me/areas', 'PUT', { areas }),
   channel: (channel: 'email' | 'sms', enabled: boolean, address: string) => call('/me/channels', 'PUT', { channel, enabled, address, consent_text: ALERT_TEXT }),
   addSearch: (b: Record<string, unknown>) => call('/me/searches', 'POST', b),
+  searchAlerts: (id: string, alerts: boolean) => call(`/me/searches/${encodeURIComponent(id)}`, 'PUT', { alerts }),
   removeSearch: (id: string) => call(`/me/searches/${encodeURIComponent(id)}`, 'DELETE'),
   post: (b: Record<string, unknown>) => call<{ listing: { id: string } }>('/listings', 'POST', b),
 }

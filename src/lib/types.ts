@@ -131,6 +131,8 @@ export interface SavedSearch {
   cat: string
   metroId: string
   radius: number
+  /** email me new matching jobs */
+  alerts?: boolean
 }
 
 export interface Profile {
@@ -142,6 +144,8 @@ export interface Profile {
   pub: PublicProfile
   /** extra cities a hauler works around (home city not included) */
   areas?: { metroId: string; radius: number }[]
+  /** most cities (home included) this account may work in */
+  areaLimit?: number
   /** practice mode: this account may try paying while paid plans are closed for everyone else */
   billingTester?: boolean
   /** a live paid subscription, if any (connected mode) */

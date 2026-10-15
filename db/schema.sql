@@ -335,8 +335,11 @@ create table if not exists jj.service_areas (
   radius_mi int not null check (radius_mi between 5 and 3000),
   primary key (account_id, metro_id)
 );
--- Cities per hauler counting the home city. Everyone gets 5 during the free launch; paid plans can raise it later.
-create or replace function jj.area_limit() returns int language sql immutable as $$ select 5 $$;
+-- Cities per hauler counting the home city. Everyone gets 5 during the free launch. After it: Hauler 3, Pro 10, Crew 25 (my starting numbers; change them here).
+drop function if exists jj.area_limit();
+create or replace function jj.area_limit(p_tier text) returns int language sql stable as $$
+  select case when jj.launch_free() then 5 else case jj.effective_tier(p_tier) when 'crew' then 25 when 'pro' then 10 when 'hauler' then 3 else 1 end end
+$$;
 
 -- Is a point inside the home radius or any extra city's radius? Each radius is capped by the plan.
 create or replace function jj.in_service_area(h jj.accounts, p_lat double precision, p_lng double precision) returns boolean language sql stable as $$
@@ -405,6 +408,7 @@ begin
     insert into jj.listing_photos (listing_id, url, position) values (l.id, p_photos[i], i - 1);
   end loop;
   perform jj._notify_new_job(l);
+  perform jj._notify_saved_searches(l);
   return l;
 end $$;
 
@@ -1157,7 +1161,7 @@ begin
   if not found then raise exception 'account_not_found'; end if;
   if a.role <> 'hauler' then raise exception 'not_hauler'; end if;
   if jsonb_typeof(p_areas) is distinct from 'array' then raise exception 'bad_area'; end if;
-  if jsonb_array_length(p_areas) > jj.area_limit() - 1 then raise exception 'too_many_areas'; end if;
+  if jsonb_array_length(p_areas) > jj.area_limit(a.tier) - 1 then raise exception 'too_many_areas'; end if;
   select * into hm from jj.metros where id = a.metro_id;
   cap := jj.tier_radius(jj.effective_tier(a.tier));
   for el in select * from jsonb_array_elements(p_areas) loop
@@ -1270,6 +1274,47 @@ create table if not exists jj.saved_searches (
   radius_mi int not null default 25 check (radius_mi between 5 and 3000),
   created_at timestamptz not null default now()
 );
+
+-- Saved-search alerts: a hauler turns on email alerts for a saved search (up to 5) and gets one email per new matching job.
+-- Free during the launch, a Pro feature after it. A job the hauler was already alerted about is not repeated.
+alter table jj.saved_searches add column if not exists alerts boolean not null default false;
+create or replace function jj.set_search_alerts(p_account uuid, p_search uuid, p_on boolean) returns void language plpgsql as $$
+declare a jj.accounts;
+begin
+  select * into a from jj.accounts where id = p_account;
+  if not found or a.role <> 'hauler' then raise exception 'not_hauler'; end if;
+  if not exists (select 1 from jj.saved_searches where id = p_search and account_id = p_account) then raise exception 'search_not_found'; end if;
+  if p_on then
+    if not (jj.launch_free() or jj.tier_rank(a.tier) >= 2) then raise exception 'channel_not_in_plan'; end if;
+    if (select count(*) from jj.saved_searches where account_id = p_account and alerts and id <> p_search) >= 5 then raise exception 'too_many_search_alerts'; end if;
+  end if;
+  update jj.saved_searches set alerts = p_on where id = p_search and account_id = p_account;
+end $$;
+
+create or replace function jj._notify_saved_searches(l jj.listings) returns int language plpgsql as $$
+declare s record; n int := 0; lm jj.metros; done uuid[] := '{}';
+begin
+  select * into lm from jj.metros where id = l.metro_id;
+  for s in
+    select ss.*, a.id as aid, a.tier as atier from jj.saved_searches ss
+      join jj.accounts a on a.id = ss.account_id
+      join jj.metros sm on sm.id = ss.metro_id
+     where ss.alerts and a.id <> l.owner_id and a.role = 'hauler' and a.strikes < 3 and a.job_alerts and a.deleted_at is null
+       and (jj.launch_free() or jj.tier_rank(a.tier) >= 2)
+       and (ss.category in ('', 'All') or ss.category = l.category)
+       and (ss.q = '' or l.title ilike '%' || replace(replace(replace(ss.q, '\', '\\'), '%', '\%'), '_', '\_') || '%' or l.description ilike '%' || replace(replace(replace(ss.q, '\', '\\'), '%', '\%'), '_', '\_') || '%')
+       and jj.miles(sm.lat, sm.lng, l.lat, l.lng) <= ss.radius_mi
+       and not exists (select 1 from jj.notification_queue q where q.account_id = a.id and q.kind in ('new_job', 'saved_search') and q.payload->>'listing_id' = l.id::text)
+       and (select count(*) from jj.notification_queue q where q.account_id = a.id and q.kind in ('new_job', 'saved_search') and q.created_at > now() - interval '24 hours') < 20
+  loop
+    continue when s.aid = any(done);   -- one email per hauler per job even if two of their searches match
+    done := done || s.aid;
+    perform jj._enqueue(s.aid, 'saved_search', jsonb_build_object('listing_id', l.id, 'title', l.title, 'price_cents', l.get_it_now_cents, 'city', lm.city, 'pickup_on', l.pickup_on, 'label', s.label));
+    n := n + 1;
+  end loop;
+  return n;
+end $$;
+
 create index if not exists saved_searches_account_idx on jj.saved_searches (account_id);
 
 create or replace function jj.add_search(p_account uuid, p_label text, p_q text, p_cat text, p_metro text, p_radius int)

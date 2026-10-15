@@ -622,3 +622,45 @@ test('extra service cities: bid and get alerts there, same state only, 4 at most
   assert.equal(((await svc.getMe(db, h)) as any).areas.length, 0)
   await pg.query("update jj.settings set value = '0' where key = 'launch_free'")
 })
+
+test('cities by plan after the free launch: Hauler 3, Pro 10, Crew 25, free 1; a downgrade keeps the list but blocks new changes beyond the plan', async () => {
+  const mkh = async (k: string, tier: string) => (await pg.query<{ id: string }>("insert into jj.accounts (email,name,role,tier,metro_id,radius_mi) values ($1,$2,'hauler',$3,'dal',25) returning id", [`${k}@t.dev`, k, tier])).rows[0].id
+  await pg.query("update jj.settings set value = '0' where key = 'launch_free'")
+  const lim = async (id: string) => ((await svc.getMe(db, id)) as any).area_limit
+  const hh = await mkh('lim_h', 'hauler'), pp = await mkh('lim_p', 'pro'), cc = await mkh('lim_c', 'crew'), ff = await mkh('lim_f', 'free')
+  assert.deepEqual([await lim(ff), await lim(hh), await lim(pp), await lim(cc)], [1, 3, 10, 25])
+  const cities = ['hou', 'aus']
+  assert.equal(await err(svc.setAreas(db, hh, { areas: cities.map((m) => ({ metro_id: m, radius_mi: 25 })) })), 'NO_ERROR', 'home plus two = 3')
+  await pg.query('update jj.accounts set areas_changed_at = null where id=$1', [hh])
+  assert.equal(await err(svc.setAreas(db, hh, { areas: ['hou', 'aus', 'sat'].map((m) => ({ metro_id: m, radius_mi: 25 })) })), 'too_many_areas')
+  assert.equal(await err(svc.setAreas(db, ff, { areas: [{ metro_id: 'hou', radius_mi: 25 }] })), 'too_many_areas', 'the free plan has only the home city')
+  await pg.query("update jj.settings set value = '1' where key = 'launch_free'")
+  assert.equal(await lim(ff), 5, 'during the free launch everyone gets 5')
+})
+
+test('saved-search alerts: matching jobs only, one email per job, owner never alerted, limits, plan rule after the launch', async () => {
+  await pg.query("update jj.settings set value = '1' where key = 'launch_free'")
+  const mkh = async (k: string, tier = 'hauler') => (await pg.query<{ id: string }>("insert into jj.accounts (email,name,role,tier,metro_id,radius_mi) values ($1,$2,'hauler',$3,'dal',25) returning id", [`${k}@t.dev`, k, tier])).rows[0].id
+  const h = await mkh('ss1'), h2 = await mkh('ss2', 'free')
+  for (const x of [h, h2]) await pg.query("insert into jj.channels (account_id, channel, address, enabled) values ($1,'email',$2,true)", [x, `${x}@t.dev`])
+  const add = async (acct: string, q: string, category: string, radius = 25) => ((await svc.addSearch(db, acct, { label: `s-${q}-${category}`, q, category, metro_id: 'dal', radius_mi: radius })) as any).id as string
+  const s1 = await add(h, 'couch', 'Furniture'), s2 = await add(h, '', 'All'), s3 = await add(h, 'piano', 'Other'), sFar = await add(h2, 'couch', 'All', 5)
+  for (const s of [s1, s2, s3]) await svc.setSearchAlerts(db, h, s, { alerts: true })
+  await svc.setSearchAlerts(db, h2, sFar, { alerts: true })
+  await pg.query('delete from jj.notification_queue')
+  const id = await mk({ title: 'Old couch alert test', category: 'Furniture' })
+  const rows = (await pg.query<any>("select account_id, kind from jj.notification_queue where payload->>'listing_id' = $1", [id])).rows
+  const forH = rows.filter((r: any) => r.account_id === h)
+  assert.equal(forH.filter((r: any) => r.kind === 'saved_search').length + forH.filter((r: any) => r.kind === 'new_job').length >= 1, true)
+  assert.equal(forH.length, 1, 'two matching searches (and the area alert) still make one email for the job')
+  const none = await mk({ title: 'Washer for the alert test', category: 'Appliances' })
+  assert.equal((await pg.query<any>("select count(*)::int n from jj.notification_queue where kind='saved_search' and payload->>'listing_id'=$1 and payload->>'label'='s-couch-Furniture'", [none])).rows[0].n, 0, 'category and words must match')
+  // alerts on a search that is not mine, by a customer, over the limit, after the launch on a free plan
+  assert.notEqual(await err(svc.setSearchAlerts(db, h2, s1, { alerts: true })), 'NO_ERROR')
+  assert.notEqual(await err(svc.setSearchAlerts(db, ids.owner, s1, { alerts: true })), 'NO_ERROR')
+  for (let i = 0; i < 2; i++) await svc.setSearchAlerts(db, h, await add(h, `w${i}`, 'All'), { alerts: true })
+  assert.equal(await err(svc.setSearchAlerts(db, h, await add(h, 'w9', 'All'), { alerts: true })), 'too_many_search_alerts')
+  await pg.query("update jj.settings set value = '0' where key = 'launch_free'")
+  assert.equal(await err(svc.setSearchAlerts(db, h2, await add(h2, 'x', 'All'), { alerts: true })), 'channel_not_in_plan', 'a Pro feature after the launch')
+  await pg.query("update jj.settings set value = '1' where key = 'launch_free'")
+})

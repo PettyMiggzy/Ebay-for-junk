@@ -207,13 +207,13 @@ export async function getMe(db: Db, id: string) {
     db.query(`select id, email, name, role, tier, metro_id, radius_mi, phone, strikes, company, industry, terms_version, last_visit, (auth_id is null or auth_id not like 'local:%' or email_verified_at is not null or not $2::boolean) as email_verified from jj.accounts where id = $1`, [id, emailEnabled()]),
     db.query('select channel, address, enabled from jj.channels where account_id = $1', [id]),
     db.query('select listing_id from jj.watchlist where account_id = $1 order by created_at desc', [id]),
-    db.query('select id, label, q, category, metro_id, radius_mi from jj.saved_searches where account_id = $1 order by created_at', [id]),
+    db.query('select id, label, q, category, metro_id, radius_mi, alerts from jj.saved_searches where account_id = $1 order by created_at', [id]),
     db.query('select bio, services, states, insured, licensed, fleet, (verified_at is not null) as verified from jj.hauler_profiles where account_id = $1', [id]),
     db.query('select metro_id, radius_mi from jj.service_areas where account_id = $1 order by metro_id', [id]),
     db.query("select tier, status, current_period_end from jj.subscriptions where account_id = $1 and status in ('active','trialing','past_due')", [id]),
   ])
   if (!acct[0]) throw new ApiError(404, 'account_not_found', 'Account not found.')
-  return { account: acct[0], channels, watching: watching.map((w) => w.listing_id), searches, hauler_profile: profile[0] ?? null, areas, subscription: subscription[0] ?? null, billing_test: (await import('./square.js')).isBillingTester(String((acct[0] as any)?.email ?? '')) }
+  return { account: acct[0], channels, watching: watching.map((w) => w.listing_id), searches, hauler_profile: profile[0] ?? null, areas, subscription: subscription[0] ?? null, area_limit: (await db.query<{ n: number }>('select jj.area_limit($1) as n', [(acct[0] as any)?.tier]))[0].n, billing_test: (await import('./square.js')).isBillingTester(String((acct[0] as any)?.email ?? '')) }
 }
 
 export async function setAreas(db: Db, id: string, b: Record<string, unknown>) {
@@ -296,6 +296,10 @@ export async function addSearch(db: Db, id: string, b: Record<string, unknown>) 
     id, label, typeof b.q === 'string' ? b.q : '', typeof b.category === 'string' ? b.category : 'All', typeof b.metro_id === 'string' ? b.metro_id : null, int(radius, 'Radius', 5, 3000),
   ])
   return rows[0]
+}
+export async function setSearchAlerts(db: Db, id: string, searchId: string, b: Record<string, unknown>) {
+  await db.query('select jj.set_search_alerts($1,$2,$3)', [id, searchId, b.alerts === true])
+  return { alerts: b.alerts === true }
 }
 export async function removeSearch(db: Db, id: string, searchId: string) {
   await db.query('delete from jj.saved_searches where id = $1 and account_id = $2', [searchId, id])

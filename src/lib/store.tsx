@@ -238,6 +238,7 @@ interface Ctx {
   toggleWatch: (id: string) => void
   saveSearch: (s: Omit<SavedSearch, 'id'>) => void
   removeSearch: (id: string) => void
+  toggleSearchAlerts: (id: string, on: boolean) => void
   markVisit: () => void
   saveDumpster: (d: DumpsterPage) => void
   submitLead: (l: Omit<Lead, 'id' | 'at'>) => void
@@ -291,10 +292,11 @@ function profileFromServer(me: any, prev: Profile | null): Profile {
     role: a.role as Role, tier, metroId: a.metro_id ?? 'dal', radius: a.radius_mi, phone: a.phone ?? '', strikes: a.strikes,
     pub: hp ? { bio: hp.bio, services: hp.services, states: hp.states, insured: hp.insured, licensed: hp.licensed, fleet: hp.fleet } : { bio: '', services: [], states: [], insured: false, licensed: false, fleet: '' },
     billingTester: me.billing_test === true,
+    areaLimit: typeof me.area_limit === 'number' ? me.area_limit : undefined,
     subscription: me.subscription ? { tier: me.subscription.tier, status: me.subscription.status } : undefined,
     areas: ((me.areas ?? []) as any[]).map((x) => ({ metroId: x.metro_id, radius: x.radius_mi })),
     saved: keep?.saved ?? [], watching: me.watching,
-    searches: (me.searches as any[]).map((x) => ({ id: x.id, label: x.label, q: x.q, cat: x.category ?? '', metroId: x.metro_id ?? a.metro_id ?? 'dal', radius: x.radius_mi ?? 25 })),
+    searches: (me.searches as any[]).map((x) => ({ id: x.id, label: x.label, q: x.q, cat: x.category ?? '', metroId: x.metro_id ?? a.metro_id ?? 'dal', radius: x.radius_mi ?? 25, alerts: x.alerts === true })),
     lastVisit: a.last_visit ? new Date(a.last_visit).getTime() : Date.now() - 6 * 3600000,
     terms: a.terms_version ? { at: Date.now(), v: a.terms_version } : undefined,
     channels: { email: ch('email'), sms: ch('sms') }, consent: keep?.consent ?? {},
@@ -490,6 +492,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
         dispatch({ t: 'profile', patch: { searches: [...p.searches, { ...q, id: uid() }] } })
         if (REMOTE) run(market.addSearch({ label: q.label, q: q.q, category: q.cat, metro_id: q.metroId, radius_mi: q.radius }))
         toast('Search saved. Alerts for new matches come with Pro (email) and Crew (text).', 'ok')
+      },
+      toggleSearchAlerts: (id, on) => {
+        if (REMOTE) {
+          dispatch({ t: 'profile', patch: { searches: sref.current.profile!.searches.map((x) => (x.id === id ? { ...x, alerts: on } : x)) } })
+          market.searchAlerts(id, on).then(() => toast(on ? 'We will email you new matches' : 'Alerts off for this search', 'ok')).catch((e) => { dispatch({ t: 'profile', patch: { searches: sref.current.profile!.searches.map((x) => (x.id === id ? { ...x, alerts: !on } : x)) } }); toast(e instanceof ApiFail ? e.message : 'Could not change that. Try again.', 'warn') })
+          return
+        }
+        dispatch({ t: 'profile', patch: { searches: sref.current.profile!.searches.map((x) => (x.id === id ? { ...x, alerts: on } : x)) } })
       },
       removeSearch: (id) => {
         dispatch({ t: 'profile', patch: { searches: sref.current.profile!.searches.filter((x) => x.id !== id) } })

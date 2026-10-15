@@ -50,7 +50,7 @@ test('config comes from the environment and is off when incomplete', () => {
 })
 
 test('every kind of notice has a subject, a link to the right page, and the reason you got it', () => {
-  for (const kind of ['new_job', 'outbid', 'won', 'new_bid', 'awarded', 'new_offer', 'offer_declined', 'quiet', 'digest', 'rated', 'job_reopened']) {
+  for (const kind of ['new_job', 'saved_search', 'outbid', 'won', 'new_bid', 'awarded', 'new_offer', 'offer_declined', 'quiet', 'digest', 'rated', 'job_reopened']) {
     const m = render(kind, { listing_id: 'abc', title: 'Old couch', amount_cents: 12000, price_cents: 20000, new_low_cents: 11000, city: 'Dallas', rating: 5, lowest: [{ amount_cents: 9000, hauler: 'Marcus' }] }, ENV)!
     assert.ok(m.subject.length > 3, kind); assert.match(m.text, /https:\/\/site\.test\/(job|my)\/abc/, kind); assert.match(m.text, /email alerts at Junk Junkies/, kind); assert.match(m.text, /1 Main St/, kind)
   }

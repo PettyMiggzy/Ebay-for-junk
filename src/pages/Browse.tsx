@@ -21,7 +21,7 @@ const TILES: { cat: string; label: string; photo: string }[] = [
 const PAGE = 12
 
 export default function Browse() {
-  const { state, profile, now, distance, inReach, maxRadius, setMetro, setRadius, saveSearch, removeSearch, markVisit } = useApp()
+  const { state, profile, now, distance, inReach, maxRadius, setMetro, setRadius, saveSearch, removeSearch, toggleSearchAlerts, markVisit } = useApp()
   useSeo('Browse junk removal jobs', 'Browse open junk removal and cleanup jobs near you and bid.', { noindex: true })
   const p = profile!
   const radius = Math.min(p.radius, maxRadius)
@@ -132,7 +132,7 @@ export default function Browse() {
         <div className="chips saved" aria-label="Saved searches">
           <span className="dim xs stencil">SAVED</span>
           {p.searches.map((s) => (
-            <span key={s.id} className="chip good sm"><button className="plain" onClick={() => apply(s)}>{s.label}</button><button className="plain x" onClick={() => removeSearch(s.id)} aria-label={`Remove saved search ${s.label}`}><Icon n="x" s={12} /></button></span>
+            <span key={s.id} className="chip good sm"><button className="plain" onClick={() => apply(s)}>{s.label}</button>{p.role === 'hauler' && <button className={`plain ${s.alerts ? 'on' : ''}`} aria-pressed={!!s.alerts} onClick={() => toggleSearchAlerts(s.id, !s.alerts)} title="Email me new matches">{s.alerts ? 'Alerts on' : 'Alert me'}</button>}<button className="plain x" onClick={() => removeSearch(s.id)} aria-label={`Remove saved search ${s.label}`}><Icon n="x" s={12} /></button></span>
           ))}
         </div>
       )}

@@ -71,6 +71,7 @@ export function render(kind: string, p: Record<string, any>, env: RenderEnv): { 
   let subject: string, body: string
   switch (kind) {
     case 'new_job': subject = `New job near you: ${t}`; body = `A new job was posted in ${clean(p.city, 40)}: "${t}". The customer's price is ${money(p.price_cents)}.${day(p.pickup_on)}\n\nSee it and bid: ${job}`; break
+    case 'saved_search': subject = `New match for "${clean(p.label, 50)}": ${t}`; body = `A new job matches your saved search "${clean(p.label, 50)}": "${t}" in ${clean(p.city, 40)}. The customer's price is ${money(p.price_cents)}.${day(p.pickup_on)}\n\nSee it and bid: ${job}`; break
     case 'outbid': subject = `You were outbid on ${t}`; body = `Someone bid ${money(p.new_low_cents)} on "${t}". Bid lower to get back in front.\n\n${job}`; break
     case 'won': subject = `You won: ${t}`; body = `You are hired for "${t}" at ${money(p.amount_cents)}. Open the job to see the customer's contact details and the pickup day.\n\n${job}`; break
     case 'new_bid': subject = `New bid on ${t}`; body = `A hauler bid ${money(p.amount_cents)} on "${t}".\n\nSee all bids and hire one: ${mine}`; break
