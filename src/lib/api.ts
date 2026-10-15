@@ -2,6 +2,7 @@
  * Client for the Junk Junkies server (the /api routes). The site only talks to it when built with VITE_REMOTE=1.
  * Without that it keeps running on the local demo data, so the preview and the ad video are not affected.
  */
+import { EMAIL_CONSENT } from './legal'
 export const REMOTE = import.meta.env?.VITE_REMOTE === '1'
 
 export type ServerAccount = { id: string; email: string; name: string; role: string }
@@ -51,8 +52,8 @@ export const auth = {
   logout: () => call<{ ok: boolean }>('/auth/logout', 'POST', {}),
 }
 
-/** Same wording the server stores when someone ticks the box at sign-up. It is saved with the consent record. */
-const ALERT_TEXT = 'Email me about my jobs and bids, quote requests, new jobs near me (if I bid on jobs), and changes to plans or pricing.'
+/** The wording shown beside the email box; the server stores it with the consent record. */
+const ALERT_TEXT = EMAIL_CONSENT
 const cents = (dollars: number) => Math.round(dollars * 100)
 export interface ServerAutoBid { listing_id: string; floor_cents: number; active: boolean; note: string | null; title: string; ends_at: string; low_cents: number | null; leading: boolean }
 export type ServerPriceGuide = { enough: false } | { enough: true; jobs: number; median_cents: number; low_cents: number; high_cents: number; category: string; city: string }

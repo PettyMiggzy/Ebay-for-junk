@@ -11,7 +11,7 @@ import nodemailer from 'nodemailer'
 import type { Db } from './db.js'
 
 export interface MailConfig { host: string; port: number; secure: boolean; user?: string; pass?: string; from: string }
-export interface Outgoing { to: string; subject: string; text: string; html?: string }
+export interface Outgoing { to: string; subject: string; text: string; html?: string; headers?: Record<string, string> }
 
 export function mailConfig(env: NodeJS.ProcessEnv = process.env): MailConfig | null {
   if (!env.SMTP_HOST || !env.MAIL_FROM) return null
@@ -23,7 +23,7 @@ export function mailConfig(env: NodeJS.ProcessEnv = process.env): MailConfig | n
 export function makeSender(c: MailConfig): (m: Outgoing) => Promise<void> {
   const t = nodemailer.createTransport({ host: c.host, port: c.port, secure: c.secure, auth: c.user ? { user: c.user, pass: c.pass } : undefined, connectionTimeout: 15000, socketTimeout: 30000 })
   return async (m) => {
-    await t.sendMail({ from: c.from, to: m.to, subject: m.subject, text: m.text, html: m.html })
+    await t.sendMail({ from: c.from, to: m.to, subject: m.subject, text: m.text, html: m.html, headers: m.headers })
   }
 }
 
@@ -34,7 +34,7 @@ const money = (cents: unknown) => {
 }
 const day = (iso: unknown) => (iso ? ` Pickup: ${clean(iso, 10)}.` : '')
 
-export interface RenderEnv { site: string; name: string; address?: string }
+export interface RenderEnv { site: string; name: string; address?: string; /** this person's one-click unsubscribe link */ unsub?: string }
 
 const esc = (v: string) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 const BUTTONS: [RegExp, string][] = [[/\/verify\?/, 'Confirm my email'], [/\/reset\?/, 'Choose a new password'], [/\/my\//, 'Open my job'], [/\/job\//, 'Open the job'], [/\/account\b/, 'Open my account']]
@@ -91,7 +91,7 @@ export function render(kind: string, p: Record<string, any>, env: RenderEnv): { 
     case 'adjustment_answer': subject = p.accepted ? `Price change accepted: ${t}` : `Price change declined: ${t}`; body = p.accepted ? `The customer accepted ${money(p.amount_cents)} for "${t}".\n\n${job}` : `The customer declined the new price on "${t}". You can still do the job at the hired price, or drop it with no strike.\n\n${job}`; break
     default: return null
   }
-  const foot = `\n\n--\nYou get this because you turned on email alerts at ${env.name}. Turn them off any time: ${env.site}/account${env.address ? `\n${env.name}, ${clean(env.address, 200)}` : ''}`
+  const foot = `\n\n--\nYou get this because you turned on email alerts at ${env.name}. ${env.unsub ? `Stop these emails with one tap: ${env.unsub}` : `Turn them off any time: ${env.site}/account`}${env.address ? `\n${env.name}, ${clean(env.address, 200)}` : ''}`
   return { subject: clean(subject, 150), text: body + foot }
 }
 
@@ -113,7 +113,7 @@ export async function drainOnce(db: Db, send: (m: Outgoing) => Promise<void>, en
     bulkOk = used < cap * 0.7
     otherOk = used < cap * 0.9
   }
-  const rows = await db.query<{ id: number; kind: string; payload: Record<string, any>; attempts: number; address: string | null }>(
+  const rows = await db.query<{ id: number; kind: string; payload: Record<string, any>; attempts: number; account_id: string; unsub_token: string; address: string | null }>(
     `with pick as (
        select id from jj.notification_queue where status = 'pending' and channel = 'email' and next_try <= now()
           and case when kind in ('new_job', 'saved_search') then $2::boolean else $3::boolean end
@@ -121,7 +121,7 @@ export async function drainOnce(db: Db, send: (m: Outgoing) => Promise<void>, en
      )
      update jj.notification_queue q set status = 'sending', claimed_at = now(), attempts = q.attempts + 1 from pick
       where q.id = pick.id
-  returning q.id, q.kind, q.payload, q.attempts,
+  returning q.id, q.kind, q.payload, q.attempts, q.account_id, jj.unsub_token(q.account_id) as unsub_token,
             -- an address nobody has confirmed gets nothing: someone could have signed up with another person's email
             (select ch.address from jj.channels ch join jj.accounts ac on ac.id = ch.account_id
               where ch.account_id = q.account_id and ch.channel = 'email' and ch.enabled
@@ -129,14 +129,15 @@ export async function drainOnce(db: Db, send: (m: Outgoing) => Promise<void>, en
     [limit, bulkOk, otherOk],
   )
   for (const row of rows) {
-    const msg = row.address ? render(row.kind, row.payload, env) : null
+    const unsub = env.site ? `${env.site}/api/unsubscribe?a=${row.account_id}&t=${row.unsub_token}` : undefined
+    const msg = row.address ? render(row.kind, row.payload, { ...env, unsub }) : null
     if (!row.address || !msg) {
       await db.query("update jj.notification_queue set status = 'failed', last_error = $2 where id = $1", [row.id, row.address ? 'no email for this kind' : 'email channel is off or the address is not confirmed'])
       r.skipped++
       continue
     }
     try {
-      await send({ to: row.address, ...msg, html: toHtml(msg.text, env) })
+      await send({ to: row.address, ...msg, html: toHtml(msg.text, env), ...(unsub ? { headers: { 'List-Unsubscribe': `<${unsub}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } } : {}) })
       await db.query("update jj.notification_queue set status = 'sent', sent_at = now(), last_error = null where id = $1", [row.id])
       r.sent++
     } catch (e) {

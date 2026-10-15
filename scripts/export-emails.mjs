@@ -11,7 +11,8 @@ if (!url) { console.error('Set DATABASE_URL first.'); process.exit(1) }
 const ssl = process.env.DATABASE_SSL === '1' ? { rejectUnauthorized: process.env.DATABASE_SSL_VERIFY !== '0' } : undefined
 const c = new pg.Client({ connectionString: url, ssl })
 await c.connect()
-const esc = (v) => { const s = String(v ?? ''); return /^[=+\-@]/.test(s) ? `"'${s.replace(/"/g, '""')}"` : /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s }  // a leading = + - @ is neutralised so a spreadsheet never runs it as a formula
+// Same rule as csvCell in api/_lib/service.ts: a leading = + - @ tab, carriage return, vertical tab or form feed is neutralised so a spreadsheet never runs a name as a formula; line breaks and quotes are quoted.
+const esc = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r\v\f]/.test(s)) s = "'" + s; return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s }
 try {
   const { rows } = await c.query(
     `select a.email, a.name, a.role, coalesce(m.city,'') city, coalesce(m.region,'') region, to_char(a.created_at,'YYYY-MM-DD') joined

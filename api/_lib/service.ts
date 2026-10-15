@@ -336,6 +336,7 @@ export async function updateMe(db: Db, id: string, b: Record<string, unknown>) {
 
 /** A hauler edits the public profile other people see. Rating, job counts and the Verified badge can never be set from here. */
 export async function updateHaulerProfile(db: Db, id: string, b: Record<string, unknown>) {
+  await requireVerified(db, id)   // a public profile needs a confirmed email, like posting and bidding
   const role = (await db.query<{ role: string }>('select role from jj.accounts where id = $1', [id]))[0]?.role
   if (role !== 'hauler') throw new ApiError(403, 'not_hauler', 'Only hauler accounts have a public hauler profile.')
   const list = (v: unknown, max: number, len: number) => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string').map((x) => x.trim().slice(0, len)).filter(Boolean))].slice(0, max) : [])
@@ -370,7 +371,7 @@ export async function addSearch(db: Db, id: string, b: Record<string, unknown>) 
 /** A spreadsheet cell that cannot run as a formula when opened in Excel or Sheets, and is quoted so commas and line breaks stay inside it. */
 export const csvCell = (v: unknown): string => {
   let s = v === null || v === undefined ? '' : String(v)
-  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s
+  if (/^[=+\-@\t\r\v\f]/.test(s)) s = "'" + s
   return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s
 }
 export async function jobsCsv(db: Db, id: string): Promise<string> {

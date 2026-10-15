@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import CityPicker from '../components/CityPicker'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ApiFail, auth, REMOTE } from '../lib/api'
-import { LEGAL_VERSION } from '../lib/legal'
+import { EMAIL_CONSENT, LEGAL_VERSION } from '../lib/legal'
 import { } from '../lib/data'
 import { useSeo } from '../lib/seo'
 import { useApp } from '../lib/store'
@@ -24,7 +24,7 @@ export default function SignIn() {
   const [role, setRole] = useState<'customer' | 'hauler' | 'commercial' | 'dumpster'>(['hauler', 'commercial', 'dumpster'].includes(sp.get('role') ?? '') ? (sp.get('role') as 'hauler') : 'customer')
   const [metro, setMetro] = useState('dal')
   const [radius, setRadius] = useState(25)
-  const [alerts, setAlerts] = useState(true)
+  const [alerts, setAlerts] = useState(false)   // express consent: the box starts empty
   const [agree, setAgree] = useState(false)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
@@ -97,7 +97,7 @@ export default function SignIn() {
         {mode !== 'forgot' && <label className="agree"><input type="checkbox" checked={showPw} onChange={(e) => setShowPw(e.target.checked)} /> <span>Show what I type</span></label>}
         {mode === 'up' && (
           <>
-            <label className="agree"><input type="checkbox" checked={alerts} onChange={(e) => setAlerts(e.target.checked)} /> <span>Email me about new jobs and bids. Free. You can turn it off any time.</span></label>
+            <label className="agree"><input type="checkbox" checked={alerts} onChange={(e) => setAlerts(e.target.checked)} /> <span>{EMAIL_CONSENT} <Link to="/privacy">Privacy Policy</Link></span></label>
             <label className="agree"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} required /> <span>I agree to the <Link to="/terms" target="_blank">Terms of Service</Link> and <Link to="/privacy" target="_blank">Privacy Policy</Link>.</span></label>
           </>
         )}

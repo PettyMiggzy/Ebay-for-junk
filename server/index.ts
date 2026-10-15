@@ -238,7 +238,7 @@ export async function createApp(opts: AppOptions = {}): Promise<Server & { stopJ
   const mc = opts.jobs ?? true ? mailConfig() : null
   if (mc) {
     const send = makeSender(mc)
-    const env = { site: (process.env.SITE_URL ?? '').replace(/\/$/, ''), name: process.env.SITE_NAME ?? 'Junk Junkies', address: process.env.MAIL_FOOTER_ADDRESS }
+    const env = { site: (process.env.SITE_URL ?? '').replace(/\/$/, ''), name: process.env.SITE_NAME ?? 'Junk Junkies', address: process.env.MAIL_FOOTER_ADDRESS || '6516 Tampa Lane, Indianapolis, IN 46241' }   // a postal address is required in marketing email; this is the one in the Terms
     let busy = false
     mailTimer = setInterval(() => {
       if (busy) return

@@ -296,6 +296,19 @@ create table if not exists jj.settings (
   updated_at timestamptz not null default now()
 );
 insert into jj.settings (key, value) values ('launch_free', '0'), ('subscriptions_start', ''), ('billing_open', '0'), ('billing_provider', 'square') on conflict (key) do nothing;
+-- One-click unsubscribe from alert emails: every email carries a link made from this secret and the account id, so no sign-in is needed.
+insert into jj.settings (key, value) values ('unsub_secret', md5(gen_random_uuid()::text || gen_random_uuid()::text)) on conflict (key) do nothing;
+create or replace function jj.unsub_token(p_account uuid) returns text language sql stable as $$
+  select encode(sha256(convert_to((select value from jj.settings where key = 'unsub_secret') || ':' || p_account::text, 'UTF8')), 'hex')
+$$;
+create or replace function jj.unsubscribe_email(p_account uuid, p_token text) returns boolean language plpgsql as $$
+begin
+  if p_token is null or p_token is distinct from jj.unsub_token(p_account) then return false; end if;
+  update jj.channels set enabled = false, updated_at = now() where account_id = p_account and channel = 'email';
+  insert into jj.consents (account_id, kind, granted, version, text_snapshot, source)
+    values (p_account, 'email', false, 'unsubscribe-link', 'Turned off with the unsubscribe link in an email', 'unsubscribe-link');
+  return true;
+end $$;
 create or replace function jj.launch_free() returns boolean language sql stable as $$
   select coalesce((select value = '1' from jj.settings where key = 'launch_free'), false)
 $$;

@@ -15,3 +15,14 @@ test('the terms cover what a marketplace needs: not a store, reports, no money h
   const t = read('../src/pages/Legal.tsx')
   for (const must of ['Junk Junkies is not a store', 'Reports and removal', 'We do not hold or move your money', 'After a job is hired', 'Free launch', 'firearms, ammunition', 'the customer has a limited time to choose', 'only if the customer accepts']) assert.ok(t.includes(must), must)
 })
+
+test('the email consent wording shown on the website is exactly what the server stores, and the sign-up box starts empty', async () => {
+  const site = read('../src/lib/legal.ts').match(/export const EMAIL_CONSENT =\s*'([^']+)'/)![1]
+  const { ALERT_CONSENT_TEXT } = await import('../api/_lib/localauth.js')
+  assert.equal(ALERT_CONSENT_TEXT, site)
+  assert.match(site, /Junk Junkies \(.+\d{5}\)/, 'names the sender and gives the postal address')
+  const signin = read('../src/pages/SignIn.tsx')
+  assert.match(signin, /const \[alerts, setAlerts\] = useState\(false\)/)
+  const address = read('../src/lib/legal.ts').match(/address: '([^']+)'/)![1]
+  assert.match(read('../server/index.ts'), new RegExp(address.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), 'alert emails always carry the postal address')
+})

@@ -323,3 +323,23 @@ test('a hauler hired after the pickup day ended cannot be struck for it', async 
   await svc.jobOutcome(db, ids.latehaul, id, { action: 'hauler_cancel' })
   assert.equal(await strikes(), 0, 'dropping a job that was hired after its day is free')
 })
+
+test('the mailing-list export script neutralises formulas hidden behind tabs, carriage returns and vertical tabs', async () => {
+  const { readFileSync } = await import('node:fs')
+  const src = readFileSync(new URL('../scripts/export-emails.mjs', import.meta.url), 'utf8')
+  const esc = new Function(`${src.match(/const esc = [^\n]+/)![0]}; return esc`)() as (v: unknown) => string
+  for (const evil of ['=SUM(1)', '+1', '-1', '@x', '\t=HYPERLINK("http://e")', '\r=cmd', '\v+SUM(1)', 'x\r=cmd|calc']) {
+    const out = esc(evil)
+    assert.ok(!/^[=+\-@\t\r\v\f]/.test(out.replace(/^"/, '')), `${JSON.stringify(evil)} -> ${JSON.stringify(out)}`)
+    assert.ok(!/\r/.test(out) || out.startsWith('"'), 'a bare carriage return must be inside quotes')
+  }
+})
+
+test('an unconfirmed hauler cannot publish a public profile (when email confirmation is on)', async () => {
+  await acct('unconf', 'hauler')
+  await pg.query("update jj.accounts set email_verified_at = null, auth_id = 'local:xyz' where id=$1", [ids.unconf])
+  process.env.SMTP_HOST = 'smtp.test'; process.env.MAIL_FROM = 'a@test'
+  try {
+    assert.equal(await err(svc.updateHaulerProfile(db, ids.unconf, { bio: 'Call 555-0100 http://scam.example' })), 'Confirm your email address first. We sent you a link when you signed up.')
+  } finally { delete process.env.SMTP_HOST; delete process.env.MAIL_FROM }
+})

@@ -18,7 +18,7 @@ import { plainText } from './http.js'
 
 export const COOKIE = 'jj_session'
 /** The exact wording a person agrees to when they tick the email box at sign-up. It is stored with the consent record. */
-export const ALERT_CONSENT_TEXT = 'Email me about my jobs and bids, quote requests, new jobs near me (if I bid on jobs), and changes to plans or pricing.'
+export const ALERT_CONSENT_TEXT = 'I agree to receive email alerts from Junk Junkies (6516 Tampa Lane, Indianapolis, IN 46241) about new jobs and my bids. I can unsubscribe at any time with the link in any email or in my account settings.'   // identical to EMAIL_CONSENT in src/lib/legal.ts (tests/legal.test.ts checks)
 const SESSION_DAYS = 30
 const MAX_SESSIONS = 10
 const SCRYPT = { N: 32768, r: 8, p: 1, keylen: 32, maxmem: 96 * 1024 * 1024 }

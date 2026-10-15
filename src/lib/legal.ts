@@ -11,7 +11,7 @@ export const SMS_CONSENT =
 export const SMS_FINE_PRINT = 'Mobile information is not shared with third parties or affiliates for marketing or promotional purposes.'
 
 export const EMAIL_CONSENT =
-  'I agree to receive email alerts from Junk Junkies about new jobs and my bids. I can unsubscribe at any time using the link in any email or in my account settings.'
+  'I agree to receive email alerts from Junk Junkies (6516 Tampa Lane, Indianapolis, IN 46241) about new jobs and my bids. I can unsubscribe at any time with the link in any email or in my account settings.'
 
 export const DISCLAIMER =
   'Junk Junkies only connects people who need things hauled with independent haulers. We do not verify licenses, insurance, identity or background, and we do not employ, supervise or guarantee any hauler. It is up to you to confirm credentials and agree on price and details before work starts.'
