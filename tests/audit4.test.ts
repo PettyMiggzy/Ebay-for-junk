@@ -266,12 +266,12 @@ test('names cannot contain text-direction overrides or zero-width characters', a
 })
 
 test('the owner gets an email when something is reported', async () => {
-  await acct('rep1', 'customer'); await acct('tgt', 'hauler'); await svc.updateHaulerProfile(db, ids.tgt, { bio: 'x' })
+  await acct('reporterX', 'customer'); await acct('targetX', 'hauler'); await svc.updateHaulerProfile(db, ids.targetX, { bio: 'x' })
   process.env.SUPPORT_EMAIL = 'owner@example.com'
   try {
     const id = await mk('cust')
-    await svc.reportListing(db, ids.rep1, id, { reason: 'scam', note: 'looks fake' })
-    await svc.reportAccount(db, ids.rep1, 'hauler', ids.tgt, { reason: 'other' })
+    await svc.reportListing(db, ids.reporterX, id, { reason: 'scam', note: 'looks fake' })
+    await svc.reportAccount(db, ids.reporterX, 'hauler', ids.targetX, { reason: 'other' })
     const mails = (await pg.query<any>("select subject, body from jj.system_mail where to_email='owner@example.com' order by id")).rows
     assert.equal(mails.length, 2)
     assert.match(mails[0].body, /looks fake/)
