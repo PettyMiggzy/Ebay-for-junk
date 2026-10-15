@@ -1,4 +1,5 @@
 import SafetyActions from '../components/SafetyActions'
+import { IS_NATIVE_APP } from '../lib/launch'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { DEMO } from '../lib/demo'
@@ -60,7 +61,7 @@ export default function Dumpsters() {
     <div>
       <h1 className="stencil title">Dumpster rentals</h1>
       <p className="dim">Find a roll-off dumpster company near you, compare sizes and prices, and request a quote. Rental companies get their own page on Junk Junkies. It is free while we launch, and companies that give Junk Junkies customers a discount (10% or more) show their phone number and a green badge.</p>
-      <div className="row gap wrap"><Link className="btn" to={profile?.guest ? '/join' : '/account'}>List your dumpster company · free</Link><Link className="btn ghost" to="/pricing">See pricing</Link></div>
+      <div className="row gap wrap"><Link className="btn" to={profile?.guest ? '/join' : '/account'}>List your dumpster company · free</Link>{!IS_NATIVE_APP && <Link className="btn ghost" to="/pricing">See pricing</Link>}</div>
       <Stripe />
       <div className="filters four">
         <label className="fl">City<select value={metro} onChange={(e) => setMetro(e.target.value)}><option value="">All cities</option>{metros.map((m) => <option key={m.id} value={m.id}>{m.city}, {m.region}</option>)}</select></label>

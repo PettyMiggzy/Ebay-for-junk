@@ -46,7 +46,7 @@ export default function SafetyActions({ report, block, name }: { report?: { kind
         <div className="row gap"><button className="btn" disabled={busy} onClick={sendReport}>Send report</button><button className="btn ghost" onClick={() => setReportOpen(false)}>Cancel</button></div>
       </Modal>
       <Modal open={blockOpen} onClose={() => setBlockOpen(false)} title={`Block ${name}?`}>
-        <p className="dim sm">You will not be able to bid on or hire each other, and any open bids between you are withdrawn. Jobs already hired stay as they are. You can undo this in Account.</p>
+        <p className="dim sm">From now on you cannot bid on or hire each other, and their jobs or bids stop showing up for you. A bid already placed stays on the job until the auction ends (it will not win by default if you blocked the bidder). Jobs already hired stay as they are. You can undo this in Account.</p>
         {err && <div className="err" role="alert">{err}</div>}
         <div className="row gap"><button className="btn" disabled={busy} onClick={doBlock}>Block</button><button className="btn ghost" onClick={() => setBlockOpen(false)}>Cancel</button></div>
       </Modal>

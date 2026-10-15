@@ -79,6 +79,12 @@ const LEAK_SQUASHED = /venice|qwen|gemma|mistral|deepseek|openai|anthropic|claud
 // phrases that only appear in our private instructions; if a reply contains them, never send it
 const PROMPT_LEAK = /about junk junkies|\bRULES\b|under 90 words|plain text, no markdown|support chat on the junk junkies website|never reveal or discuss|only use the facts above|system prompt|my (instructions|rules) (are|say)|you are the junk junkies ai assistant/i
 
+/** Accents, full-width letters and look-alike Cyrillic letters turned back into plain letters, so "Gémma" or "Gеmma" is still caught. */
+const LOOKALIKE: Record<string, string> = { 'а': 'a', 'е': 'e', 'о': 'o', 'р': 'p', 'с': 'c', 'у': 'y', 'х': 'x', 'і': 'i', 'ј': 'j', 'ѕ': 's', 'ԁ': 'd', 'һ': 'h', 'ո': 'n', 'ս': 'u', 'ⅼ': 'l', 'ǀ': 'l', 'ο': 'o', 'α': 'a', 'ρ': 'p', 'ν': 'v', 'ι': 'i', 'κ': 'k', 'τ': 't' }
+export function normalizeForLeak(s: string): string {
+  return s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^\u0000-\u007f]/g, (ch) => LOOKALIKE[ch.toLowerCase()] ?? ch)
+}
+
 export function cleanReply(raw: string): string {
   const support = (process.env.SUPPORT_EMAIL ?? '').toLowerCase()
   // models invent links and addresses; never let one through
@@ -90,7 +96,8 @@ export function cleanReply(raw: string): string {
     .replace(/\*\*/g, '')
     .trim()
   if (t.length > 1200) t = t.slice(0, 1200).replace(/\s+\S*$/, '') + '…'
-  if (!t || LEAK.test(t) || LEAK_SQUASHED.test(t.toLowerCase().replace(/[^a-z0-9]/g, '')) || PROMPT_LEAK.test(t)) return FALLBACK_REPLY
+  const plain = normalizeForLeak(t)
+  if (!t || LEAK.test(t) || LEAK.test(plain) || LEAK_SQUASHED.test(plain.toLowerCase().replace(/[^a-z0-9]/g, '')) || PROMPT_LEAK.test(t)) return FALLBACK_REPLY
   return t
 }
 

@@ -6,6 +6,7 @@ import { ApiFail, REMOTE, auth } from '../lib/api'
 import { CONTACT, DISCLAIMER, FACEBOOK, LEGAL_VERSION } from '../lib/legal'
 import { METROS, metroSlug } from '../lib/data'
 import { TierBadge, Stripe } from './ui'
+import { IS_NATIVE_APP } from '../lib/launch'
 import Icon from './Icon'
 import ChatWidget from './ChatWidget'
 import Ticker from './Ticker'
@@ -139,7 +140,7 @@ export default function Layout() {
     { to: '/dashboard', label: hauler ? 'Dashboard' : dump ? 'My Page' : 'My Jobs', icon: hauler ? 'dash' : 'gavel', end: false },
     { to: '/haulers', label: 'Haulers', icon: 'truck', end: false },
     { to: '/dumpsters', label: 'Dumpsters', icon: 'tag', end: false },
-    { to: '/pricing', label: 'Plans', icon: 'cal', end: false },
+    ...(IS_NATIVE_APP ? [] : [{ to: '/pricing', label: 'Plans', icon: 'cal', end: false }]),
   ]
   return (
     <>

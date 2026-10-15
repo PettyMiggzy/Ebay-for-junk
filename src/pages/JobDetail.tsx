@@ -54,6 +54,7 @@ export default function JobDetail() {
   const suggest = [...new Set([top, top - 10, top - 25])].filter((v) => v >= l.floor && v < price)
 
   const submit = () => {
+    if (!amt.trim()) return setErr('Enter your bid, or tap one of the amounts below.')
     const r = placeBid(l.id, Number(amt))
     setErr(r.error ?? '')
     if (r.ok) setAmt('')

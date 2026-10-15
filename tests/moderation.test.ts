@@ -70,10 +70,11 @@ test('blocking: nobody can bid across a block in either direction, bids are with
   await pg.query("update jj.accounts set email_verified_at=now()")
   const l = (await svc.createListing(db, ids.cust, base)) as any
   const l2 = (await svc.createListing(db, ids.cust2, base)) as any
-  await svc.placeBid(db, ids.target, l.id, 25000)
-  await svc.placeBid(db, ids.other, l.id, 24000)
+  await svc.placeBid(db, ids.other, l.id, 26000)
+  await svc.placeBid(db, ids.target, l.id, 25000)                                       // the lowest bid
   await svc.blockPerson(db, ids.cust, { account_id: ids.target })
-  assert.deepEqual(((await pg.query<any>('select hauler_id from jj.bids where listing_id=$1', [l.id])).rows).map((r: any) => r.hauler_id), [ids.other], 'the blocked hauler\'s bid is gone')
+  assert.equal((await pg.query<any>('select count(*)::int n from jj.bids where listing_id=$1', [l.id])).rows[0].n, 2, 'bids stay: blocking is not a way to withdraw them')
+  assert.equal(await err(svc.cancelListing(db, ids.cust, l.id)), 'listing_has_bids')
   assert.equal(await err(svc.placeBid(db, ids.target, l.id, 20000)), 'user_blocked')
   assert.equal(await err(svc.buyNow(db, ids.target, (await svc.createListing(db, ids.cust, base) as any).id)), 'user_blocked')
   assert.equal(await err(svc.setAutoBid(db, ids.target, l.id, { floor_cents: 15000 })), 'user_blocked')
@@ -89,11 +90,18 @@ test('blocking: nobody can bid across a block in either direction, bids are with
   assert.equal((await pg.query<any>('select count(*)::int n from jj.bids where listing_id=$1 and hauler_id=$2', [l2.id, ids.other])).rows[0].n, 1, 'a hauler cannot withdraw a bid by blocking')
   assert.equal(await err(svc.cancelListing(db, ids.cust2, l2.id)), 'listing_has_bids')
   assert.ok((await seen('target')).includes(l2.id), 'unblocked people still see it')
-  assert.ok(!(await seen('target')).includes(l.id), 'the blocked hauler no longer sees the blocker\'s new jobs')
+  const l3 = (await svc.createListing(db, ids.cust, base)) as any
+  assert.ok(!(await seen('target')).includes(l3.id), 'the blocked hauler no longer sees the blocker\'s new jobs')
+  // the blocked hauler's bid cannot win by default: the next bid wins when the customer does not choose
+  await pg.query("update jj.listings set ends_at = now() - interval '1 minute' where id=$1", [l.id])
+  await svc.closeExpired(db)
+  await pg.query("update jj.listings set pick_until = now() - interval '1 minute' where id=$1", [l.id])
+  await svc.closeExpired(db)
+  assert.equal((await pg.query<any>('select hauler_id from jj.awards where listing_id=$1', [l.id])).rows[0].hauler_id, ids.other)
   // list and undo
   assert.deepEqual(((await svc.listBlocks(db, ids.cust)) as any[]).map((b) => b.id), [ids.target])
   await svc.unblockPerson(db, ids.cust, ids.target)
-  assert.equal(await err(svc.placeBid(db, ids.target, l.id, 20000)), 'NO_ERROR')
+  assert.equal(await err(svc.placeBid(db, ids.target, (await svc.createListing(db, ids.cust, base) as any).id, 20000)), 'NO_ERROR')
 })
 
 test('block rules: not yourself, real people only, nobody else can undo it', async () => {

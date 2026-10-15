@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { IS_NATIVE_APP } from '../lib/launch'
 import CityPicker from '../components/CityPicker'
 import { Link, useNavigate } from 'react-router-dom'
 import {SIZES, suggestedPrice } from '../lib/data'
@@ -41,7 +42,7 @@ export default function GetBids() {
         <h2 className="stencil">What haulers usually charge</h2>
         <p className="dim">Going rates, so you know what to expect. Haulers set their own prices and bids decide the final price.</p>
         <ul className="feat">{SIZES.map((s) => <li key={s}>{s}: about {money(suggestedPrice(s, 'Furniture', 'Curbside'))}</li>)}</ul>
-        <p className="dim sm">Some items cost extra at the dump, like fridges, A/C units, tires and mattresses. You can tick them when you post so haulers price them in. <Link to="/pricing">Hauling for a living? See hauler plans.</Link></p>
+        <p className="dim sm">Some items cost extra at the dump, like fridges, A/C units, tires and mattresses. You can tick them when you post so haulers price them in. {!IS_NATIVE_APP && <Link to="/pricing">Hauling for a living? See hauler plans.</Link>}</p>
       </section>
       <p className="dim xs">{DISCLAIMER}</p>
     </div>

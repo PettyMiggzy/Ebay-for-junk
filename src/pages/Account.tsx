@@ -79,7 +79,7 @@ function AccountForm() {
       <h1 className="stencil title">Account</h1>
       {p.guest && <div className="card form"><b className="stencil">You are previewing as a guest</b><p className="dim sm">{REMOTE ? 'Browsing works without an account. Create a free one to post jobs, bid, and save your name, city and alert choices.' : 'Everything works without an account while we build. Create one to save your name, city and alert choices.'}</p><Link className="btn" to="/join">Create an account</Link></div>}
       <div className="card form">
-        <div className="row between"><b>{p.name}</b><TierBadge tier={p.tier} /></div>
+        <div className="row between"><b>{p.name}</b>{p.role === 'hauler' && <TierBadge tier={p.tier} />}</div>
         {REMOTE && !p.guest && (p.subscription || p.tier !== 'free') && (BILLING_PROVIDER === 'stripe' && !IS_NATIVE_APP
           ? <button type="button" className="btn ghost" onClick={() => market.portal().then((r) => { window.location.href = r.url }).catch((e) => toast((e as Error).message, 'warn'))}>Manage subscription or cancel</button>
           : <div className="row gap wrap">
@@ -123,7 +123,7 @@ function AccountForm() {
         <>
           <h3 className="stencil">Public profile</h3>
           <div className="card form">
-            {p.tier === 'crew' ? <div className="status ok">Your profile is featured on the Recommended Haulers page.</div> : <p className="dim sm">Businesses can find you in the haulers directory. Crew members are featured at the top. <Link to="/pricing">See Crew</Link></p>}
+            {p.tier === 'crew' ? <div className="status ok">Your profile is featured on the Recommended Haulers page.</div> : <p className="dim sm">Businesses can find you in the haulers directory. Crew members are featured at the top. {!IS_NATIVE_APP && <Link to="/pricing">See Crew</Link>}</p>}
             <label>About your business<textarea rows={3} maxLength={300} value={pub.bio} onChange={(e) => setPub({ ...pub, bio: e.target.value })} placeholder="What you haul, how fast, what makes you the safe pick." /></label>
             <div><div className="stencil xs">SERVICES</div><div className="row wrap gap">{SERVICES.map((s) => <button type="button" key={s} className={`chip ${pub.services.includes(s) ? 'on' : ''}`} aria-pressed={pub.services.includes(s)} onClick={() => flip('services', s)}>{s}</button>)}</div></div>
             <div><div className="stencil xs">STATES AND PROVINCES YOU SERVE</div><div className="row wrap gap">{Object.entries(REGIONS).map(([k, v]) => <button type="button" key={k} className={`chip ${pub.states.includes(k) ? 'on' : ''}`} aria-pressed={pub.states.includes(k)} onClick={() => flip('states', k)}>{v}</button>)}</div></div>
@@ -131,7 +131,7 @@ function AccountForm() {
             {REMOTE && (
               <div>
                 <div className="stencil xs">PHOTOS OF YOUR WORK ({(pub.photos ?? []).length}/6)</div>
-                {!(LAUNCH_FREE || rank >= tierRank('pro')) ? <p className="dim sm"><Link to="/pricing">Work photos are a Pro feature.</Link></p> : (
+                {!(LAUNCH_FREE || rank >= tierRank('pro')) ? <p className="dim sm">{!IS_NATIVE_APP && <Link to="/pricing">Work photos are a Pro feature.</Link>}</p> : (
                   <>
                     <div className="wphotos">{(pub.photos ?? []).map((u) => <span key={u} className="wph"><img src={u} alt="Your work" width="96" height="96" /><button type="button" className="icon-btn" aria-label="Remove photo" onClick={() => setPub({ ...pub, photos: (pub.photos ?? []).filter((x) => x !== u) })}>×</button></span>)}</div>
                     {(pub.photos ?? []).length < 6 && <label className="btn ghost">Add a photo<input type="file" accept="image/*" hidden onChange={async (e) => {
@@ -278,7 +278,7 @@ function BlockedList() {
       {list.map((b) => (
         <div className="row between gap" key={b.id}>
           <span>{b.name}</span>
-          <button type="button" className="btn ghost" onClick={() => market.unblock(b.id).then(() => setList((x) => x.filter((y) => y.id !== b.id))).catch((e) => toast((e as Error).message, 'warn'))}>Unblock</button>
+          <button type="button" className="btn ghost" onClick={() => market.unblock(b.id).then(() => { setList((x) => x.filter((y) => y.id !== b.id)); toast(`Unblocked ${b.name}`, 'ok') }).catch((e) => toast((e as Error).message, 'warn'))}>Unblock</button>
         </div>
       ))}
     </div>

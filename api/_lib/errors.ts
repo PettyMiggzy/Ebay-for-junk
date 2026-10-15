@@ -72,7 +72,7 @@ const DB_ERRORS: Record<string, [number, string]> = {
   duplicate_request: [409, 'You already sent this company that request today.'],
   too_many_requests: [429, 'Too many quote requests today. Try again tomorrow.'],
   bad_date: [400, 'Pick a date from today to a year out.'],
-  open_jobs: [409, 'Finish or cancel your jobs in progress first, then you can delete your account.'],
+  open_jobs: [409, 'Finish or cancel your jobs in progress first, then you can delete your account. A job that has bids stays until its auction ends.'],
   subscription_active: [409, 'Cancel your plan first, then delete your account.'],
   confirm_required: [400, 'Type DELETE to confirm.'],
   search_not_found: [404, 'That saved search was not found.'],

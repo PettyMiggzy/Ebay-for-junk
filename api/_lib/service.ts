@@ -128,7 +128,7 @@ export async function jobOutcome(db: Db, accountId: string, listingId: string, b
   switch (b.action) {
     case 'complete': return { award: (await db.query('select * from jj.complete_job($1,$2,$3,$4)', [listingId, accountId, int(b.rating, 'Rating', 1, 5), typeof b.review === 'string' ? b.review.slice(0, 500) : null]))[0] }
     case 'no_show': return { listing: (await db.query('select * from jj.report_no_show($1,$2)', [listingId, accountId]))[0] }
-    case 'hauler_cancel': return { listing: (await db.query('select * from jj.hauler_cancel($1,$2)', [listingId, accountId]))[0] }
+    case 'hauler_cancel': { const { owner_id: _o, ...listing } = (await db.query<any>('select * from jj.hauler_cancel($1,$2)', [listingId, accountId]))[0]; return { listing } }   // the customer's account id stays private
     case 'customer_no_show': return { award: (await db.query('select * from jj.report_customer_no_show($1,$2)', [listingId, accountId]))[0] }
     case 'adjust_request': return { adjustment: (await db.query('select * from jj.request_adjustment($1,$2,$3,$4)', [listingId, accountId, int(b.amount_cents, 'New price', 1, 5000000), typeof b.note === 'string' ? b.note : '']))[0] }
     case 'adjust_answer':
@@ -178,7 +178,7 @@ export async function placeBid(db: Db, haulerId: string, listingId: string, amou
 /** Auto-bid: keep this hauler in the lead on one job, never below their floor. It places ordinary bids, so every bidding rule still applies. */
 export async function setAutoBid(db: Db, haulerId: string, listingId: string, b: Record<string, unknown>) {
   await requireVerified(db, haulerId)
-  const rows = await db.query('select * from jj.set_auto_bid($1,$2,$3)', [haulerId, listingId, int(b.floor_cents, 'Lowest price', 100, 500000)])
+  const rows = await db.query('select * from jj.set_auto_bid($1,$2,$3)', [haulerId, listingId, int(b.floor_cents, 'Lowest price (in cents)', 100, 500000)])
   return rows[0]
 }
 export async function removeAutoBid(db: Db, haulerId: string, listingId: string) {

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { IS_NATIVE_APP } from '../lib/launch'
 import CityPicker from '../components/CityPicker'
 import { Link } from 'react-router-dom'
 import {ANYWHERE, CATEGORIES, metroById } from '../lib/data'
@@ -188,8 +189,8 @@ export default function Browse() {
         <div className="grid">{list.slice(0, shown).map((l) => <ListingCard key={l.id} l={l} />)}</div>
       )}
       {list.length > shown && <button className="btn ghost lg more" onClick={() => setShown((n) => n + PAGE)}>Show {Math.min(PAGE, list.length - shown)} more ({list.length - shown} left)</button>}
-      {p.tier !== 'crew' && <p className="dim sm"><Icon n="pin" s={14} /> Showing jobs in {metro.region}. <Link to="/pricing">Crew</Link> works every state and province.</p>}
-      {p.tier === 'hauler' && <p className="dim sm"><Icon n="bolt" s={14} /> Pro sees every new job 15 minutes early and reaches 100 miles. <Link to="/pricing">See Pro</Link></p>}
+      {p.tier !== 'crew' && <p className="dim sm"><Icon n="pin" s={14} /> Showing jobs in {metro.region}.{!IS_NATIVE_APP && <> <Link to="/pricing">Crew</Link> works every state and province.</>}</p>}
+      {p.tier === 'hauler' && !IS_NATIVE_APP && <p className="dim sm"><Icon n="bolt" s={14} /> Pro sees every new job 15 minutes early and reaches 100 miles. {!IS_NATIVE_APP && <Link to="/pricing">See Pro</Link>}</p>}
     </div>
   )
 }

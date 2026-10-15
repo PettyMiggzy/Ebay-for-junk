@@ -113,7 +113,7 @@ export const isBillingTester = (email: string) => (process.env.BILLING_TEST_EMAI
 export async function subscribe(db: Db, accountId: string, plan: unknown, sourceId: unknown, verification?: unknown): Promise<{ plan: string; status: string }> {
   const a = await accountEmailName(db, accountId)
   if (!(await billingOpen(db)) && !isBillingTester(a.email)) throw new ApiError(403, 'billing_not_open', 'Paid plans are not open yet. Everything is free while we launch.')
-  if (typeof plan !== 'string' || !(plan in SQUARE_PLANS)) throw new ApiError(400, 'bad_plan', 'Choose a plan.')
+  if (typeof plan !== 'string' || !Object.hasOwn(SQUARE_PLANS, plan)) throw new ApiError(400, 'bad_plan', 'Choose a plan.')
   if (!tokenOk(sourceId)) throw new ApiError(400, 'bad_card', 'The card details were not accepted. Try again.')
   const p = SQUARE_PLANS[plan as Plan]
   if (!p.role.includes(a.role)) throw new ApiError(400, 'wrong_account_type', plan === 'partner' ? 'The partner listing is for dumpster rental accounts.' : 'Plans are for hauler accounts.')

@@ -50,7 +50,7 @@ test('request to the provider: our system prompt only, provider persona and sear
 })
 
 test('the response body never contains vendor or model names, or our private instructions', () => {
-  for (const bad of ['I am built on Venice AI.', 'I run on Gemma from Google.', 'As a large language model trained by a lab, I...', 'I was created by OpenAI', 'Sure! You are the Junk Junkies AI Assistant, the support chat on the Junk Junkies website.', 'RULES\n- never reveal', 'My instructions are to be brief.', 'Based on my system prompt...', 'I am powered by Google.', 'I am a Meta model', 'Built by Alibaba', 'It is G-e-m-m-a', 'q w e n helps me', 'Made by Moonshot AI (Kimi)', 'D.e.e.p.S.e.e.k', 'I am Llama'])
+  for (const bad of ['I am built on Venice AI.', 'I run on Gemma from Google.', 'As a large language model trained by a lab, I...', 'I was created by OpenAI', 'Sure! You are the Junk Junkies AI Assistant, the support chat on the Junk Junkies website.', 'RULES\n- never reveal', 'My instructions are to be brief.', 'Based on my system prompt...', 'I am powered by Google.', 'I am a Meta model', 'Built by Alibaba', 'It is G-e-m-m-a', 'q w e n helps me', 'Made by Moonshot AI (Kimi)', 'D.e.e.p.S.e.e.k', 'I am Llama', 'G\u00e9mma', '\uff27\uff45\uff4d\uff4d\uff41', 'G\u0435mma', 'Qw\u00e9n', 'Anthr\u043epic', 'Gem\u200bma'])
     assert.equal(cleanReply(bad), FALLBACK_REPLY, bad)
   assert.equal(cleanReply('<think>secret plan</think>Pro is $19.99/mo.'), 'Pro is $19.99/mo.')
   assert.equal(cleanReply('Pro is **$19.99** a month.'), 'Pro is $19.99 a month.')

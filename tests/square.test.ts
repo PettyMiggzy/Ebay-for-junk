@@ -181,8 +181,10 @@ test('two sign-ups racing for different plans: one plan is kept and the extra Sq
     assert.equal(ok, 1, 'exactly one of the two succeeds')
     const lost = results.find((r) => r.status === 'rejected') as PromiseRejectedResult
     assert.match(String(lost.reason?.message), /already have a plan/)
-    const cancels = calls.slice(before).filter((c) => /\/cancel$/.test(c.url))
-    assert.equal(cancels.length, 1, 'the loser was cancelled at Square, not left billing')
+    // either the second sign-up was stopped before Square (no extra subscription), or it reached Square and was cancelled: never left billing
+    const made = calls.slice(before).filter((c) => c.method === 'POST' && /\/v2\/subscriptions$/.test(c.url)).length
+    const cancels = calls.slice(before).filter((c) => /\/cancel$/.test(c.url)).length
+    assert.equal(cancels, made - 1, 'every extra Square subscription was cancelled')
     assert.equal((await pg.query<any>("select count(*)::int n from jj.subscriptions where account_id=$1 and status='active'", [ids.racer])).rows[0].n, 1)
   } finally { await open(false) }
 })

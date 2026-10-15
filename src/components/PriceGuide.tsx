@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ApiFail, market, type ServerPriceGuide } from '../lib/api'
-import { LAUNCH_FREE } from '../lib/launch'
+import { LAUNCH_FREE, IS_NATIVE_APP } from '../lib/launch'
 import { money } from '../lib/util'
 import { useApp } from '../lib/store'
 
@@ -17,7 +17,7 @@ export default function PriceGuide({ listingId }: { listingId: string }) {
     return () => { live = false }
   }, [listingId, allowed, profile?.id, profile?.role])
   if (!profile || profile.guest || profile.role !== 'hauler') return null
-  if (!allowed) return <Link className="link" to="/pricing">Price guide (what similar jobs hired for) is a Pro feature</Link>
+  if (!allowed) return IS_NATIVE_APP ? null : <Link className="link" to="/pricing">Price guide (what similar jobs hired for) is a Pro feature</Link>
   if (!g) return null
   if (!g.enough) return <div className="dim xs">Price guide: not enough finished jobs like this in this city yet.</div>
   return (

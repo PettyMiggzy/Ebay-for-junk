@@ -4,7 +4,7 @@ import { Link, useParams } from 'react-router-dom'
 import { useApp } from '../lib/store'
 import { OFFER_MIN_OVER, RAISE_MAX_MULT, pickupLabel, priceVerdict, suggestedPrice } from '../lib/data'
 import { ago, money } from '../lib/util'
-import { Countdown, Modal, ShareButton, Stars, Stripe, TierBadge } from '../components/ui'
+import { Countdown, Modal, ShareButton, Stars, Stripe, TierBadge, TopRatedBadge } from '../components/ui'
 import { DISCLAIMER } from '../lib/legal'
 import { CustomerHiredPanel } from '../components/HiredPanels'
 
@@ -96,7 +96,7 @@ export default function MyListing() {
           {bids.map((b, i) => (
             <div key={b.id} className={`card bidcard ${i === 0 ? 'best' : ''}`}>
               <div className="grow">
-                <div className="row gap wrap"><b>{b.haulerName}</b><TierBadge tier={b.tier} />{i === 0 && <span className="badge b-pro">LOWEST</span>}{choosing && i > 0 && i < 3 && <span className="badge">TOP 3</span>}</div>
+                <div className="row gap wrap"><b>{b.haulerName}</b><TierBadge tier={b.tier} />{b.topRated && <TopRatedBadge />}{i === 0 && <span className="badge b-pro">LOWEST</span>}{choosing && i > 0 && i < 3 && <span className="badge">TOP 3</span>}</div>
                 <div className="dim sm"><Stars v={b.rating} /> · {ago(now - b.at)}</div>
                 <SafetyActions block={{ account_id: b.haulerId }} name={b.haulerName} />
               </div>

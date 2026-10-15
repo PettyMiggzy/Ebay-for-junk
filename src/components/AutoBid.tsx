@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ApiFail, market, type ServerAutoBid } from '../lib/api'
-import { LAUNCH_FREE } from '../lib/launch'
+import { LAUNCH_FREE, IS_NATIVE_APP } from '../lib/launch'
 import { money } from '../lib/util'
 import { useApp } from '../lib/store'
 
@@ -26,11 +26,11 @@ export default function AutoBid({ listingId, next, bidCount }: { listingId: stri
   useEffect(() => { if (allowed) load() }, [load, allowed, bidCount])
 
   if (!profile || profile.guest) return null
-  if (!allowed) return <Link className="link" to="/pricing">Auto-bid (bid for me down to my lowest price) is a Pro feature</Link>
+  if (!allowed) return IS_NATIVE_APP ? null : <Link className="link" to="/pricing">Auto-bid (bid for me down to my lowest price) is a Pro feature</Link>
 
   const save = async () => {
     const n = Number(floor)
-    if (!Number.isFinite(n) || n < 1) { setErr('Enter the lowest price you would haul this for.'); return }
+    if (!Number.isFinite(n) || n < 1 || n > 5000) { setErr('Enter the lowest price you would haul this for, between $1 and $5,000.'); return }
     setBusy(true)
     try {
       await market.setAutoBid(listingId, n)

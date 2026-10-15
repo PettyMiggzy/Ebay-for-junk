@@ -2,10 +2,10 @@
 export function shrink(file: File): Promise<string> {
   return new Promise((res, rej) => {
     const r = new FileReader()
-    r.onerror = () => rej(new Error('read'))
+    r.onerror = () => rej(new Error('That photo could not be read. Try another.'))
     r.onload = () => {
       const img = new Image()
-      img.onerror = () => rej(new Error('img'))
+      img.onerror = () => rej(new Error('That file is not a photo we can use. Pick a JPG, PNG or WebP picture.'))
       img.onload = () => {
         const k = Math.min(1, 900 / Math.max(img.width, img.height))
         const c = document.createElement('canvas')

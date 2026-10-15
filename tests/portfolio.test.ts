@@ -110,7 +110,9 @@ test('work photos in the public list and profile; hidden when the plan ends (pai
     dir = (await svc.listHaulers(db, {})) as any[]
     assert.deepEqual(dir.find((h) => h.id === ids.pro).photos, [a], 'Pro keeps showing photos')
     assert.equal(dir.find((h) => h.id === ids.h2), undefined, 'a free account is not in the list when paid plans are on')
-    assert.equal(await err(profile('h2', [b])), 'portfolio_not_in_plan')
+    assert.equal(await err(profile('h2', [b])), 'NO_ERROR', 'saving the profile with the photos already there still works after the plan ends')
+    const fresh = await up('h2')
+    assert.equal(await err(profile('h2', [b, fresh])), 'portfolio_not_in_plan', 'adding a new picture needs the plan')
     assert.deepEqual((await profile('h2', [])).photos, [], 'clearing is always allowed')
     await pg.query("update jj.accounts set tier='hauler' where id=$1", [ids.h2])
     assert.equal(await err(profile('h2', [b])), 'portfolio_not_in_plan', 'the Hauler plan does not include it')

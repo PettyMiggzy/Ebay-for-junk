@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { IS_NATIVE_APP } from '../lib/launch'
 import { METROS, metroSlug } from '../lib/data'
 import { FAQ } from '../lib/faq'
 import { DISCLAIMER } from '../lib/legal'
@@ -22,7 +23,7 @@ export default function Landing() {
         <h2 className="stencil">Built for everyone who hauls or needs hauling</h2>
         <div className="grid3">
           <div className="card"><b className="stencil">Homeowners</b><p className="dim">Couches, appliances, yard waste, garage cleanouts. Free to post.</p></div>
-          <div className="card"><b className="stencil">Haulers</b><p className="dim">Bid on jobs near you, free during our launch. We never take a cut of the job. <Link to="/pricing">See plans</Link></p></div>
+          <div className="card"><b className="stencil">Haulers</b><p className="dim">Bid on jobs near you, free during our launch. We never take a cut of the job. {!IS_NATIVE_APP && <Link to="/pricing">See plans</Link>}</p></div>
           <div className="card"><b className="stencil">Businesses</b><p className="dim">Post-construction cleanup and recurring cleanouts, plus a directory of <Link to="/haulers">recommended haulers</Link> by state.</p></div>
           <div className="card"><b className="stencil">Dumpster companies</b><p className="dim">Get your own page with sizes, prices and quote requests. <Link to="/dumpsters">Dumpster rentals</Link></p></div>
           <div className="card"><b className="stencil">USA and Canada</b><p className="dim">Serving major metros on both sides of the border, and growing.</p></div>

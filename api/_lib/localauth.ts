@@ -195,6 +195,7 @@ export async function changePassword(db: Db, req: Request, accountId: string, b:
   await db.query('update jj.credentials set password_hash = $2, updated_at = now() where account_id = $1', [accountId, await hashPassword(next)])
   // every other device is signed out; this one gets a fresh session
   await db.query('delete from jj.sessions where account_id = $1', [accountId])
+  await db.query('delete from jj.push_tokens where account_id = $1', [accountId])      // a lost or stolen phone stops getting alerts too
   return newSession(db, accountId)
 }
 
@@ -212,7 +213,7 @@ export async function deleteMyAccount(db: Db, accountId: string, b: Record<strin
     throw new ApiError(401, 'invalid_credentials', 'Wrong password.')
   }
   // jobs in progress stop the deletion, so find out before the plan is cancelled
-  if ((await db.query<{ b: boolean }>('select jj.delete_blocked_by_jobs($1) as b', [accountId]))[0].b) throw new ApiError(409, 'open_jobs', 'Finish or cancel your jobs in progress first, then you can delete your account.')
+  if ((await db.query<{ b: boolean }>('select jj.delete_blocked_by_jobs($1) as b', [accountId]))[0].b) throw new ApiError(409, 'open_jobs', 'Finish or cancel your jobs in progress first, then you can delete your account. A job that has bids stays until its auction ends.')
   const live = (await db.query<{ provider: string }>("select provider from jj.subscriptions where account_id = $1 and status in ('active','trialing','past_due')", [accountId]))[0]
   if (live) {
     if (live.provider !== 'square') throw new ApiError(409, 'subscription_active', 'Cancel your plan first, then delete your account.')
@@ -307,6 +308,7 @@ export async function resetPassword(db: Db, req: Request, b: Record<string, unkn
   if (!used[0]) throw new ApiError(400, 'bad_link', 'That link has expired or was already used. Ask for a new one.')   // lost a race with a second click
   await db.query('update jj.credentials set password_hash = $2, updated_at = now() where account_id = $1', [t.account_id, await hashPassword(next)])
   await db.query('update jj.accounts set email_verified_at = coalesce(email_verified_at, now()) where id = $1', [t.account_id])   // they just proved they own the inbox
+  await db.query('delete from jj.push_tokens where account_id = $1', [t.account_id])
   await db.query('delete from jj.sessions where account_id = $1', [t.account_id])                                              // every device is signed out
   await db.query("update jj.email_tokens set used_at = now() where account_id = $1 and used_at is null", [t.account_id])
   return { token: await newSession(db, t.account_id) }

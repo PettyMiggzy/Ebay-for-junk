@@ -58,7 +58,7 @@ function siteUrl(): string {
 /** Start a Stripe Checkout for a plan. Refused while billing is closed, for the wrong kind of account, or unconfirmed email. */
 export async function startCheckout(db: Db, accountId: string, plan: unknown): Promise<{ url: string }> {
   if (!(await billingOpen(db))) throw new ApiError(403, 'billing_not_open', 'Paid plans are not open yet. Everything is free while we launch.')
-  if (typeof plan !== 'string' || !(plan in PLANS)) throw new ApiError(400, 'bad_plan', 'Choose a plan.')
+  if (typeof plan !== 'string' || !Object.hasOwn(PLANS, plan)) throw new ApiError(400, 'bad_plan', 'Choose a plan.')
   const p = PLANS[plan as Plan]
   const acct = (await db.query<{ email: string; role: string; name: string }>('select email, role, name from jj.accounts where id = $1', [accountId]))[0]
   if (!acct) throw new ApiError(404, 'account_not_found', 'Account not found.')

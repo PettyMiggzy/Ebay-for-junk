@@ -77,7 +77,8 @@ export async function clientView(db: Db, me: string | null) {
         special: l.special, pickupOn: l.pickup_on ? new Date(l.pickup_on).toISOString().slice(0, 10) : undefined,
         autoAccept: mine ? dollars(l.auto_accept_cents) : undefined, digest: mine ? l.digest : undefined,
         status: l.status,
-        winner: w ? { haulerId: w.hauler_id, haulerName: w.name, amount: dollars(w.amount_cents), at: ms(w.at), via: w.via, status: w.status, originalAmount: dollars(w.original_cents), rating: w.rating ?? undefined, review: w.review ?? undefined } : undefined,
+        // the customer's rating and review are private to them and the hired hauler
+        winner: w ? { haulerId: w.hauler_id, haulerName: w.name, amount: dollars(w.amount_cents), at: ms(w.at), via: w.via, status: w.status, originalAmount: dollars(w.original_cents), rating: mine || w.hauler_id === me ? w.rating ?? undefined : undefined, review: mine || w.hauler_id === me ? w.review ?? undefined : undefined } : undefined,
         // the person's own jobs carry their id so the screens know who owns them; everyone else's owner id stays private
         ownerId: mine ? me : 'other', ownerName: mine ? 'You' : w && me && w.hauler_id === me ? l.owner_name : 'Customer',   // a customer's name is shown only to the hauler who got the job
         commercial: l.commercial_company ? { company: l.commercial_company, recurring: l.recurrence ?? '' } : undefined,

@@ -60,7 +60,7 @@ test('a refused deletion does not cancel the paid plan first', async () => {
   await svc.acceptBid(db, ids.cust, id, b.id)                                  // hired: a job in progress
   await pg.query("insert into jj.subscriptions (account_id, tier, status, stripe_subscription_id, provider) values ($1,'pro','active','sub_x','square')", [ids.payer])
   await pg.query('insert into jj.credentials (account_id, password_hash) values ($1,$2)', [ids.payer, await hashPassword('a decent long password')])
-  assert.equal(await err(deleteMyAccount(db, ids.payer, { confirm: 'DELETE', password: 'a decent long password' })), 'Finish or cancel your jobs in progress first, then you can delete your account.')
+  assert.match(await err(deleteMyAccount(db, ids.payer, { confirm: 'DELETE', password: 'a decent long password' })), /jobs in progress first/)
   assert.equal((await pg.query<any>("select status from jj.subscriptions where account_id=$1", [ids.payer])).rows[0].status, 'active')
   assert.equal((await pg.query<any>('select tier from jj.accounts where id=$1', [ids.payer])).rows[0].tier, 'pro')
 })
@@ -136,4 +136,87 @@ test('dumpster page still saves after the plan ends when its pictures are unchan
     assert.equal(await err(svc.saveDumpster(db, ids.co2, page({ gallery: ['/uploads/' + name] }))), 'NO_ERROR')
     assert.equal(await err(svc.saveDumpster(db, ids.co2, page({ gallery: ['/uploads/' + name, '/uploads/' + name2] }))), 'gallery_not_in_plan')
   } finally { await free(true) }
+})
+
+test('the rating is a true average: lower ratings pull a perfect score down', async () => {
+  await acct('rated'); await acct('rc', 'customer')
+  const rate = async (stars: number) => {
+    const id = await mk('rc')
+    const b = (await svc.placeBid(db, ids.rated, id, 25000)) as any
+    await svc.acceptBid(db, ids.rc, id, b.id)
+    await svc.jobOutcome(db, ids.rc, id, { action: 'complete', rating: stars, review: 'ok' })
+  }
+  for (let i = 0; i < 12; i++) await rate(5)
+  for (let i = 0; i < 12; i++) await rate(4)
+  const r = (await pg.query<any>('select rating::float r from jj.hauler_profiles where account_id=$1', [ids.rated])).rows[0].r
+  assert.equal(r, 4.5)
+})
+
+test('waiting auto-bids answer again when the low bid disappears (the hired hauler drops out)', async () => {
+  await acct('ab1'); await acct('ab2'); await acct('ab3'); await acct('abc', 'customer')
+  const id = await mk('abc', { get_it_now_cents: 50000, pickup_on: new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10), hours: 72 })
+  await svc.placeBid(db, ids.ab2, id, 20000)
+  const mine = (await svc.placeBid(db, ids.ab1, id, 19000)) as any
+  await pg.query('insert into jj.auto_bids (listing_id, hauler_id, floor_cents) values ($1,$2,19000)', [id, ids.ab3])   // waiting: the next bid would be $185, under its floor
+  assert.equal((await pg.query<any>('select count(*)::int n from jj.bids where listing_id=$1 and hauler_id=$2', [id, ids.ab3])).rows[0].n, 0)
+  await svc.acceptBid(db, ids.abc, id, mine.id)
+  await svc.jobOutcome(db, ids.ab1, id, { action: 'hauler_cancel' })     // the job reopens without ab1's bid
+  assert.equal((await pg.query<any>('select count(*)::int n from jj.bids where listing_id=$1 and hauler_id=$2', [id, ids.ab3])).rows[0].n, 1, 'the waiting auto-bid answered')
+  assert.equal(((await pg.query<any>('select status from jj.listings where id=$1', [id])).rows[0]).status, 'open')
+})
+
+test('a report a moderator closed cannot be filed again to bring the page down a second time', async () => {
+  await acct('shady'); await svc.updateHaulerProfile(db, ids.shady, { bio: 'x' })
+  const reporters: string[] = []
+  for (let i = 0; i < 3; i++) { await acct('rep' + i, 'customer'); reporters.push('rep' + i) }
+  await pg.query("update jj.accounts set created_at = now() - interval '3 days'")
+  for (const r of reporters) await svc.reportAccount(db, ids[r], 'hauler', ids.shady, { reason: 'scam' })
+  assert.equal((await pg.query<any>('select hidden from jj.hauler_profiles where account_id=$1', [ids.shady])).rows[0].hidden, true)
+  await pg.query("update jj.hauler_profiles set hidden=false where account_id=$1", [ids.shady])
+  await pg.query("update jj.user_reports set status='dismissed' where target_id=$1", [ids.shady])        // the moderator looked and dismissed them
+  for (const r of reporters) await svc.reportAccount(db, ids[r], 'hauler', ids.shady, { reason: 'scam' })
+  assert.equal((await pg.query<any>('select hidden from jj.hauler_profiles where account_id=$1', [ids.shady])).rows[0].hidden, false, 'the same people cannot re-file')
+})
+
+test('blocked haulers get no job alerts for the blocker\'s jobs', async () => {
+  await acct('alerted'); await acct('blocker', 'customer')
+  await pg.query("insert into jj.channels (account_id, channel, address, enabled) values ($1,'email','alerted@t.dev',true)", [ids.alerted])
+  await svc.blockPerson(db, ids.blocker, { account_id: ids.alerted })
+  const id = await mk('blocker')
+  assert.equal((await pg.query<any>("select count(*)::int n from jj.notification_queue where account_id=$1 and kind='new_job' and payload->>'listing_id'=$2", [ids.alerted, id])).rows[0].n, 0)
+})
+
+test('a losing bidder cannot read the winner\'s private review', async () => {
+  await acct('win'); await acct('lose'); await acct('wc', 'customer')
+  const id = await mk('wc')
+  await svc.placeBid(db, ids.lose, id, 28000)
+  const b = (await svc.placeBid(db, ids.win, id, 25000)) as any
+  await svc.acceptBid(db, ids.wc, id, b.id)
+  await svc.jobOutcome(db, ids.wc, id, { action: 'complete', rating: 2, review: 'PRIVATE: arrived late' })
+  const seen = async (me: string) => JSON.stringify(((await clientView(db, me)) as any).listings.find((x: any) => x.id === id))
+  assert.doesNotMatch(await seen(ids.lose), /PRIVATE/)
+  assert.match(await seen(ids.win), /PRIVATE/)
+  assert.match(await seen(ids.wc), /PRIVATE/)
+})
+
+test('"outbid" alerts are limited to 5 an hour per job, plan names like "constructor" get a plain refusal, and saved-search categories are short', async () => {
+  await acct('ob1'); await acct('ob2'); await acct('obc', 'customer')
+  await pg.query("insert into jj.channels (account_id, channel, address, enabled) values ($1,'email','ob1@t.dev',true)", [ids.ob1])
+  const id = await mk('obc', { get_it_now_cents: 50000 })
+  await svc.setAutoBid(db, ids.ob1, id, { floor_cents: 20000 }); await svc.setAutoBid(db, ids.ob2, id, { floor_cents: 21000 })
+  assert.ok((await pg.query<any>("select count(*)::int n from jj.notification_queue where account_id=$1 and kind='outbid' and channel='email'", [ids.ob1])).rows[0].n <= 5)
+  const { subscribe } = await import('../api/_lib/square.js')
+  await pg.query("update jj.settings set value='1' where key='billing_open'")
+  for (const bad of ['constructor', '__proto__', 'toString']) assert.match(await err(subscribe(db, ids.ob1, bad, 'cnon:x')), /Choose a plan/)
+  await pg.query("update jj.settings set value='0' where key='billing_open'")
+  const s = (await svc.addSearch(db, ids.ob1, { label: 'x', category: 'y'.repeat(100000) })) as any
+  assert.ok(s.category.length <= 40)
+})
+
+test('old sent alerts are cleaned out, and the indexes that keep posting fast exist', async () => {
+  await pg.query("insert into jj.notification_queue (account_id, channel, kind, status, created_at) values ($1,'email','new_job','sent', now() - interval '90 days'), ($1,'email','new_job','pending', now() - interval '90 days')", [ids.h1])
+  await svc.closeExpired(db)
+  const rows = (await pg.query<any>("select status from jj.notification_queue where account_id=$1 and created_at < now() - interval '60 days'", [ids.h1])).rows
+  assert.deepEqual(rows.map((r: any) => r.status), ['pending'])
+  for (const idx of ['notification_queue_acct_kind_idx', 'listings_owner_idx']) assert.equal((await pg.query<any>("select count(*)::int n from pg_indexes where indexname=$1", [idx])).rows[0].n, 1, idx)
 })

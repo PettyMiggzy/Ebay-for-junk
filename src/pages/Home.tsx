@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { IS_NATIVE_APP } from '../lib/launch'
 import { FAQ } from '../lib/faq'
 import { useSeo } from '../lib/seo'
 import { useApp } from '../lib/store'
@@ -27,7 +28,7 @@ export default function Home() {
         <Link className="btn ghost lg" to="/haulers"><Icon n="truck" s={18} /> Recommended haulers</Link>
         <Link className="btn ghost lg" to="/dumpsters">Dumpster rentals</Link>
       </div>
-      <p className="center dim sm"><Link to="/pricing">See plans</Link> · <Link to="/join">Create an account (optional)</Link></p>
+      <p className="center dim sm">{!IS_NATIVE_APP && <Link to="/pricing">See plans</Link>} · <Link to="/join">Create an account (optional)</Link></p>
       <Landing />
     </div>
   )

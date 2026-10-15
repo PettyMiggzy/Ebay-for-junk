@@ -72,6 +72,7 @@ export function Modal({ open, onClose, title, children }: { open: boolean; onClo
 }
 
 export function Locked({ title, need, note }: { title: string; need: Tier; note?: string }) {
+  if (IS_NATIVE_APP) return null   // the apps never point at plans
   return (
     <Link to="/pricing" className="locked">
       <Icon n="lock" s={22} />
