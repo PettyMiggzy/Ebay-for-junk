@@ -1,6 +1,6 @@
 import SafetyActions from '../components/SafetyActions'
 import { useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, Navigate, useParams } from 'react-router-dom'
 import { useApp } from '../lib/store'
 import { OFFER_MIN_OVER, RAISE_MAX_MULT, pickupLabel, priceVerdict, suggestedPrice } from '../lib/data'
 import { ago, money } from '../lib/util'
@@ -10,7 +10,7 @@ import { CustomerHiredPanel } from '../components/HiredPanels'
 
 export default function MyListing() {
   const { id } = useParams()
-  const { state, now, acceptBid, answerOffer, raisePrice, cancelListing } = useApp()
+  const { state, profile, now, acceptBid, answerOffer, raisePrice, cancelListing } = useApp()
   const l = state.listings.find((x) => x.id === id)
   const [pick, setPick] = useState<string | null>(null)
   const [pickOffer, setPickOffer] = useState<string | null>(null)
@@ -20,11 +20,15 @@ export default function MyListing() {
   const [newPrice, setNewPrice] = useState('')
   const [raiseErr, setRaiseErr] = useState('')
   if (!l) return <div className="card empty"><h3 className="stencil">Listing not found</h3><Link className="btn" to="/dashboard">My jobs</Link></div>
+  // this page is for the person who posted the job; everyone else gets the normal job page
+  if (profile && l.ownerId !== profile.id) return <Navigate to={`/job/${l.id}`} replace />
+  if (!profile) return <Navigate to={`/job/${l.id}`} replace />
   const bids = [...l.bids].sort((a, b) => a.amount - b.amount)
   const chosen = bids.find((b) => b.id === pick)
   const offers = (l.offers ?? []).filter((o) => o.status === 'pending' || o.status === 'accepted').sort((a, b) => a.amount - b.amount)
   const chosenOffer = offers.find((o) => o.id === pickOffer)
   const open = l.status === 'open'
+  const expiredWithBids = l.status === 'expired' && l.bids.length > 0
   const choosing = l.status === 'choosing'
   const want = suggestedPrice(l.size, l.category, l.access)
   const quiet = open && !bids.length
@@ -89,6 +93,7 @@ export default function MyListing() {
           </div>
         </>
       )}
+      {expiredWithBids && <div className="status bad">This job ended without a hire: none of the bids could win by default. You can post it again.</div>}
       <h3 className="stencil">Incoming bids ({bids.length})</h3>
       {l.winner && <div className="status ok">{l.winner.via === 'auto' ? 'Auto-hired' : 'Awarded to'} {l.winner.haulerName} for {money(l.winner.amount)}{l.winner.via === 'auto' ? ' (they bid at or under your auto-hire price)' : ''}</div>}
       {bids.length === 0 ? <div className="card empty"><p className="dim">No bids yet. Haulers in your area are being alerted. Check back in a few minutes.</p></div> : (

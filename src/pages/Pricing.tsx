@@ -58,9 +58,9 @@ export default function Pricing() {
           return (
             <article key={t} className={`card tier ${t === 'pro' ? 'pop' : ''} ${t === cur ? 'cur' : ''}`}>
               {t === 'pro' && <span className="ribbon pop-r">MOST POPULAR</span>}
-              <h3 className="stencil">{T.name}</h3>
+              <h3 className="stencil">{launchFree && t === 'free' ? 'Founding Hauler' : T.name}</h3>
               <div className="price num">{T.price === 0 ? 'FREE' : `$${T.price}`}{T.price > 0 && <span className="dim sm">/mo</span>}</div>
-              <div className="dim sm">{T.blurb}</div>
+              <div className="dim sm">{launchFree && t === 'free' ? `Free while we launch. These perks end when paid plans start on ${subsStartLabel()}.` : T.blurb}</div>
               <ul className="feat">
                 {FEATURES.map((f) => {
                   // while the launch is free, a free account bids like a Hauler and gets the launch features

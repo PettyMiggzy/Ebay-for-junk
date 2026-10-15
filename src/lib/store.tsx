@@ -494,7 +494,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (p.searches.length >= 10) return toast('You can save up to 10 searches', 'warn')
         dispatch({ t: 'profile', patch: { searches: [...p.searches, { ...q, id: uid() }] } })
         if (REMOTE) run(market.addSearch({ label: q.label, q: q.q, category: q.cat, metro_id: q.metroId, radius_mi: q.radius }))
-        toast(LAUNCH_FREE ? 'Search saved. Turn on its alert to get an email for new matches.' : 'Search saved. Email alerts for new matches come with Pro.', 'ok')
+        toast(p.role !== 'hauler' ? 'Search saved.' : LAUNCH_FREE ? 'Search saved. Turn on its alert to get an email for new matches.' : 'Search saved. Email alerts for new matches come with Pro.', 'ok')
       },
       toggleSearchAlerts: (id, on) => {
         if (REMOTE) {
@@ -594,6 +594,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         const p = sref.current.profile
         const l = byId(id)
         if (!p || !l) return { ok: false, error: 'Listing not found' }
+        if (REMOTE && p.guest) return { ok: false, error: 'Sign in or create a free account to report a listing.' }
         if (l.ownerId === p.id) return { ok: false, error: 'You cannot report your own listing' }
         if (!['prohibited', 'scam', 'wrong_info', 'other'].includes(reason)) return { ok: false, error: 'Pick a reason for the report' }
         if ((p.reported ?? []).length >= 10) return { ok: false, error: 'You have sent a lot of reports. Try again tomorrow' }

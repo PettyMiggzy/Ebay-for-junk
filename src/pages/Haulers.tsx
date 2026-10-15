@@ -26,7 +26,7 @@ export function HaulerCard({ h }: { h: HaulerPublic }) {
         <div className="big-av">{initials(h.name)}</div>
         <div className="grow">
           <Link to={`/hauler/${h.id}`}><h3 className="ltitle">{h.name}</h3></Link>
-          <div className="dim sm"><Stars v={h.rating} n={h.reviews} /> · {h.jobs} jobs</div>
+          <div className="dim sm"><Stars v={h.rating} n={h.reviews} /> · {h.jobs} job{h.jobs === 1 ? '' : 's'}</div>
         </div>
         <div className="col end gap"><TierBadge tier={h.tier} />{h.topRated && <TopRatedBadge />}{h.verified && <VerifiedBadge />}</div>
       </div>
@@ -98,7 +98,7 @@ export function HaulerProfile() {
           <div className="big-av lg-av">{initials(h.name)}</div>
           <div className="grow">
             <h1 className="stencil title">{h.name} <TierBadge tier={h.tier} /></h1>
-            <div className="dim"><Stars v={h.rating} n={h.reviews} /> · {h.jobs} jobs{h.years > 0 ? ` · ${h.years} yr${h.years === 1 ? "" : "s"} on the platform` : ""}</div>
+            <div className="dim"><Stars v={h.rating} n={h.reviews} /> · {h.jobs} job{h.jobs === 1 ? '' : 's'}{h.years > 0 ? ` · ${h.years} yr${h.years === 1 ? "" : "s"} on the platform` : ""}</div>
           </div>
           <SaveBtn id={h.id} />
         </div>
@@ -110,7 +110,7 @@ export function HaulerProfile() {
         <p>{h.bio}</p>
         <Stripe />
         <div className="two-up">
-          <div><div className="dim xs stencil">SERVES</div><div className="row wrap gap">{h.states.map((s) => <span key={s} className="pill">{REGIONS[s] ?? s}</span>)}</div></div>
+          <div><div className="dim xs stencil">SERVES</div><div className="row wrap gap">{h.states.length ? h.states.map((s) => <span key={s} className="pill">{REGIONS[s] ?? s}</span>) : <span className="dim">Not listed yet</span>}</div></div>
           <div><div className="dim xs stencil">EQUIPMENT</div><div>{h.fleet}</div></div>
         </div>
         <div><div className="dim xs stencil">SERVICES</div><div className="row wrap gap">{h.services.length ? h.services.map((s) => <span key={s} className="chip good">{s}</span>) : <span className="dim">Not listed yet</span>}</div></div>

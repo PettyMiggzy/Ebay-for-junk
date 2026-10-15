@@ -73,7 +73,7 @@ function DumpsterDash() {
         {leads.length === 0 ? <div className="card empty"><p className="dim">No requests yet. Publish your page and customers can contact you.</p></div> : (
           <div className="stack">{leads.map((l) => (
             <div key={l.id} className="card"><div className="row between wrap"><b>{l.name}</b><span className="dim sm">{ago(now - l.at)}</span></div>
-              <div className="dim sm">{l.phone}{l.email ? ` · ${l.email}` : ''} · {metroById(l.metroId).city} · {l.size} yard{l.start ? ` · needed by ${l.start}` : ''}</div>{l.message && <p>{l.message}</p>}</div>
+              <div className="dim sm">{l.phone && <a href={`tel:${l.phone.replace(/[^\d+]/g, '')}`}>{l.phone}</a>}{l.email && <>{l.phone ? ' · ' : ''}<a href={`mailto:${l.email}`}>{l.email}</a></>} · {metroById(l.metroId).city} · {l.size} yard{l.start ? ` · needed by ${l.start}` : ''}</div>{l.message && <p>{l.message}</p>}</div>
           ))}</div>
         )}
       </section>

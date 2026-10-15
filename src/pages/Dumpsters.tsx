@@ -135,10 +135,10 @@ function DumpsterView({ d }: { d: DumpsterPage }) {
             <div className="dim xs stencil">SIZES AND PRICES</div>
             <table className="ptable"><thead><tr><th>Size</th><th>Price</th><th>Days</th><th>Tons incl.</th></tr></thead>
               <tbody>{d.sizes.map((s) => <tr key={s.yd}><td><b>{s.yd} yard</b></td><td className="num">{money(s.price)}</td><td>{s.days}</td><td>{s.tons}</td></tr>)}</tbody></table>
-            <p className="dim sm">Delivery: {d.delivery ? money(d.delivery) : 'included'} {d.extraDay > 0 ? ` · Extra day: ${money(d.extraDay)}` : ''}. Prices are set by the company and may change. Confirm the final price, weight limits and any permit needs with the company.</p>
+            <p className="dim sm">Delivery: {d.delivery ? money(d.delivery) : 'included'}{d.extraDay > 0 ? ` · Extra day: ${money(d.extraDay)}` : ''}. Prices are set by the company and may change. Confirm the final price, weight limits and any permit needs with the company.</p>
           </div>
           {(d.discountPct ?? 0) >= 10 && <div className="status ok"><b>{d.discountPct}% off for Junk Junkies customers.</b> {d.company} promises {d.discountPct}% off the prices on this page to people who find them here. When you call or send a request, say you saw them on Junk Junkies and ask for the discount. We cannot check it, so if they do not honor it, email us.</div>}
-          <div className="row wrap gap">{d.phone && <a className="chip good" href={`tel:${d.phone.replace(/[^\d+]/g, '')}`}>{d.phone}</a>}{d.website && <span className="chip">{d.website}</span>}</div>
+          <div className="row wrap gap">{d.phone && <a className="chip good" href={`tel:${d.phone.replace(/[^\d+]/g, '')}`}>{d.phone}</a>}{d.website && <a className="chip" href={/^https?:\/\//i.test(d.website) ? d.website : `https://${d.website}`} target="_blank" rel="noopener noreferrer nofollow">{d.website}</a>}</div>
           <p className="dim xs">{DUMPSTER_DISCLAIMER}</p>
         </section>
         <aside className="card panel">

@@ -33,6 +33,8 @@ header.top .wrap-in{height:64px}
 .foot{padding-bottom:20px}
 #root{overflow-wrap:anywhere}
 .row>*,.grow,.card{min-width:0}
+.notice .btn{white-space:nowrap;min-width:56px;flex-shrink:0}
+.seg button{white-space:nowrap}
 .btn.mail{text-transform:none;letter-spacing:0;font:600 .95rem Inter,sans-serif;overflow-wrap:anywhere;word-break:break-all;text-align:left;max-width:100%}
 .contact{max-width:100%;min-width:0}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:var(--g);color:#000;border:2px solid var(--g);padding:10px 16px;border-radius:8px;font:400 1rem Anton,sans-serif;letter-spacing:.06em;text-transform:uppercase;cursor:pointer;transition:transform .08s,box-shadow .15s}
