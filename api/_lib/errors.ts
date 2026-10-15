@@ -102,6 +102,7 @@ const DB_ERRORS: Record<string, [number, string]> = {
   bad_phone: [400, 'Enter a valid mobile number.'],
   email_in_use: [409, 'That email already belongs to another account.'],
   bad_role: [400, 'Choose a valid account type.'],
+  not_hauler: [403, 'Only hauler accounts can do that.'],
   bad_name: [400, 'Name must be 2 to 60 characters.'],
   too_many_searches: [409, 'You can save up to 10 searches.'],
   bad_email_claim: [401, 'Your sign-in is missing a valid email address.'],

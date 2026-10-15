@@ -22,7 +22,7 @@ export default function ForHaulers() {
         <div className="grid3">
           <div className="card"><div className="step-n">1</div><b className="stencil">See jobs near you</b><p className="dim">New jobs in your state or province, with photos, the customer's price, the pickup day and what the dump may charge extra for.</p></div>
           <div className="card"><div className="step-n">2</div><b className="stencil">Bid it down</b><p className="dim">Bid under the current low, or hold out for a fair price: if a customer's price is too low you can send them an offer. Some jobs hire the first bid at the customer's auto-hire price.</p></div>
-          <div className="card"><div className="step-n">3</div><b className="stencil">Win, call, haul</b><p className="dim">When you win, you get the customer's phone number and the pickup day. Get paid by the customer directly. We never touch your money.</p></div>
+          <div className="card"><div className="step-n">3</div><b className="stencil">Win, call, haul</b><p className="dim">When you win, you get the customer's contact details (their phone if they added one, otherwise their email) and the pickup day. Get paid by the customer directly. We never touch your money.</p></div>
         </div>
       </section>
       {!IS_NATIVE_APP && <FeeCompare />}

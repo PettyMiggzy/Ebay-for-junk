@@ -192,7 +192,7 @@ function PostForm() {
           <input type="checkbox" hidden checked={digest} onChange={() => setDigest((v) => !v)} />
           Send me the 3 lowest bids every 24 hours
         </label>
-        {digest && <p className="dim sm">We send these by email or text, whichever you turn on in Account. Nothing is sent unless you opt in there.</p>}
+        {digest && <p className="dim sm">We send these by email if you turn on email alerts in Account. Nothing is sent unless you opt in there.</p>}
         <p className="dim sm">Get It Now is the most you'll pay. Any hauler can claim it instantly at that price until the first bid comes in. After that, bids go lower. When the auction ends you choose from the lowest bids, and if you do not, the lowest bid wins.</p>
         <label className="check">
           <input type="checkbox" checked={rules} onChange={(e) => { setRules(e.target.checked); setErr((x) => ({ ...x, rules: '' })) }} />

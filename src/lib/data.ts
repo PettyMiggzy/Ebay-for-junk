@@ -105,7 +105,8 @@ export const TIERS: Record<Tier, { name: string; price: number; radius: number; 
   crew: { name: 'Crew', price: 39.99, radius: ANYWHERE, blurb: 'Run a team and get featured to businesses' },
 }
 
-export const FEATURES: { label: string; min: Tier; detail?: Partial<Record<Tier, string>> }[] = [
+/** launch: true means everyone gets it for free while the launch is free (see jj.launch_free in db/schema.sql). */
+export const FEATURES: { label: string; min: Tier; launch?: boolean; detail?: Partial<Record<Tier, string>> }[] = [
   { label: 'Browse every open job', min: 'free' },
   { label: 'Live low bids and countdowns', min: 'free' },
   { label: 'Place bids and Get It Now', min: 'hauler' },
@@ -114,13 +115,13 @@ export const FEATURES: { label: string; min: Tier; detail?: Partial<Record<Tier,
   { label: 'Service radius', min: 'free', detail: { free: '10 mi', hauler: '25 mi', pro: '100 mi', crew: 'Any distance' } },
   { label: 'Cities you work in (home city plus extras in your state)', min: 'free', detail: { free: '1', hauler: '3', pro: '10', crew: '25' } },
   { label: 'Jobs you can see and bid on', min: 'free', detail: { free: 'Your state', hauler: 'Your state', pro: 'Your state', crew: 'Every state and province' } },
-  { label: 'Email job alerts (opt in)', min: 'pro' },
+  { label: 'Email job alerts (opt in)', min: 'pro', launch: true },
   { label: '15-minute early access', min: 'pro' },
   { label: 'Weekly report card and Pro badge', min: 'pro' },
-  { label: 'Auto-bid: we bid for you, never below your lowest price', min: 'pro' },
-  { label: 'Price guide: what similar jobs really hired for', min: 'pro' },
-  { label: 'Email alerts for your saved searches', min: 'pro' },
-  { label: 'Photos of your work on your public profile', min: 'pro' },
+  { label: 'Auto-bid: we bid for you, never below your lowest price', min: 'pro', launch: true },
+  { label: 'Price guide: what similar jobs really hired for', min: 'pro', launch: true },
+  { label: 'Email alerts for your saved searches', min: 'pro', launch: true },
+  { label: 'Photos of your work on your public profile', min: 'pro', launch: true },
   { label: 'Text alerts: pick email, text or both', min: 'crew' },
   { label: 'Featured on the Recommended Haulers page', min: 'crew' },
   { label: 'Add crew members (up to 5)', min: 'crew' },

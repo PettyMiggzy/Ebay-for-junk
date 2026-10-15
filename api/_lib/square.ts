@@ -134,7 +134,11 @@ export async function subscribe(db: Db, accountId: string, plan: unknown, source
   await db.query("update jj.billing_customers set provider = 'square' where account_id = $1", [accountId])
   const r = (await db.query<{ r: string }>('select jj.apply_subscription($1,$2,$3,$4,$5,$6,$7) as r', [accountId, plan, status, customer, s.subscription.id, null, 0]))[0].r
   await db.query("update jj.subscriptions set provider = 'square' where account_id = $1", [accountId])
-  void r
+  if (typeof r === 'string' && r.startsWith('ignored')) {
+    // a second sign-up raced the first (two taps, two tabs): the account already has a plan, so stop the extra subscription instead of billing it
+    await square(`/v2/subscriptions/${encodeURIComponent(s.subscription.id)}/cancel`, 'POST', {}).catch(() => undefined)
+    throw new ApiError(409, 'already_subscribed', 'You already have a plan. Cancel it first to pick another.')
+  }
   return { plan, status }
 }
 

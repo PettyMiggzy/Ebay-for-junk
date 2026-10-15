@@ -6,7 +6,8 @@ import { EARLY_MS, pickWindowMs, effectiveTier, dayStr, fakePhone, MAX_OPEN, MAX
 import { miles, uid } from './util'
 import { LEGAL_VERSION } from './legal'
 import { haulerFromServer, setRemoteHaulers } from './directory'
-import { IS_NATIVE_APP } from './launch'
+import { IS_NATIVE_APP, LAUNCH_FREE } from './launch'
+import { disablePush, pushAvailable } from './push'
 
 const KEY = 'jj_state_v2'
 
@@ -489,10 +490,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       },
       saveSearch: (q) => {
         const p = sref.current.profile!
+        if (REMOTE && p.guest) return toast('Create a free account first, then you can save searches', 'warn')
         if (p.searches.length >= 10) return toast('You can save up to 10 searches', 'warn')
         dispatch({ t: 'profile', patch: { searches: [...p.searches, { ...q, id: uid() }] } })
         if (REMOTE) run(market.addSearch({ label: q.label, q: q.q, category: q.cat, metro_id: q.metroId, radius_mi: q.radius }))
-        toast('Search saved. Alerts for new matches come with Pro (email) and Crew (text).', 'ok')
+        toast(LAUNCH_FREE ? 'Search saved. Turn on its alert to get an email for new matches.' : 'Search saved. Email alerts for new matches come with Pro.', 'ok')
       },
       toggleSearchAlerts: (id, on) => {
         if (REMOTE) {
@@ -508,6 +510,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       },
       markVisit: () => dispatch({ t: 'profile', patch: { lastVisit: Date.now() } }),
       toggleSaved: (id) => {
+        if (REMOTE && sref.current.profile?.guest) return toast('Create a free account first, then you can save haulers', 'warn')
         const sv = sref.current.profile!.saved
         dispatch({ t: 'profile', patch: { saved: sv.includes(id) ? sv.filter((x) => x !== id) : [...sv, id] } })
       },
@@ -529,7 +532,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         }),
       logout: () => {
         dispatch({ t: 'logout' })
-        if (REMOTE) run(auth.logout())
+        // stop this phone getting the next person's alerts, then sign out
+        if (REMOTE) run((pushAvailable() ? disablePush().catch(() => undefined) : Promise.resolve()).then(() => auth.logout()))
       },
       setRole: (role) => {
         const p = sref.current.profile!

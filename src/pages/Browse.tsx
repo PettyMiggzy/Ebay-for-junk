@@ -141,7 +141,7 @@ export default function Browse() {
         <>
           <section className="hero-stat tight">
             <div className="dim stencil xs"><span className="live" /> LIVE · NEAR {metro.city.toUpperCase()}, {metro.region}</div>
-            <div className="huge">{publicOpen.length} <span className="stencil">jobs open</span> · {money(total)} <span className="stencil">up for grabs</span></div>
+            <div className="huge">{publicOpen.length} <span className="stencil">{publicOpen.length === 1 ? 'job open' : 'jobs open'}</span> · {money(total)} <span className="stencil">up for grabs</span></div>
           </section>
           <section aria-label="Shop by category">
             <div className="tiles">{TILES.map((t) => (

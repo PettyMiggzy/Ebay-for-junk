@@ -59,10 +59,10 @@ test('a customer with an open job and no bids can delete: job cancelled, details
 test('refused while a job is in progress or customers are choosing; allowed once done; other people’s records stay', async () => {
   const j = await mk('cust', { title: 'Hired job' })
   const b = (await svc.placeBid(db, ids.haul, j, 15000)) as any
-  assert.match(await err(deleteMyAccount(db, ids.cust, { confirm: 'DELETE', password: PW })), /open_jobs/, 'open job with a bid')
+  assert.match(await err(deleteMyAccount(db, ids.cust, { confirm: 'DELETE', password: PW })), /jobs in progress/, 'open job with a bid')
   await svc.acceptBid(db, ids.cust, j, b.id)
-  assert.match(await err(deleteMyAccount(db, ids.cust, { confirm: 'DELETE', password: PW })), /open_jobs/, 'hired job (customer)')
-  assert.match(await err(deleteMyAccount(db, ids.haul, { confirm: 'DELETE', password: PW })), /open_jobs/, 'hired job (hauler)')
+  assert.match(await err(deleteMyAccount(db, ids.cust, { confirm: 'DELETE', password: PW })), /jobs in progress/, 'hired job (customer)')
+  assert.match(await err(deleteMyAccount(db, ids.haul, { confirm: 'DELETE', password: PW })), /jobs in progress/, 'hired job (hauler)')
   await svc.jobOutcome(db, ids.cust, j, { action: 'complete', rating: 5, review: 'Great' })
   await deleteMyAccount(db, ids.haul, { confirm: 'DELETE', password: PW })
   const w = (await pg.query<any>('select hauler_id, amount_cents, rating from jj.awards where listing_id=$1', [j])).rows[0]

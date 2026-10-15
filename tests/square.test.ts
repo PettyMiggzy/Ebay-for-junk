@@ -169,3 +169,20 @@ test('dumpster partner subscription via Square lets a company publish and show i
   assert.equal(await err(svc.saveDumpster(db, ids.d, page)), 'NO_ERROR')
   assert.equal(((await svc.getDumpster(db, ids.d)) as any).phone, '2145550188')
 })
+
+test('two sign-ups racing for different plans: one plan is kept and the extra Square subscription is cancelled', async () => {
+  await open(true)
+  try {
+    await acct('racer', 'hauler')
+    await pg.query('update jj.accounts set email_verified_at = now() where id = $1', [ids.racer])
+    const before = calls.length
+    const results = await Promise.allSettled([subscribe(db, ids.racer, 'pro', 'cnon:card-nonce-ok'), subscribe(db, ids.racer, 'crew', 'cnon:card-nonce-ok')])
+    const ok = results.filter((r) => r.status === 'fulfilled').length
+    assert.equal(ok, 1, 'exactly one of the two succeeds')
+    const lost = results.find((r) => r.status === 'rejected') as PromiseRejectedResult
+    assert.match(String(lost.reason?.message), /already have a plan/)
+    const cancels = calls.slice(before).filter((c) => /\/cancel$/.test(c.url))
+    assert.equal(cancels.length, 1, 'the loser was cancelled at Square, not left billing')
+    assert.equal((await pg.query<any>("select count(*)::int n from jj.subscriptions where account_id=$1 and status='active'", [ids.racer])).rows[0].n, 1)
+  } finally { await open(false) }
+})

@@ -24,7 +24,7 @@ const profile = (k: string, photos?: unknown) => svc.updateHaulerProfile(db, ids
 before(async () => {
   ;({ pg, db } = await freshDb())
   await free(true)
-  for (const k of ['h1', 'h2', 'pro']) await acct(k, k === 'pro' ? { tier: 'pro' } : {})
+  for (const k of ['h1', 'h2', 'h3', 'pro']) await acct(k, k === 'pro' ? { tier: 'pro' } : {})
   await acct('cust', { role: 'customer' })
 })
 
@@ -38,10 +38,38 @@ test('Top rated needs 4.8 or better AND at least 10 reviews', async () => {
   assert.equal(await t(null, null), false)
 })
 
+/** a finished, rated job for this hauler from a brand-new customer */
+const finished = async (hauler: string, n: number) => {
+  for (let i = 0; i < n; i++) {
+    const c = (await pg.query<{ id: string }>("insert into jj.accounts (email,name,role,tier,metro_id,email_verified_at) values ($1,'c','customer','free','dal',now()) returning id", [`fin${hauler}${i}${Math.random()}@t.dev`])).rows[0].id
+    const l = (await svc.createListing(db, c, { title: 'Old couch at curb', description: 'Three seat couch, no stairs.', category: 'Furniture', size: 'A few items', access: 'Curbside', metro_id: 'dal', get_it_now_cents: 20000, hours: 48, photos: ['https://e.com/a.jpg'] })) as any
+    await pg.query("insert into jj.awards (listing_id, hauler_id, amount_cents, via, status, rating) values ($1,$2,15000,'bid','completed',5)", [l.id, ids[hauler]])
+    await pg.query("update jj.listings set status='closed' where id=$1", [l.id])
+  }
+}
+test('Top rated needs reviews from at least 5 different customers, not just a count', async () => {
+  await profile('h2')
+  await pg.query('update jj.hauler_profiles set rating=5, review_count=40 where account_id=$1', [ids.h2])
+  await finished('h2', 4)
+  assert.equal((await pg.query<any>('select jj.top_rated_acct($1) v', [ids.h2])).rows[0].v, false)
+  await finished('h2', 1)
+  assert.equal((await pg.query<any>('select jj.top_rated_acct($1) v', [ids.h2])).rows[0].v, true)
+  // one customer's repeat jobs do not add up to different customers
+  await profile('h3')
+  await pg.query('update jj.hauler_profiles set rating=5, review_count=40 where account_id=$1', [ids.h3])
+  const c = (await pg.query<{ id: string }>("insert into jj.accounts (email,name,role,tier,metro_id,email_verified_at) values ('same@t.dev','c','customer','free','dal',now()) returning id")).rows[0].id
+  for (let i = 0; i < 6; i++) {
+    const l = (await svc.createListing(db, c, { title: 'Old couch at curb', description: 'Three seat couch, no stairs.', category: 'Furniture', size: 'A few items', access: 'Curbside', metro_id: 'dal', get_it_now_cents: 20000, hours: 48, photos: ['https://e.com/a.jpg'] })) as any
+    await pg.query("insert into jj.awards (listing_id, hauler_id, amount_cents, via, status, rating) values ($1,$2,15000,'bid','completed',5)", [l.id, ids.h3])
+    await pg.query("update jj.listings set status='closed' where id=$1", [l.id])
+  }
+  assert.equal((await pg.query<any>('select jj.top_rated_acct($1) v', [ids.h3])).rows[0].v, false)
+})
+
 test('Top rated shows in the haulers list and on bids, only when earned', async () => {
   await profile('h1')
   await pg.query('update jj.hauler_profiles set rating=4.9, review_count=12 where account_id=$1', [ids.h1])
-  await profile('h2')
+  await finished('h1', 5)
   await pg.query('update jj.hauler_profiles set rating=4.9, review_count=9 where account_id=$1', [ids.h2])
   const dir = (await svc.listHaulers(db, {})) as any[]
   assert.equal(dir.find((h) => h.id === ids.h1).top_rated, true)

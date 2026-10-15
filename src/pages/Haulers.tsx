@@ -59,7 +59,7 @@ export default function Haulers() {
   return (
     <div>
       <h1 className="stencil title">Recommended haulers</h1>
-      <p className="dim">Find crews for post-construction cleanup, debris removal, move-outs and commercial work. Featured haulers are on our Crew plan.</p>
+      <p className="dim">Find crews for post-construction cleanup, debris removal, move-outs and commercial work. Crew haulers are featured at the top.</p>
       <Stripe />
       <div className="filters four">
         <label className="fl">State or province<select value={region} onChange={(e) => setRegion(e.target.value)}><option value="">All</option>{regions.map((r) => <option key={r} value={r}>{REGIONS[r] ?? r}</option>)}</select></label>

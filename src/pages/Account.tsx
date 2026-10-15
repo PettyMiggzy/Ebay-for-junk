@@ -193,11 +193,17 @@ function AccountForm() {
         </div>
       )}
 
-      <h3 className="stencil">Preview controls</h3>
-      <div className="card form">
-        <label>Switch plan to try features<select value={p.tier} onChange={(e) => setTier(e.target.value as never)}>{Object.entries(TIERS).map(([k, v]) => <option key={k} value={k}>{v.name}</option>)}</select></label>
-        <div className="row gap wrap"><button className="btn ghost" onClick={() => { resetDemo(); toast('Listings reset', 'info') }}>Reset listings</button>{!p.guest && <button className="btn ghost" onClick={() => { logout(); nav('/') }}>Sign out</button>}</div>
-      </div>
+      {REMOTE ? (
+        !p.guest && <div className="card form"><button className="btn ghost" onClick={() => { logout(); nav('/') }}>Sign out</button></div>
+      ) : (
+        <>
+          <h3 className="stencil">Preview controls</h3>
+          <div className="card form">
+            <label>Switch plan to try features<select value={p.tier} onChange={(e) => setTier(e.target.value as never)}>{Object.entries(TIERS).map(([k, v]) => <option key={k} value={k}>{v.name}</option>)}</select></label>
+            <div className="row gap wrap"><button className="btn ghost" onClick={() => { resetDemo(); toast('Listings reset', 'info') }}>Reset listings</button>{!p.guest && <button className="btn ghost" onClick={() => { logout(); nav('/') }}>Sign out</button>}</div>
+          </div>
+        </>
+      )}
       {pushAvailable() && !p.guest && push !== null && (
         <div className="card form">
           <b className="stencil">Phone notifications</b>

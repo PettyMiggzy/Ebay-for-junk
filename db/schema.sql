@@ -339,8 +339,9 @@ $$;
 -- Is a point inside the home radius or any extra city's radius? Each radius is capped by the plan.
 create or replace function jj.in_service_area(h jj.accounts, p_lat double precision, p_lng double precision) returns boolean language sql stable as $$
   select exists (select 1 from jj.metros m where m.id = h.metro_id and jj.miles(m.lat, m.lng, p_lat, p_lng) <= least(h.radius_mi, jj.tier_radius(jj.effective_tier(h.tier))))
-      or exists (select 1 from jj.service_areas s join jj.metros sm on sm.id = s.metro_id
-                  where s.account_id = h.id and jj.miles(sm.lat, sm.lng, p_lat, p_lng) <= least(s.radius_mi, jj.tier_radius(jj.effective_tier(h.tier))))
+      -- only as many extra cities as the plan allows count (the first ones alphabetically), so a downgrade cannot keep extra cities
+      or exists (select 1 from (select s0.* from jj.service_areas s0 where s0.account_id = h.id order by s0.metro_id limit greatest(jj.area_limit(h.tier) - 1, 0)) s join jj.metros sm on sm.id = s.metro_id
+                  where jj.miles(sm.lat, sm.lng, p_lat, p_lng) <= least(s.radius_mi, jj.tier_radius(jj.effective_tier(h.tier))))
 $$;
 
 -- ---------- auction functions (errors are raised as short codes the API maps to messages) ----------
@@ -683,6 +684,7 @@ begin
   delete from jj.awards where listing_id = l.id;
   delete from jj.bids where listing_id = l.id and hauler_id = w.hauler_id;
   delete from jj.offers where listing_id = l.id and hauler_id = w.hauler_id;
+  delete from jj.adjustments where listing_id = l.id;                 -- a price-change request belongs to the hauler who left
   insert into jj.listing_blocks (listing_id, account_id) values (l.id, w.hauler_id) on conflict do nothing;
   update jj.listings set status = 'open', ends_at = now() + interval '24 hours', early_until = now(), nudged_at = null,
          pickup_on = case when pickup_on < current_date then null else pickup_on end
@@ -705,7 +707,7 @@ begin
   if l.owner_id <> p_owner then raise exception 'not_owner'; end if;
   select * into w from jj.awards where listing_id = l.id for update;
   if not found or w.status <> 'hired' then raise exception 'not_hired'; end if;
-  if not (case when l.pickup_on is not null then l.pickup_on < current_date else now() > w.at + interval '48 hours' end) then
+  if not (case when l.pickup_on is not null then l.pickup_on < current_date - 1 else now() > w.at + interval '48 hours' end) then
     raise exception 'too_early';
   end if;
   perform jj._strike(w.hauler_id);
@@ -736,7 +738,7 @@ begin
   if not found then raise exception 'listing_not_found'; end if;
   select * into w from jj.awards where listing_id = l.id for update;
   if not found or w.status <> 'hired' or w.hauler_id <> p_hauler then raise exception 'not_hired'; end if;
-  if not (case when l.pickup_on is not null then l.pickup_on <= current_date else now() > w.at + interval '48 hours' end) then
+  if not (case when l.pickup_on is not null then l.pickup_on < current_date - 1 else now() > w.at + interval '48 hours' end) then
     raise exception 'too_early';
   end if;
   perform jj._strike(l.owner_id);
@@ -767,6 +769,8 @@ create table if not exists jj.auth_attempts (
   key text not null,
   at timestamptz not null default now()
 );
+create index if not exists auth_attempts_at_idx on jj.auth_attempts (at);
+create index if not exists sessions_expires_idx on jj.sessions (expires_at);
 create index if not exists auth_attempts_key_idx on jj.auth_attempts (key, at);
 
 -- New account for the built-in sign-in. Never links to an existing account by email, so nobody can take one over.
@@ -813,7 +817,7 @@ begin
     on conflict (listing_id, reporter_id) do update set reason = excluded.reason, note = excluded.note, status = 'open'
     returning * into r;
   select count(*) into n from jj.reports x join jj.accounts a on a.id = x.reporter_id
-   where x.listing_id = l.id and x.status = 'open' and x.reason in ('prohibited','scam') and a.created_at < now() - interval '1 day';
+   where x.listing_id = l.id and x.status = 'open' and x.reason in ('prohibited','scam') and a.created_at < now() - interval '1 day' and a.email_verified_at is not null;
   if n >= 3 and not l.hidden then
     update jj.listings set hidden = true, hidden_reason = 'reported' where id = l.id;
   end if;
@@ -945,7 +949,10 @@ begin
   if found and prev.hauler_id <> new.hauler_id then
     perform jj._enqueue(prev.hauler_id, 'outbid', jsonb_build_object('listing_id', l.id, 'title', l.title, 'new_low_cents', new.amount_cents));
   end if;
-  perform jj._enqueue(l.owner_id, 'new_bid', jsonb_build_object('listing_id', l.id, 'title', l.title, 'amount_cents', new.amount_cents));
+  -- at most 5 "new bid" alerts per job per hour, so two auto-bids answering each other cannot flood the customer (every bid is still on the job page)
+  if (select coalesce(max(n), 0) from (select count(*) n from jj.notification_queue q where q.account_id = l.owner_id and q.kind = 'new_bid' and q.payload->>'listing_id' = l.id::text and q.created_at > now() - interval '1 hour' group by q.channel) x) < 5 then
+    perform jj._enqueue(l.owner_id, 'new_bid', jsonb_build_object('listing_id', l.id, 'title', l.title, 'amount_cents', new.amount_cents));
+  end if;
   return new;
 end $$;
 drop trigger if exists bids_notify on jj.bids;
@@ -1067,7 +1074,8 @@ begin
     if exists (select 1 from jsonb_array_elements(p->'gallery') g where jsonb_typeof(g) is distinct from 'string') then raise exception 'bad_photo'; end if;
     select coalesce(array_agg(u order by o), '{}') into gal from (select u, min(o) o from jsonb_array_elements_text(p->'gallery') with ordinality t(u, o) group by u) d;
     if exists (select 1 from unnest(gal) u where not exists (select 1 from jj.uploads x where x.account_id = p_id and '/uploads/' || x.name = u)) then raise exception 'bad_photo'; end if;
-    if coalesce(array_length(gal, 1), 0) > 0 and not (jj.launch_free() or jj.partner_paid(p_id)) then raise exception 'gallery_not_in_plan'; end if;
+    -- sending back the pictures already saved is always fine (so the page still saves after the plan ends); adding new ones needs the plan
+    if exists (select 1 from unnest(gal) u where not (u = any(coalesce((select gallery from jj.dumpster_companies where account_id = p_id), '{}')))) and not (jj.launch_free() or jj.partner_paid(p_id)) then raise exception 'gallery_not_in_plan'; end if;
   else
     select coalesce((select gallery from jj.dumpster_companies where account_id = p_id), '{}') into gal;
   end if;
@@ -1110,7 +1118,7 @@ begin
   if digits <> '' and char_length(digits) not between 10 and 15 then raise exception 'bad_phone'; end if;
   if em is not null and em !~ '^[^\s@,;<>"()]+@[^\s@,;<>"()]+\.[^\s@,;<>"()]+$' then raise exception 'bad_email'; end if;
   if digits = '' and em is null then raise exception 'contact_required'; end if;
-  if not (p_metro = any(c.metro_ids)) then raise exception 'unknown_city'; end if;
+  if p_metro is null or not (p_metro = any(c.metro_ids)) then raise exception 'unknown_city'; end if;
   if p_yards is not null and not exists (select 1 from jj.dumpster_sizes where account_id = p_company and yards = p_yards) then raise exception 'bad_dumpster'; end if;
   if p_needed is not null and (p_needed < current_date or p_needed > current_date + 365) then raise exception 'bad_date'; end if;
   if exists (select 1 from jj.dumpster_leads where company_id = p_company and lower(name) = lower(trim(p_name)) and coalesce(phone, '') = digits and coalesce(email, '') = coalesce(em, '') and created_at > now() - interval '24 hours') then raise exception 'duplicate_request'; end if;
@@ -1270,15 +1278,21 @@ end $$;
 -- Deleting an account anonymizes it: the person's details, sign-in, alerts, saved things and company page are removed,
 -- while jobs, bids and ratings that other people rely on stay (with the name "Deleted user"). Refused while a job is in progress.
 alter table jj.accounts add column if not exists deleted_at timestamptz;
+-- Jobs in progress that stop an account from being deleted (the plan is cancelled first by the caller, so check this before that).
+create or replace function jj.delete_blocked_by_jobs(p_id uuid) returns boolean language sql stable as $$
+  select exists (select 1 from jj.awards w join jj.listings l on l.id = w.listing_id where w.status = 'hired' and (w.hauler_id = p_id or l.owner_id = p_id))
+      or exists (select 1 from jj.listings l where l.owner_id = p_id and l.status in ('open','choosing') and exists (select 1 from jj.bids b where b.listing_id = l.id))
+      or exists (select 1 from jj.bids b join jj.listings l on l.id = b.listing_id where b.hauler_id = p_id and l.status = 'choosing')
+$$;
+
 create or replace function jj.delete_account(p_id uuid) returns void language plpgsql as $$
 begin
   perform 1 from jj.accounts where id = p_id and deleted_at is null for update;
   if not found then raise exception 'account_not_found'; end if;
   if exists (select 1 from jj.subscriptions where account_id = p_id and status in ('active','trialing','past_due')) then raise exception 'subscription_active'; end if;
-  if exists (select 1 from jj.awards w join jj.listings l on l.id = w.listing_id where w.status = 'hired' and (w.hauler_id = p_id or l.owner_id = p_id))
-     or exists (select 1 from jj.listings l where l.owner_id = p_id and l.status in ('open','choosing') and exists (select 1 from jj.bids b where b.listing_id = l.id))
-     or exists (select 1 from jj.bids b join jj.listings l on l.id = b.listing_id where b.hauler_id = p_id and l.status = 'choosing')
-  then raise exception 'open_jobs'; end if;
+  if jj.delete_blocked_by_jobs(p_id) then raise exception 'open_jobs'; end if;
+  update jj.offers set status = 'lapsed' where hauler_id = p_id and status = 'pending';
+  delete from jj.dumpster_leads where account_id = p_id;                 -- quote requests this person sent (name, phone, email, message)
   update jj.listings set status = 'cancelled' where owner_id = p_id and status = 'open';
   delete from jj.auto_bids where hauler_id = p_id;
   delete from jj.push_tokens where account_id = p_id;
@@ -1365,6 +1379,7 @@ returns jj.saved_searches language plpgsql as $$
 declare s jj.saved_searches;
 begin
   if (select count(*) from jj.saved_searches where account_id = p_account) >= 10 then raise exception 'too_many_searches'; end if;
+  if p_metro is not null and not exists (select 1 from jj.metros where id = p_metro) then raise exception 'unknown_city'; end if;
   insert into jj.saved_searches (account_id, label, q, category, metro_id, radius_mi)
   values (p_account, left(p_label, 80), left(coalesce(p_q, ''), 80), coalesce(p_cat, 'All'), p_metro, coalesce(p_radius, 25)) returning * into s;
   return s;
@@ -1443,9 +1458,14 @@ end $$;
 
 -- Portfolio photos: up to 6 pictures of past work on the public profile (the hauler's own uploads). Free during the launch, a Pro feature after it.
 alter table jj.hauler_profiles add column if not exists photos text[] not null default '{}';
--- "Top rated": a 4.8 average or better over at least 10 reviews. These are my starting numbers (not from any outside rule); change them here only.
+-- "Top rated": a 4.8 average or better over at least 10 reviews (see top_rated_acct for the rest). These are my starting numbers (not from any outside rule); change them here only.
 create or replace function jj.top_rated(p_rating numeric, p_reviews int) returns boolean language sql immutable as $$
   select coalesce(p_rating >= 4.8 and p_reviews >= 10, false)
+$$;
+-- The badge also needs reviews from at least 5 different customers, so two accounts cannot trade five-star jobs to earn it (my starting number).
+create or replace function jj.top_rated_acct(p_id uuid) returns boolean language sql stable as $$
+  select coalesce((select jj.top_rated(p.rating, p.review_count) from jj.hauler_profiles p where p.account_id = p_id), false)
+     and (select count(distinct l.owner_id) from jj.awards w join jj.listings l on l.id = w.listing_id where w.hauler_id = p_id and w.status = 'completed' and w.rating is not null) >= 5
 $$;
 create or replace function jj._portfolio_ok(a jj.accounts) returns boolean language sql stable as $$
   select a.role = 'hauler' and a.deleted_at is null and (jj.launch_free() or jj.tier_rank(a.tier) >= 2)
@@ -1456,7 +1476,7 @@ select a.id, a.name, a.tier, (a.tier = 'crew') as featured,
        p.bio, p.services, p.states, p.insured, p.licensed, p.fleet, p.rating, p.review_count, p.jobs_completed,
        (p.verified_at is not null) as verified,
        case when jj._portfolio_ok(a) then p.photos else '{}'::text[] end as photos,
-       jj.top_rated(p.rating, p.review_count) as top_rated
+       jj.top_rated_acct(a.id) as top_rated
 from jj.accounts a join jj.hauler_profiles p on p.account_id = a.id
 where a.deleted_at is null and not p.hidden and jj.tier_rank(jj.effective_tier(a.tier)) >= 1;
 
@@ -1530,7 +1550,7 @@ begin
     on conflict (reporter_id, target_id, kind) do update set reason = excluded.reason, note = excluded.note, status = 'open'
     returning * into r;
   select count(*) into n from jj.user_reports x join jj.accounts a on a.id = x.reporter_id
-   where x.target_id = p_target and x.kind = p_kind and x.status = 'open' and x.reason in ('prohibited', 'scam') and a.created_at < now() - interval '1 day';
+   where x.target_id = p_target and x.kind = p_kind and x.status = 'open' and x.reason in ('prohibited', 'scam') and a.created_at < now() - interval '1 day' and a.email_verified_at is not null;
   if n >= 3 then
     if p_kind = 'hauler' then update jj.hauler_profiles set hidden = true where account_id = p_target;
     else update jj.dumpster_companies set hidden = true where account_id = p_target; end if;
@@ -1538,7 +1558,7 @@ begin
   return r;
 end $$;
 
--- Blocking: neither side can bid on, offer on or take the other's jobs, and their open bids on each other's open jobs are withdrawn.
+-- Blocking: neither side can bid on, offer on or take the other's jobs.
 create table if not exists jj.user_blocks (
   blocker_id uuid not null references jj.accounts(id) on delete cascade,
   blocked_id uuid not null references jj.accounts(id) on delete cascade,
@@ -1555,11 +1575,10 @@ begin
   if not exists (select 1 from jj.accounts where id = p_target and deleted_at is null) then raise exception 'target_not_found'; end if;
   if (select count(*) from jj.user_blocks where blocker_id = p_blocker) >= 200 and not exists (select 1 from jj.user_blocks where blocker_id = p_blocker and blocked_id = p_target) then raise exception 'too_many_blocks'; end if;
   insert into jj.user_blocks (blocker_id, blocked_id) values (p_blocker, p_target) on conflict do nothing;
-  -- take their bids and offers off each other's open jobs (jobs already hired or in the choosing window are left alone)
-  delete from jj.bids b using jj.listings l where l.id = b.listing_id and l.status = 'open'
-    and ((l.owner_id = p_blocker and b.hauler_id = p_target) or (l.owner_id = p_target and b.hauler_id = p_blocker));
-  update jj.offers o set status = 'lapsed' from jj.listings l where l.id = o.listing_id and l.status = 'open' and o.status = 'pending'
-    and ((l.owner_id = p_blocker and o.hauler_id = p_target) or (l.owner_id = p_target and o.hauler_id = p_blocker));
+  -- A customer who blocks a hauler takes that hauler's bids and offers off their own open jobs (jobs already hired or in the choosing window are left alone).
+  -- A hauler who blocks a customer cannot bid there again, but a bid they already made stays: a bid is a commitment and cannot be withdrawn this way.
+  delete from jj.bids b using jj.listings l where l.id = b.listing_id and l.status = 'open' and l.owner_id = p_blocker and b.hauler_id = p_target;
+  update jj.offers o set status = 'lapsed' from jj.listings l where l.id = o.listing_id and l.status = 'open' and o.status = 'pending' and l.owner_id = p_blocker and o.hauler_id = p_target;
   delete from jj.auto_bids a using jj.listings l where l.id = a.listing_id and l.status = 'open'
     and ((l.owner_id = p_blocker and a.hauler_id = p_target) or (l.owner_id = p_target and a.hauler_id = p_blocker));
 end $$;

@@ -20,9 +20,9 @@ function CallButton({ listingId, demoSeed }: { listingId: string; demoSeed: stri
   if (c === null) return <span className="dim sm">Loading contact…</span>
   if (!c.phone && !c.email) return <span className="dim sm">No contact details on file</span>
   return (
-    <span className="row gap wrap">
+    <span className="row gap wrap contact">
       {c.phone && <a className="btn" href={telHref(c.phone)}><Icon n="phone" s={16} /> {c.phone}</a>}
-      {c.email && <a className="btn ghost" href={`mailto:${c.email}`}>{c.email}</a>}
+      {c.email && <a className="btn ghost mail" href={`mailto:${c.email}`}>{c.email}</a>}
     </span>
   )
 }

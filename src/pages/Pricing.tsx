@@ -49,7 +49,7 @@ export default function Pricing() {
   return (
     <div>
       <h1 className="stencil title center">Pick your plan</h1>
-      <p className="center dim">Flat monthly price. We never take a cut of your jobs. Alerts are opt-in: Pro gets email, Crew can pick email, text or both.</p>
+      <p className="center dim">Flat monthly price. We never take a cut of your jobs. Alerts are opt-in (email is free during the launch).</p>
       <Stripe />
       <LaunchNote />
       <div className="tiers">
@@ -63,8 +63,11 @@ export default function Pricing() {
               <div className="dim sm">{T.blurb}</div>
               <ul className="feat">
                 {FEATURES.map((f) => {
-                  const ok = tierRank(t) >= tierRank(f.min)
-                  return <li key={f.label} className={ok ? '' : 'no'}><Icon n={ok ? 'check' : 'x'} s={16} c={ok ? 'var(--g)' : '#666'} /> {f.label}{f.detail?.[t] ? `: ${f.detail[t]}` : ''}</li>
+                  // while the launch is free, a free account bids like a Hauler and gets the launch features
+                  const lf = launchFree && t === 'free'
+                  const ok = tierRank(t) >= tierRank(f.min) || (lf && (tierRank('hauler') >= tierRank(f.min) || !!f.launch))
+                  const detail = lf ? (f.label.startsWith('Cities') ? '5' : f.detail?.hauler) : f.detail?.[t]
+                  return <li key={f.label} className={ok ? '' : 'no'}><Icon n={ok ? 'check' : 'x'} s={16} c={ok ? 'var(--g)' : '#666'} /> {f.label}{detail ? `: ${detail}` : ''}</li>
                 })}
               </ul>
               <button className={`btn lg ${t === cur ? 'ghost' : ''}`} onClick={() => go(t)} disabled={t === cur || launchFree || (REMOTE && !open && t !== 'free')}>{launchFree ? (t === 'free' || t === 'hauler' ? 'Free during launch' : `Starts ${subsStartLabel().startsWith('a date') ? 'later' : subsStartLabel()}`) : t === cur ? 'Current plan' : t === 'free' ? 'Stay free' : REMOTE && !open ? 'Opens soon' : `Subscribe · $${T.price}/mo`}</button>

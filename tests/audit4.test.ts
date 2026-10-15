@@ -1,0 +1,139 @@
+/** Fixes from the fourth audit: each one tries the attack that found it. */
+import assert from 'node:assert/strict'
+import { before, test } from 'node:test'
+import type { Db } from '../api/_lib/db.js'
+import { setDb } from '../api/_lib/db.js'
+import * as svc from '../api/_lib/service.js'
+import { clientView } from '../api/_lib/view.js'
+import { deleteMyAccount, hashPassword } from '../api/_lib/localauth.js'
+import * as acceptRoute from '../api/listings/[id]/accept.js'
+import * as listingsRoute from '../api/listings/index.js'
+import { err, freshDb } from './helpers.js'
+
+let db: Db
+let pg: Awaited<ReturnType<typeof freshDb>>['pg']
+const ids: Record<string, string> = {}
+const acct = async (k: string, role = 'hauler', tier = 'free', metro = 'dal') => {
+  ids[k] = (await pg.query<{ id: string }>("insert into jj.accounts (email,name,role,tier,metro_id,email_verified_at) values ($1,$2,$3,$4,$5,now()) returning id", [`${k}@t.dev`, k, role, tier, metro])).rows[0].id
+}
+const free = (on: boolean) => pg.query("update jj.settings set value=$1 where key='launch_free'", [on ? '1' : '0'])
+const base = { title: 'Old couch at curb', description: 'Three seat couch, no stairs.', category: 'Furniture', size: 'A few items', access: 'Curbside', metro_id: 'dal', get_it_now_cents: 30000, hours: 48, photos: ['https://e.com/a.jpg'] }
+const mk = async (owner = 'cust', extra: Record<string, unknown> = {}) => {
+  await pg.query("update jj.listings set status='expired' where id in (select id from jj.listings where owner_id=$1 and status='open' order by created_at desc offset 7)", [ids[owner]])
+  return ((await svc.createListing(db, ids[owner], { ...base, ...extra })) as any).id as string
+}
+
+before(async () => {
+  ;({ pg, db } = await freshDb())
+  setDb(db)
+  await free(true)
+  await acct('cust', 'customer'); await acct('h1'); await acct('h2'); await acct('h3')
+})
+
+test('a stale price-change request does not follow the job to the next hauler', async () => {
+  const id = await mk('cust')
+  const b1 = (await svc.placeBid(db, ids.h1, id, 25000)) as any
+  await svc.acceptBid(db, ids.cust, id, b1.id)
+  await svc.jobOutcome(db, ids.h1, id, { action: 'adjust_request', amount_cents: 29000, note: 'Bigger pile than described' })
+  assert.equal((await pg.query<any>('select count(*)::int n from jj.adjustments where listing_id=$1', [id])).rows[0].n, 1)
+  await svc.jobOutcome(db, ids.h1, id, { action: 'hauler_cancel' })
+  assert.equal((await pg.query<any>('select count(*)::int n from jj.adjustments where listing_id=$1', [id])).rows[0].n, 0, 'the request left with the hauler')
+})
+
+test('deleting an account lapses its offers and removes quote requests it sent', async () => {
+  await acct('leaver'); await acct('co', 'dumpster')
+  const id = await mk('cust')
+  await svc.makeOffer(db, ids.leaver, id, { amount_cents: 40000, note: 'x' })
+  await pg.query("insert into jj.dumpster_companies (account_id, company, phone, metro_ids, published, discount_ok, discount_pct) values ($1,'Co','2145550101','{dal}',true,true,10)", [ids.co])
+  await pg.query("insert into jj.dumpster_sizes (account_id, yards, price_cents, rental_days, included_tons) values ($1,20,35000,7,2)", [ids.co])
+  await svc.addDumpsterLead(db, ids.leaver, ids.co, { name: 'Leaver', phone: '2145550199', email: 'l@t.dev', metro_id: 'dal', yards: 20, message: 'hi' })
+  await pg.query('select jj.delete_account($1)', [ids.leaver])
+  assert.equal((await pg.query<any>("select count(*)::int n from jj.offers where hauler_id=$1 and status='pending'", [ids.leaver])).rows[0].n, 0)
+  assert.equal((await pg.query<any>('select count(*)::int n from jj.dumpster_leads where account_id=$1', [ids.leaver])).rows[0].n, 0)
+  assert.equal(await err(svc.addDumpsterLead(db, ids.h1, ids.co, { name: 'No city', phone: '2145550198', email: 'n@t.dev', yards: 20 })), 'unknown_city', 'a quote request must name a city the company serves')
+})
+
+test('a refused deletion does not cancel the paid plan first', async () => {
+  await acct('payer', 'hauler', 'pro')
+  const id = await mk('cust')
+  const b = (await svc.placeBid(db, ids.payer, id, 25000)) as any
+  await svc.acceptBid(db, ids.cust, id, b.id)                                  // hired: a job in progress
+  await pg.query("insert into jj.subscriptions (account_id, tier, status, stripe_subscription_id, provider) values ($1,'pro','active','sub_x','square')", [ids.payer])
+  await pg.query('insert into jj.credentials (account_id, password_hash) values ($1,$2)', [ids.payer, await hashPassword('a decent long password')])
+  assert.equal(await err(deleteMyAccount(db, ids.payer, { confirm: 'DELETE', password: 'a decent long password' })), 'Finish or cancel your jobs in progress first, then you can delete your account.')
+  assert.equal((await pg.query<any>("select status from jj.subscriptions where account_id=$1", [ids.payer])).rows[0].status, 'active')
+  assert.equal((await pg.query<any>('select tier from jj.accounts where id=$1', [ids.payer])).rows[0].tier, 'pro')
+})
+
+test('extra cities beyond what the plan allows stop counting (a downgrade cannot keep them)', async () => {
+  await acct('roamer', 'hauler', 'pro')
+  await pg.query("insert into jj.service_areas (account_id, metro_id, radius_mi) values ($1,'aus',25), ($1,'hou',25) on conflict do nothing", [ids.roamer])
+  const l = (await pg.query<any>("select lat, lng from jj.metros where id='hou'")).rows[0]
+  const inArea = async () => (await pg.query<any>('select jj.in_service_area(a, $2, $3) v from jj.accounts a where a.id=$1', [ids.roamer, l.lat, l.lng])).rows[0].v
+  await free(false)
+  try {
+    assert.equal(await inArea(), true, 'Pro allows 10 cities')
+    await pg.query("update jj.accounts set tier='hauler' where id=$1", [ids.roamer])            // Hauler allows 3 including home: both extras still count
+    assert.equal(await inArea(), true)
+    await pg.query("update jj.accounts set tier='free' where id=$1", [ids.roamer])              // Lookie-loo: home city only
+    assert.equal(await inArea(), false)
+  } finally { await free(true) }
+})
+
+test('a job owner\'s name is private except to the hauler who got the job', async () => {
+  const id = await mk('cust')
+  const b = (await svc.placeBid(db, ids.h2, id, 25000)) as any
+  const nameFor = async (me: string | null) => ((await clientView(db, me)) as any).listings.find((x: any) => x.id === id).ownerName
+  assert.equal(await nameFor(null), 'Customer')
+  assert.equal(await nameFor(ids.h2), 'Customer')
+  assert.equal(await nameFor(ids.cust), 'You')
+  await svc.acceptBid(db, ids.cust, id, b.id)
+  assert.equal(await nameFor(ids.h2), 'cust')
+})
+
+test('listing photos on this site must be this person\'s own uploads', async () => {
+  const mine = '/uploads/' + 'a1'.repeat(16) + '.jpg'; const theirs = '/uploads/' + 'b2'.repeat(16) + '.jpg'
+  await pg.query("insert into jj.uploads (name, account_id, bytes) values ($1,$2,10), ($3,$4,10)", [mine.slice(9), ids.cust, theirs.slice(9), ids.h1])
+  const id = await mk('cust', { photos: [theirs, mine, 'https://e.com/ok.jpg', '/uploads/' + 'c3'.repeat(16) + '.jpg'] })
+  const row = (await pg.query<any>('select url from jj.listing_photos where listing_id=$1 order by position', [id])).rows.map((r) => r.url)
+  assert.deepEqual(row, [mine, 'https://e.com/ok.jpg'])
+  assert.equal(await err(mk('cust', { photos: [theirs] })), 'photo_required')
+})
+
+test('two auto-bids answering each other send the customer at most 5 new-bid alerts an hour', async () => {
+  await pg.query("insert into jj.channels (account_id, channel, address, enabled) values ($1,'email','cust@t.dev',true)", [ids.cust])
+  const id = await mk('cust', { get_it_now_cents: 50000 })
+  await svc.setAutoBid(db, ids.h1, id, { floor_cents: 20000 })
+  await svc.setAutoBid(db, ids.h2, id, { floor_cents: 21000 })
+  const bids = (await pg.query<any>('select count(*)::int n from jj.bids where listing_id=$1', [id])).rows[0].n
+  const alerts = (await pg.query<any>("select count(*)::int n from jj.notification_queue where account_id=$1 and kind='new_bid' and channel='email' and payload->>'listing_id'=$2", [ids.cust, id])).rows[0].n
+  assert.ok(bids > 8, 'the duel really made many bids')
+  assert.equal(alerts, 5)
+})
+
+test('bad input gets a plain answer, not a server error', async () => {
+  const id = await mk('cust')
+  // accept with something that is not a bid id
+  const r1 = await acceptRoute.POST(new Request(`http://x/api/listings/${id}/accept`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-test-account': ids.cust }, body: JSON.stringify({ bid_id: "x'; drop table jj.bids; --" }) }))
+  assert.ok([400, 401].includes(r1.status), String(r1.status))
+  // search radius that is not a whole number, or huge
+  for (const radius of ['2.5', '1e12', '-5', 'abc']) {
+    const r = await listingsRoute.GET(new Request(`http://x/api/listings?metro=dal&radius=${radius}`))
+    assert.equal(r.status, 200, radius)
+  }
+  assert.equal(await err(svc.addSearch(db, ids.h1, { label: 'x', metro_id: 'nowhere' })), 'unknown_city')
+  assert.equal(await err(svc.priceGuide(db, ids.cust, id)), 'not_hauler')
+})
+
+test('dumpster page still saves after the plan ends when its pictures are unchanged, but new ones need the plan', async () => {
+  await acct('co2', 'dumpster')
+  const name = 'd4'.repeat(16) + '.jpg'; const name2 = 'e5'.repeat(16) + '.jpg'
+  await pg.query('insert into jj.uploads (name, account_id, bytes) values ($1,$3,10), ($2,$3,10)', [name, name2, ids.co2])
+  const page = (extra: Record<string, unknown> = {}) => ({ company: 'Co Two', phone: '(214) 555-0101', metro_ids: ['dal'], sizes: [{ yards: 20, price_cents: 35000, rental_days: 7, included_tons: 2 }], published: true, discount_ok: true, ...extra })
+  await svc.saveDumpster(db, ids.co2, page({ gallery: ['/uploads/' + name] }))
+  await free(false)
+  try {
+    assert.equal(await err(svc.saveDumpster(db, ids.co2, page({ gallery: ['/uploads/' + name] }))), 'NO_ERROR')
+    assert.equal(await err(svc.saveDumpster(db, ids.co2, page({ gallery: ['/uploads/' + name, '/uploads/' + name2] }))), 'gallery_not_in_plan')
+  } finally { await free(true) }
+})

@@ -163,7 +163,8 @@ test('company gallery: up to 3 of the company\'s own uploads, kept when a reques
   try {
     await pg.query('update jj.dumpster_companies set discount_ok = true, discount_pct = 10 where account_id = $1', [ids.co])
     assert.deepEqual(((await svc.getDumpster(db, ids.co)) as any).gallery, [])
-    assert.equal(await err(svc.saveDumpster(db, ids.co, page({ gallery: [a] }))), 'gallery_not_in_plan')
+    assert.equal(await err(svc.saveDumpster(db, ids.co, page({ gallery: [a] }))), 'NO_ERROR', 'saving the pictures already there still works')
+    assert.equal(await err(svc.saveDumpster(db, ids.co, page({ gallery: [a, c] }))), 'gallery_not_in_plan', 'a new picture needs the plan')
     assert.equal(await err(svc.saveDumpster(db, ids.co, page({ gallery: [] }))), 'NO_ERROR', 'clearing is always allowed')
   } finally { await free(true) }
 })

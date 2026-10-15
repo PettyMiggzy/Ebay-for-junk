@@ -36,7 +36,7 @@ export async function clientView(db: Db, me: string | null) {
     ),
     db.query('select listing_id, url from jj.listing_photos where listing_id = any($1::uuid[]) order by position', [ids]),
     db.query(
-      `select b.id, b.listing_id, b.hauler_id, b.amount_cents, b.created_at, a.name, a.tier, coalesce(p.rating, 0)::float as rating, coalesce(jj.top_rated(p.rating, p.review_count), false) as top_rated
+      `select b.id, b.listing_id, b.hauler_id, b.amount_cents, b.created_at, a.name, a.tier, coalesce(p.rating, 0)::float as rating, jj.top_rated_acct(b.hauler_id) as top_rated
          from jj.bids b join jj.accounts a on a.id = b.hauler_id left join jj.hauler_profiles p on p.account_id = a.id
         where b.listing_id = any($1::uuid[]) order by b.created_at`,
       [ids],
@@ -79,7 +79,7 @@ export async function clientView(db: Db, me: string | null) {
         status: l.status,
         winner: w ? { haulerId: w.hauler_id, haulerName: w.name, amount: dollars(w.amount_cents), at: ms(w.at), via: w.via, status: w.status, originalAmount: dollars(w.original_cents), rating: w.rating ?? undefined, review: w.review ?? undefined } : undefined,
         // the person's own jobs carry their id so the screens know who owns them; everyone else's owner id stays private
-        ownerId: mine ? me : 'other', ownerName: mine ? 'You' : l.owner_name,
+        ownerId: mine ? me : 'other', ownerName: mine ? 'You' : w && me && w.hauler_id === me ? l.owner_name : 'Customer',   // a customer's name is shown only to the hauler who got the job
         commercial: l.commercial_company ? { company: l.commercial_company, recurring: l.recurrence ?? '' } : undefined,
       }
     })

@@ -9,6 +9,6 @@ export const POST = (req: Request) =>
     const db = getDb()
     const me = await requireAccount(req, db)
     const b = await body(req)
-    if (typeof b.bid_id !== 'string') throw new ApiError(400, 'bad_input', 'bid_id is required.')
+    if (typeof b.bid_id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(b.bid_id)) throw new ApiError(400, 'bad_input', 'bid_id is required.')
     return json({ award: await acceptBid(db, me, idAt(req, 2), b.bid_id) })
   })

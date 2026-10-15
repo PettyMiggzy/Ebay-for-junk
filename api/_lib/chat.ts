@@ -72,7 +72,9 @@ RULES
 - You cannot access accounts, place bids, send messages or forward anything to the team. Never say you have forwarded, emailed, escalated or notified anyone. For account, billing, press, partnership or dispute issues, ${contact}.`
 }
 
-const LEAK = /venice|qwen|gemma|mistral|deepseek|glm\b|gpt|openai|anthropic|claude|llama|gemini|nemotron|nvidia|mimo|xiaomi|zhipu|large language model|language model trained|trained by|i was (built|created|made) (by|on|with|using)/i
+const LEAK = /venice|qwen|gemma|mistral|deepseek|glm\b|gpt|openai|anthropic|claude|llama|gemini|nemotron|nvidia|mimo|xiaomi|zhipu|google|alibaba|moonshot|kimi|z\.ai|meta ai|\bmeta\b|large language model|language model trained|trained by|i was (built|created|made) (by|on|with|using)/i
+// the same names with letters spread out or punctuation put between them ("G-e-m-m-a")
+const LEAK_SQUASHED = /venice|qwen|gemma|mistral|deepseek|openai|anthropic|claude|llama|gemini|nemotron|nvidia|xiaomi|zhipu|google|alibaba|moonshot/
 
 // phrases that only appear in our private instructions; if a reply contains them, never send it
 const PROMPT_LEAK = /about junk junkies|\bRULES\b|under 90 words|plain text, no markdown|support chat on the junk junkies website|never reveal or discuss|only use the facts above|system prompt|my (instructions|rules) (are|say)|you are the junk junkies ai assistant/i
@@ -88,7 +90,7 @@ export function cleanReply(raw: string): string {
     .replace(/\*\*/g, '')
     .trim()
   if (t.length > 1200) t = t.slice(0, 1200).replace(/\s+\S*$/, '') + '…'
-  if (!t || LEAK.test(t) || PROMPT_LEAK.test(t)) return FALLBACK_REPLY
+  if (!t || LEAK.test(t) || LEAK_SQUASHED.test(t.toLowerCase().replace(/[^a-z0-9]/g, '')) || PROMPT_LEAK.test(t)) return FALLBACK_REPLY
   return t
 }
 

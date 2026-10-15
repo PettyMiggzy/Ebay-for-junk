@@ -211,12 +211,15 @@ export async function deleteMyAccount(db: Db, accountId: string, b: Record<strin
     await note(db, `pw-account:${accountId}`)
     throw new ApiError(401, 'invalid_credentials', 'Wrong password.')
   }
+  // jobs in progress stop the deletion, so find out before the plan is cancelled
+  if ((await db.query<{ b: boolean }>('select jj.delete_blocked_by_jobs($1) as b', [accountId]))[0].b) throw new ApiError(409, 'open_jobs', 'Finish or cancel your jobs in progress first, then you can delete your account.')
   const live = (await db.query<{ provider: string }>("select provider from jj.subscriptions where account_id = $1 and status in ('active','trialing','past_due')", [accountId]))[0]
   if (live) {
     if (live.provider !== 'square') throw new ApiError(409, 'subscription_active', 'Cancel your plan first, then delete your account.')
     const { cancelSubscription } = await import('./square.js')
     await cancelSubscription(db, accountId)
     await db.query("update jj.subscriptions set status = 'canceled', updated_at = now() where account_id = $1", [accountId])
+    await db.query("select jj.set_tier($1, 'free')", [accountId])
   }
   const files = (await db.query<{ name: string }>('select name from jj.uploads where account_id = $1', [accountId])).map((r) => r.name)
   await db.query('select jj.delete_account($1)', [accountId])

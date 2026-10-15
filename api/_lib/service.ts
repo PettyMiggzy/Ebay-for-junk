@@ -56,7 +56,7 @@ export async function listListings(db: Db, q: ListQuery) {
         and ($9::text is null or s.metro_id in (select id from jj.metros where region = $9))
       order by ${order[sort]}, s.id
       limit $5 offset $6`,
-    [q.metro ?? null, q.category ?? null, q.commercial ?? false, q.radius ?? null, limit, offset, term ? `%${likeEscape(term)}%` : null, since, q.state ?? null],
+    [q.metro ?? null, q.category ?? null, q.commercial ?? false, q.radius === undefined ? null : Math.min(Math.max(Math.round(q.radius), 1), 5000), limit, offset, term ? `%${likeEscape(term)}%` : null, since, q.state ?? null],
   )
   return { listings: rows, total: rows[0]?.total ?? 0 }
 }
@@ -85,7 +85,10 @@ export async function getListing(db: Db, id: string) {
 
 export async function createListing(db: Db, ownerId: string, b: Record<string, unknown>) {
   await requireVerified(db, ownerId)
-  const photos = Array.isArray(b.photos) ? (b.photos as unknown[]).filter((u): u is string => typeof u === 'string' && (/^https:\/\//.test(u) || UPLOAD_URL.test(u))).slice(0, 6) : []
+  const wanted = Array.isArray(b.photos) ? (b.photos as unknown[]).filter((u): u is string => typeof u === 'string' && (/^https:\/\//.test(u) || UPLOAD_URL.test(u))).slice(0, 6) : []
+  // a picture on this site must be one this person uploaded (nobody can attach somebody else's upload)
+  const mine = wanted.some((u) => UPLOAD_URL.test(u)) ? new Set((await db.query<{ name: string }>('select name from jj.uploads where account_id = $1 and name = any($2::text[])', [ownerId, wanted.filter((u) => UPLOAD_URL.test(u)).map((u) => u.slice('/uploads/'.length))])).map((r) => '/uploads/' + r.name)) : new Set<string>()
+  const photos = wanted.filter((u) => !UPLOAD_URL.test(u) || mine.has(u))
   const rows = await db.query(
     'select * from jj.create_listing($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)',
     [
@@ -259,7 +262,7 @@ export async function getMe(db: Db, id: string) {
     db.query('select channel, address, enabled from jj.channels where account_id = $1', [id]),
     db.query('select listing_id from jj.watchlist where account_id = $1 order by created_at desc', [id]),
     db.query('select id, label, q, category, metro_id, radius_mi, alerts from jj.saved_searches where account_id = $1 order by created_at', [id]),
-    db.query('select bio, services, states, insured, licensed, fleet, photos, (verified_at is not null) as verified, jj.top_rated(rating, review_count) as top_rated from jj.hauler_profiles where account_id = $1', [id]),
+    db.query('select bio, services, states, insured, licensed, fleet, photos, (verified_at is not null) as verified, jj.top_rated_acct(account_id) as top_rated from jj.hauler_profiles where account_id = $1', [id]),
     db.query('select metro_id, radius_mi from jj.service_areas where account_id = $1 order by metro_id', [id]),
     db.query("select tier, status, current_period_end from jj.subscriptions where account_id = $1 and status in ('active','trialing','past_due')", [id]),
   ])

@@ -307,6 +307,8 @@ test('no-show: only after the pickup day, strikes the hauler, reopens the job, o
   assert.equal(await err(svc.jobOutcome(db, ids.h1, id, { action: 'no_show' })), 'not_owner')             // the hauler cannot report themselves away
   assert.equal(await err(svc.jobOutcome(db, ids.other, id, { action: 'no_show' })), 'not_owner')
   await pg.query("update jj.listings set pickup_on = current_date - 1 where id = $1", [id])
+  assert.equal(await err(svc.jobOutcome(db, ids.owner, id, { action: 'no_show' })), 'too_early')          // yesterday may still be the pickup day somewhere in the world (a job can be posted for it)
+  await pg.query("update jj.listings set pickup_on = current_date - 2 where id = $1", [id])
   const before = await strikes('h1')
   await svc.jobOutcome(db, ids.owner, id, { action: 'no_show' })
   assert.equal(await strikes('h1'), before + 1)
@@ -351,7 +353,9 @@ test("customer no-show: only the hired hauler can report it, only after the day,
   assert.equal(await err(svc.jobOutcome(db, ids.h2, id, { action: 'customer_no_show' })), 'not_hired')
   assert.equal(await err(svc.jobOutcome(db, ids.owner, id, { action: 'customer_no_show' })), 'not_hired')
   const s0 = await strikes('owner')
-  await svc.jobOutcome(db, ids.h1, id, { action: 'customer_no_show' })                                       // pickup day is today, so it is allowed now
+  assert.equal(await err(svc.jobOutcome(db, ids.h1, id, { action: 'customer_no_show' })), 'too_early')       // the pickup day is today: wait until it has passed everywhere
+  await pg.query("update jj.listings set pickup_on = current_date - 2 where id = $1", [id])
+  await svc.jobOutcome(db, ids.h1, id, { action: 'customer_no_show' })
   assert.equal(await strikes('owner'), s0 + 1)
   assert.equal(await err(svc.jobContact(db, ids.h1, id)), 'no_contact_yet')
   assert.equal(await err(svc.jobOutcome(db, ids.h1, id, { action: 'customer_no_show' })), 'not_hired')
@@ -396,7 +400,7 @@ test('reports: need an account, not your own listing, a real reason; one report 
 
 test('reports: three different established accounts hide a listing; new accounts and other reasons cannot', async () => {
   await pg.query('delete from jj.reports')                                                           // the daily limit has its own test above
-  await pg.query("update jj.accounts set created_at = now() - interval '3 days'")
+  await pg.query("update jj.accounts set created_at = now() - interval '3 days', email_verified_at = now()")
   const id = await mk({ get_it_now_cents: 30000 })
   await svc.reportListing(db, ids.h1, id, { reason: 'prohibited' })
   await svc.reportListing(db, ids.h2, id, { reason: 'scam' })
