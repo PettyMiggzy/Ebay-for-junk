@@ -293,3 +293,33 @@ test('sending the same report again does not email the owner again, and report n
     assert.equal(m, 20)
   } finally { delete process.env.SUPPORT_EMAIL }
 })
+
+test('deleting an account leaves no words, photos, mail addresses or quote copies behind', async () => {
+  await acct('gone2', 'customer'); await acct('co3', 'dumpster')
+  await pg.query("update jj.accounts set email = 'gone2@real.example', name = 'Pat Realname' where id=$1", [ids.gone2])
+  await pg.query("insert into jj.system_mail (to_email, subject, body) values ('gone2@real.example','Confirm','link')")
+  await pg.query("insert into jj.dumpster_companies (account_id, company, phone, metro_ids, published, discount_ok, discount_pct) values ($1,'Co3','2145550101','{dal}',true,true,10)", [ids.co3])
+  await pg.query("insert into jj.dumpster_sizes (account_id, yards, price_cents, rental_days, included_tons) values ($1,20,35000,7,2)", [ids.co3])
+  await svc.addDumpsterLead(db, ids.gone2, ids.co3, { name: 'Pat Realname', phone: '2145550177', email: 'gone2@real.example', metro_id: 'dal', yards: 20, message: 'gate code 99' })
+  const id = await mk('gone2', { title: 'Pickup at 12 Real Street', description: 'Call Pat on 214 555 0177' })
+  await pg.query("update jj.listings set status='expired' where id=$1", [id])
+  await pg.query('select jj.delete_account($1)', [ids.gone2])
+  const l = (await pg.query<any>('select title, description from jj.listings where id=$1', [id])).rows[0]
+  assert.doesNotMatch(JSON.stringify(l), /Real Street|Pat|555/)
+  assert.equal((await pg.query<any>("select count(*)::int n from jj.system_mail where to_email='gone2@real.example'")).rows[0].n, 0)
+  assert.equal((await pg.query<any>("select count(*)::int n from jj.notification_queue where kind='dumpster_lead' and payload::text like '%Pat Realname%'")).rows[0].n, 0)
+})
+
+test('a hauler hired after the pickup day ended cannot be struck for it', async () => {
+  await acct('latehaul'); await acct('latecust', 'customer')
+  const id = await mk('latecust', { pickup_on: new Date(Date.now() + 86400000).toISOString().slice(0, 10), hours: 48 })
+  const b = (await svc.placeBid(db, ids.latehaul, id, 25000)) as any
+  await svc.acceptBid(db, ids.latecust, id, b.id)
+  // the customer took long to choose: the hire lands after the pickup day, which has now passed
+  await pg.query("update jj.listings set pickup_on = current_date - 2 where id=$1", [id])
+  await pg.query("update jj.awards set at = now() - interval '1 hour' where listing_id=$1", [id])
+  assert.equal(await err(svc.jobOutcome(db, ids.latecust, id, { action: 'no_show' })), 'too_early', 'not struck within hours of a late hire')
+  const strikes = async () => (await pg.query<any>('select strikes from jj.accounts where id=$1', [ids.latehaul])).rows[0].strikes
+  await svc.jobOutcome(db, ids.latehaul, id, { action: 'hauler_cancel' })
+  assert.equal(await strikes(), 0, 'dropping a job that was hired after its day is free')
+})

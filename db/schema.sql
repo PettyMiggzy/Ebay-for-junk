@@ -727,7 +727,7 @@ begin
   if l.owner_id <> p_owner then raise exception 'not_owner'; end if;
   select * into w from jj.awards where listing_id = l.id for update;
   if not found or w.status <> 'hired' then raise exception 'not_hired'; end if;
-  if not (case when l.pickup_on is not null then l.pickup_on < current_date - 1 else now() > w.at + interval '48 hours' end) then
+  if not (case when l.pickup_on is not null then l.pickup_on < current_date - 1 and (w.at < (l.pickup_on + 1)::timestamp or now() > w.at + interval '48 hours') else now() > w.at + interval '48 hours' end) then
     raise exception 'too_early';
   end if;
   perform jj._strike(w.hauler_id);
@@ -743,7 +743,8 @@ begin
   if not found then raise exception 'listing_not_found'; end if;
   select * into w from jj.awards where listing_id = l.id for update;
   if not found or w.status <> 'hired' or w.hauler_id <> p_hauler then raise exception 'not_hired'; end if;
-  late := case when l.pickup_on is not null then l.pickup_on <= current_date + 1 else now() > w.at + interval '2 hours' end;
+  -- hired after the pickup day had already ended (a late hire): there is no day to be late for, so dropping it is free
+  late := case when l.pickup_on is not null then l.pickup_on <= current_date + 1 and w.at < (l.pickup_on + 1)::timestamp else now() > w.at + interval '2 hours' end;
   -- no strike when the customer refused a fair price change for a bigger pile
   if late and exists (select 1 from jj.adjustments where listing_id = l.id and hauler_id = p_hauler and status = 'declined') then late := false; end if;
   if late then perform jj._strike(p_hauler); end if;
@@ -758,7 +759,7 @@ begin
   if not found then raise exception 'listing_not_found'; end if;
   select * into w from jj.awards where listing_id = l.id for update;
   if not found or w.status <> 'hired' or w.hauler_id <> p_hauler then raise exception 'not_hired'; end if;
-  if not (case when l.pickup_on is not null then l.pickup_on < current_date - 1 else now() > w.at + interval '48 hours' end) then
+  if not (case when l.pickup_on is not null then l.pickup_on < current_date - 1 and (w.at < (l.pickup_on + 1)::timestamp or now() > w.at + interval '48 hours') else now() > w.at + interval '48 hours' end) then
     raise exception 'too_early';
   end if;
   perform jj._strike(l.owner_id);
@@ -1311,14 +1312,24 @@ create or replace function jj.delete_blocked_by_jobs(p_id uuid) returns boolean 
 $$;
 
 create or replace function jj.delete_account(p_id uuid) returns void language plpgsql as $$
-declare aff uuid[]; x uuid;
+declare aff uuid[]; x uuid; old_email text; lead_ids uuid[];
 begin
   perform 1 from jj.accounts where id = p_id and deleted_at is null for update;
   if not found then raise exception 'account_not_found'; end if;
   if exists (select 1 from jj.subscriptions where account_id = p_id and status in ('active','trialing','past_due')) then raise exception 'subscription_active'; end if;
   if jj.delete_blocked_by_jobs(p_id) then raise exception 'open_jobs'; end if;
   update jj.offers set status = 'lapsed' where hauler_id = p_id and status = 'pending';
+  select email into old_email from jj.accounts where id = p_id;
+  select coalesce(array_agg(id), '{}') into lead_ids from jj.dumpster_leads where account_id = p_id;
+  delete from jj.notification_queue where kind = 'dumpster_lead' and payload->>'lead_id' = any(lead_ids::text[]);   -- the company's copy of the request
   delete from jj.dumpster_leads where account_id = p_id;                 -- quote requests this person sent (name, phone, email, message)
+  update jj.system_mail set to_email = 'deleted@deleted.invalid', body = null where to_email = old_email;   -- confirmation and reset mails addressed to them
+  update jj.reports set note = '' where reporter_id = p_id;
+  update jj.user_reports set note = '' where reporter_id = p_id;
+  -- everything they posted loses its words and photos; the title stays only on jobs that were actually hired (the other side's record)
+  update jj.listing_photos set url = '/img/favicon-192.png' where listing_id in (select id from jj.listings where owner_id = p_id);
+  update jj.listings set description = 'The person who posted this job deleted their account.' where owner_id = p_id;
+  update jj.listings set title = 'Removed job' where owner_id = p_id and status not in ('awarded', 'closed');
   -- the open jobs they posted are cancelled and stop showing their words and photos
   update jj.listing_photos set url = '/img/favicon-192.png' where listing_id in (select id from jj.listings where owner_id = p_id and status = 'open');
   update jj.listings set status = 'cancelled', title = 'Removed job', description = 'The person who posted this job deleted their account.' where owner_id = p_id and status = 'open';
