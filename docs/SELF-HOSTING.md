@@ -24,6 +24,10 @@ The repository is private, so the server needs a read-only "deploy key" to downl
 5. Backups: `deploy/setup.sh` and `deploy/update.sh` schedule a nightly backup (3:17 am, `/etc/cron.d/junkjunkies-backup`) of the database and the uploaded
    photos into `/opt/junkjunkies-backups`, 14 days kept. Run one by hand with `bash deploy/backup.sh`. Copy the folder off the server too (DigitalOcean droplet
    backups, or `scp` the newest files to your computer): a backup on the same server is lost with the server.
+   **Also keep a copy of `/opt/junkjunkies/.env` somewhere safe** (password manager or your computer): it holds `DB_PASSWORD` and your keys, and the backups do not contain it.
+6. Restore (new server or a broken one): run `bash deploy/setup.sh` once, copy your old `.env` over the new one, then
+   `bash deploy/restore.sh /opt/junkjunkies-backups/db-<date>.sql.gz /opt/junkjunkies-backups/uploads-<date>.tar.gz` and type RESTORE when asked.
+   Do not restore with a plain `gunzip | psql` on top of a fresh database: it fails halfway and quietly keeps the wrong settings (and a new unsubscribe secret, which breaks the unsubscribe links in emails you already sent).
 
 ## If the server already runs nginx (ports 80 and 443 are taken)
 Caddy cannot start, so turn it off and let nginx pass the domain to the app:
