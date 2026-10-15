@@ -14,7 +14,7 @@ export default function ForHaulers() {
         <h1 className="stencil title">Keep what you win.</h1>
         <p className="lead">Bid on junk jobs near you. One flat price a month, never a cut of your jobs.</p>
         <LaunchNote />
-        <div className="row gap wrap center"><Link className="btn lg" to="/join">Join free</Link><Link className="btn ghost lg" to="/jobs">See jobs now</Link></div>
+        <div className="row gap wrap center"><Link className="btn lg" to="/join?mode=up&role=hauler">Join free</Link><Link className="btn ghost lg" to="/jobs">See jobs now</Link></div>
       </section>
       <Stripe />
       <section>

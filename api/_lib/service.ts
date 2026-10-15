@@ -265,7 +265,7 @@ export async function getMe(db: Db, id: string) {
     db.query('select channel, address, enabled from jj.channels where account_id = $1', [id]),
     db.query('select listing_id from jj.watchlist where account_id = $1 order by created_at desc', [id]),
     db.query('select id, label, q, category, metro_id, radius_mi, alerts from jj.saved_searches where account_id = $1 order by created_at', [id]),
-    db.query('select bio, services, states, insured, licensed, fleet, photos, (verified_at is not null) as verified, jj.top_rated_acct(account_id) as top_rated from jj.hauler_profiles where account_id = $1', [id]),
+    db.query('select bio, services, states, insured, licensed, fleet, photos, rating::float as rating, review_count, (verified_at is not null) as verified, jj.top_rated_acct(account_id) as top_rated from jj.hauler_profiles where account_id = $1', [id]),
     db.query('select metro_id, radius_mi, (row_number() over (order by metro_id)) <= greatest(jj.area_limit((select tier from jj.accounts where id = $1)) - 1, 0) as active from jj.service_areas where account_id = $1 order by metro_id', [id]),
     db.query("select tier, status, current_period_end from jj.subscriptions where account_id = $1 and status in ('active','trialing','past_due')", [id]),
   ])

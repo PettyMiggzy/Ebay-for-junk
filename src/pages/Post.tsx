@@ -22,7 +22,7 @@ export default function Post() {
         <div className="card empty stack">
           <p><b>Create a free account to post a job.</b></p>
           <p className="dim">It takes a minute, and posting is always free. Confirm your email and you can post right away.</p>
-          <div className="row gap wrap"><Link className="btn lg" to="/join">Sign in or create an account</Link><Link className="btn ghost lg" to="/jobs">Browse open jobs</Link></div>
+          <div className="row gap wrap"><Link className="btn lg" to="/join?mode=up">Create a free account</Link><Link className="btn ghost lg" to="/join">I already have an account</Link><Link className="btn ghost lg" to="/jobs">Browse open jobs</Link></div>
         </div>
       </div>
     )
@@ -161,6 +161,13 @@ function PostForm() {
         {Number(price) >= MIN_PRICE && (() => {
           const want = suggestedPrice(size, category, access)
           const v = priceVerdict(Number(price), want)
+          if (Number(price) > want * 2.5) return (
+            <div className="pricecheck low" role="status">
+              <b>That is a lot higher than usual</b>
+              <span> Haulers typically charge about {money(want)} for a job like this. Check you did not type an extra zero. You can lower the price later only by posting again once bids start, because a price can only go up after posting.</span>
+              <button type="button" className="btn ghost sm-btn" onClick={() => setPrice(String(want))}>Use {money(want)}</button>
+            </div>
+          )
           return (
             <div className={`pricecheck ${v}`} role="status">
               <b>{v === 'good' ? 'Competitive price' : v === 'low' ? 'Lower than average' : 'Much lower than average'}</b>

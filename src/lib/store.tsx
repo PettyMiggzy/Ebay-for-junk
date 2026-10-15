@@ -296,6 +296,7 @@ function profileFromServer(me: any, prev: Profile | null): Profile {
     role: a.role as Role, tier, metroId: a.metro_id ?? 'dal', radius: a.radius_mi, phone: a.phone ?? '', strikes: a.strikes,
     pub: hp ? { bio: hp.bio, services: hp.services, states: hp.states, insured: hp.insured, licensed: hp.licensed, fleet: hp.fleet, photos: hp.photos ?? [] } : { bio: '', services: [], states: [], insured: false, licensed: false, fleet: '' },
     billingTester: me.billing_test === true,
+    rating: hp ? Number(hp.rating) || 0 : undefined, reviewCount: hp ? hp.review_count ?? 0 : undefined,
     areaLimit: typeof me.area_limit === 'number' ? me.area_limit : undefined,
     subscription: me.subscription ? { tier: me.subscription.tier, status: me.subscription.status } : undefined,
     areas: ((me.areas ?? []) as any[]).map((x) => ({ metroId: x.metro_id, radius: x.radius_mi, active: x.active !== false })),
@@ -552,7 +553,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       },
       setMetro: (metroId) => {
         dispatch({ t: 'profile', patch: { metroId } })
-        if (REMOTE) run(market.profile({ metro_id: metroId }))
+        // a signed-in person's home city is an account setting with a 30-day lock, saved only from the Account page; a guest just browses a city
+        if (REMOTE && !sref.current.profile?.guest) run(market.profile({ metro_id: metroId }))
       },
       setRadius: (radius) => {
         dispatch({ t: 'profile', patch: { radius } })

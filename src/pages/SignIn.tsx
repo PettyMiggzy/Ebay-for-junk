@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import CityPicker from '../components/CityPicker'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ApiFail, auth, REMOTE } from '../lib/api'
 import { LEGAL_VERSION } from '../lib/legal'
 import { } from '../lib/data'
@@ -14,13 +14,14 @@ export default function SignIn() {
   useSeo('Sign in', 'Sign in to Junk Junkies.', { noindex: true })
   const nav = useNavigate()
   const { refresh } = useApp()
-  const [mode, setMode] = useState<Mode>('in')
+  const [sp] = useSearchParams()
+  const [mode, setMode] = useState<Mode>(sp.get('mode') === 'up' ? 'up' : 'in')
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
   const [showPw, setShowPw] = useState(false)
-  const [role, setRole] = useState<'customer' | 'hauler' | 'commercial' | 'dumpster'>('hauler')
+  const [role, setRole] = useState<'customer' | 'hauler' | 'commercial' | 'dumpster'>(['hauler', 'commercial', 'dumpster'].includes(sp.get('role') ?? '') ? (sp.get('role') as 'hauler') : 'customer')
   const [metro, setMetro] = useState('dal')
   const [radius, setRadius] = useState(25)
   const [alerts, setAlerts] = useState(true)

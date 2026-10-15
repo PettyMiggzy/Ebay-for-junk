@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { IS_NATIVE_APP } from '../lib/launch'
+import { REMOTE } from '../lib/api'
 import CityPicker from '../components/CityPicker'
 import { Link } from 'react-router-dom'
 import {ANYWHERE, CATEGORIES, metroById } from '../lib/data'
@@ -90,7 +91,7 @@ export default function Browse() {
     saveSearch({ label: parts.join(' · '), q: q.trim(), cat, metroId: p.metroId, radius })
   }
   const apply = (s: (typeof p.searches)[0]) => {
-    setQ(s.q); setCat(s.cat); setMetro(s.metroId); setRadius(Math.min(s.radius, maxRadius)); setWatchOnly(false); setNewOnly(false)
+    setQ(s.q); setCat(s.cat); if (!REMOTE || p.guest) setMetro(s.metroId); setRadius(Math.min(s.radius, maxRadius)); setWatchOnly(false); setNewOnly(false)
   }
   const setViewMode = (v: 'list' | 'grid') => {
     setView(v)
@@ -113,7 +114,9 @@ export default function Browse() {
 
       {panel && (
         <div className="fpanel card">
-          <CityPicker className="fl" value={p.metroId} onChange={setMetro} label="Location" />
+          {REMOTE && !p.guest
+            ? <div className="fl dim sm">Showing jobs near your home city, {metro.city}, {metro.region}. <Link to="/account">Change it in Account</Link> (once every 30 days).</div>
+            : <CityPicker className="fl" value={p.metroId} onChange={setMetro} label="Location" />}
           <label className="fl">Radius
             <select value={radius} onChange={(e) => setRadius(Number(e.target.value))}>
               {[10, 25, 50, 100, 150, ANYWHERE].map((r) => <option key={r} value={r} disabled={r > maxRadius}>{r === ANYWHERE ? 'Any distance' : `${r} mi`}{r > maxRadius ? ' (Crew)' : ''}</option>)}

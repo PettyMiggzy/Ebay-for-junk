@@ -19,7 +19,7 @@ export function hauleStats(listings: Listing[], p: Profile, now: number) {
   return {
     active, wins, won, earned, closed,
     winRate: closed ? Math.round((won / closed) * 100) : 0,
-    rating: BASE.rating, reviews: BASE.reviews,
+    rating: p.reviewCount !== undefined ? p.rating ?? 0 : BASE.rating, reviews: p.reviewCount !== undefined ? p.reviewCount : BASE.reviews,
     weekBids: BASE.weekBids + weekBids, weekWon: BASE.weekWon + weekWins,
     avg: won ? Math.round(earned / won) : 0,
   }

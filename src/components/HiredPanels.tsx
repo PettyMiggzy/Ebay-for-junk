@@ -79,7 +79,7 @@ export function CustomerHiredPanel({ l }: { l: Listing }) {
       </div>
       {st === 'hired' && (
         <>
-          <p className="dim sm">Call to confirm the time. Phone numbers are shared only between you and your hauler.</p>
+          <p className="dim sm">Contact your hauler to confirm the time. Contact details are shared only between you and your hauler.</p>
           <div className="row gap wrap">
             <button className="btn" onClick={() => setRate(true)}>Pickup done, rate hauler</button>
             <button className="btn ghost" disabled={!canReport} onClick={() => { setErr(''); setNoShow(true) }}>They did not show</button>
@@ -128,7 +128,7 @@ export function HaulerHiredPanel({ l }: { l: Listing }) {
       </div>
       {st === 'hired' && (
         <>
-          <p className="dim sm">Call the customer to confirm the time. Phone numbers are shared only between you and the customer.</p>
+          <p className="dim sm">Contact the customer to confirm the time. Contact details are shared only between you and the customer.</p>
           <div className="row gap wrap">
             <button className="btn ghost" disabled={!canReport} onClick={() => { const r = reportCustomerNoShow(l.id); if (!r.ok) setErr(r.error ?? '') }}>Customer was not there</button>
             <button className="btn ghost" onClick={() => { setErr(''); setCancel(true) }}>I can't do this job</button>

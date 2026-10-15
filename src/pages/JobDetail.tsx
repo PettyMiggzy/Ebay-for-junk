@@ -146,6 +146,7 @@ export default function JobDetail() {
                   <div className="row gap wrap">{suggest.map((v) => <button key={v} className="chip" onClick={() => setAmt(String(v))}>{money(v)}</button>)}</div>
                   {err && <div className="err" role="alert">{err}</div>}
                   <button className="btn lg" onClick={submit}>Place bid</button>
+                  <p className="dim xs">If you win, the customer gets your name and email (and your phone, if you added one) so you can arrange the pickup. Nobody sees them before that.</p>
                   {REMOTE && !isOwner && <PriceGuide listingId={l.id} />}
                   {REMOTE && !isOwner && <AutoBid listingId={l.id} next={top} bidCount={l.bids.length} />}
                   {l.bids.length === 0 ? <button className="btn ghost lg" onClick={() => setBuy(true)}>Get It Now {money(l.getItNow)}</button> : <div className="dim sm center">Get It Now ended when bidding started.</div>}

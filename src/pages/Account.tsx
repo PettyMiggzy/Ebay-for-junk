@@ -46,6 +46,7 @@ function AccountForm() {
   const [err, setErr] = useState({ email: '', sms: '' })
   const [pub, setPub] = useState(p.pub)
   const [areas, setAreas] = useState(p.areas ?? [])
+  const [homePick, setHomePick] = useState(p.metroId)   // the chosen home city is only saved when the person taps Save (one change per 30 days)
   const [newCity, setNewCity] = useState('')
   const [push, setPush] = useState<'on' | 'off' | 'denied' | null>(null)
   useEffect(() => {
@@ -86,7 +87,13 @@ function AccountForm() {
               {!IS_NATIVE_APP && <button type="button" className="btn ghost" onClick={() => setCardOpen(true)}>Change card</button>}
               <button type="button" className="btn ghost" onClick={() => setCancelOpen(true)}>Cancel subscription</button>
             </div>)}
-        <CityPicker value={p.metroId} onChange={setMetro} label="Home city" />
+        <CityPicker value={homePick} onChange={setHomePick} label="Home city" />
+        {homePick !== p.metroId && (
+          <div className="stack">
+            <div className="dim sm">You picked {metroById(homePick).city}, {metroById(homePick).region}. Nothing changes until you save, and a home city can only be changed once every 30 days, so check it first.</div>
+            <div className="row gap"><button type="button" className="btn" onClick={() => { setMetro(homePick) }}>Save home city</button><button type="button" className="btn ghost" onClick={() => setHomePick(p.metroId)}>Cancel</button></div>
+          </div>
+        )}
         <label>Account type<select value={p.role} onChange={(e) => { setRole(e.target.value as never); toast('Account type updated', 'ok') }}>
           <option value="hauler">Hauler</option><option value="customer">Homeowner / customer</option><option value="commercial">Business (builder, property manager)</option><option value="dumpster">Dumpster rental company</option>
         </select></label>
@@ -211,6 +218,7 @@ function AccountForm() {
           {push !== 'denied' && <button type="button" className="btn ghost" onClick={() => (push === 'on' ? disablePush().then(() => { setPush('off'); toast('Phone notifications off', 'ok') }) : enablePush().then((r) => { setPush(r); toast(r === 'on' ? 'Phone notifications on' : 'Notifications were not allowed', r === 'on' ? 'ok' : 'warn') })).catch((e) => toast((e as Error).message, 'warn'))}>{push === 'on' ? 'Turn off' : 'Turn on'}</button>}
         </div>
       )}
+      {REMOTE && !p.guest && <ChangePassword />}
       {REMOTE && !p.guest && <BlockedList />}
       {REMOTE && !p.guest && <DeleteAccount />}
       {REMOTE && !p.guest && <div className="card form"><b className="stencil">Your data</b><p className="dim sm">Download every job you posted or did as a spreadsheet. It is yours, on every plan.</p><a className="btn ghost" href="/api/me/export" download>Download my jobs (CSV)</a></div>}
@@ -281,6 +289,36 @@ function BlockedList() {
           <button type="button" className="btn ghost" onClick={() => market.unblock(b.id).then(() => { setList((x) => x.filter((y) => y.id !== b.id)); toast(`Unblocked ${b.name}`, 'ok') }).catch((e) => toast((e as Error).message, 'warn'))}>Unblock</button>
         </div>
       ))}
+    </div>
+  )
+}
+
+/** Change my password (the server signs every other device out). */
+function ChangePassword() {
+  const { toast } = useApp()
+  const [open, setOpen] = useState(false)
+  const [cur, setCur] = useState('')
+  const [next, setNext] = useState('')
+  const [again, setAgain] = useState('')
+  const [err, setErr] = useState('')
+  const [busy, setBusy] = useState(false)
+  const save = async () => {
+    if (next !== again) return setErr('The two new passwords do not match.')
+    setBusy(true); setErr('')
+    try { await auth.changePassword(cur, next); toast('Password changed. Other devices were signed out.', 'ok'); setOpen(false); setCur(''); setNext(''); setAgain('') } catch (e) { setErr(e instanceof ApiFail ? e.message : 'Something went wrong. Try again.') } finally { setBusy(false) }
+  }
+  return (
+    <div className="card form">
+      <b className="stencil">Password</b>
+      {!open ? <button type="button" className="btn ghost" onClick={() => setOpen(true)}>Change my password</button> : (
+        <>
+          <label>Current password<input type="password" autoComplete="current-password" value={cur} onChange={(e) => { setCur(e.target.value); setErr('') }} /></label>
+          <label>New password (at least 10 characters)<input type="password" autoComplete="new-password" value={next} onChange={(e) => { setNext(e.target.value); setErr('') }} /></label>
+          <label>New password again<input type="password" autoComplete="new-password" value={again} onChange={(e) => { setAgain(e.target.value); setErr('') }} /></label>
+          {err && <div className="err" role="alert">{err}</div>}
+          <div className="row gap"><button type="button" className="btn" disabled={busy || !cur || next.length < 10} onClick={save}>Save new password</button><button type="button" className="btn ghost" onClick={() => setOpen(false)}>Cancel</button></div>
+        </>
+      )}
     </div>
   )
 }

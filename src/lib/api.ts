@@ -42,6 +42,7 @@ export const auth = {
   resend: () => call<{ sent: boolean }>('/auth/resend', 'POST', {}),
   forgot: (email: string) => call<{ message: string }>('/auth/forgot', 'POST', { email }),
   reset: (token: string, password: string) => call<{ ok: boolean }>('/auth/reset', 'POST', { token, password }),
+  changePassword: (current: string, next: string) => call<{ ok: boolean }>('/auth/password', 'POST', { current, next }),
   deleteAccount: (password: string) => call<{ ok: boolean }>('/me/delete', 'POST', { password, confirm: 'DELETE' }),
   logout: () => call<{ ok: boolean }>('/auth/logout', 'POST', {}),
 }
