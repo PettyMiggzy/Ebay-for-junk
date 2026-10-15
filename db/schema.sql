@@ -474,6 +474,7 @@ begin
   if l.status not in ('open','choosing') then raise exception 'auction_closed'; end if;
   select * into b from jj.bids where id = p_bid and listing_id = l.id;
   if not found then raise exception 'bid_not_found'; end if;
+  if exists (select 1 from jj.user_blocks where blocker_id = b.hauler_id and blocked_id = l.owner_id) then raise exception 'user_blocked'; end if;   -- a hauler who blocked this customer cannot be handed their details
   insert into jj.awards (listing_id, hauler_id, amount_cents, via) values (l.id, b.hauler_id, b.amount_cents, 'accepted')
     returning * into a;
   update jj.listings set status = 'awarded' where id = l.id;
@@ -500,8 +501,8 @@ begin
   end loop;
   -- 2. A customer who did not choose in time gets the lowest bid (the earliest one if tied).
   for r in select * from jj.listings where status = 'choosing' and pick_until <= now() order by pick_until for update skip locked loop
-    -- a hauler the customer blocked cannot win by default (the customer can still choose any bid themselves)
-    select * into w from jj.bids b where b.listing_id = r.id and not exists (select 1 from jj.user_blocks ub where ub.blocker_id = r.owner_id and ub.blocked_id = b.hauler_id)
+    -- a hauler the customer blocked, or who blocked the customer, cannot win by default (the customer can still choose any bid themselves)
+    select * into w from jj.bids b where b.listing_id = r.id and not exists (select 1 from jj.user_blocks ub where (ub.blocker_id = r.owner_id and ub.blocked_id = b.hauler_id) or (ub.blocker_id = b.hauler_id and ub.blocked_id = r.owner_id))
      order by b.amount_cents asc, b.created_at asc limit 1;
     if found then
       insert into jj.awards (listing_id, hauler_id, amount_cents, via, at) values (r.id, w.hauler_id, w.amount_cents, 'bid', r.pick_until);
@@ -557,6 +558,7 @@ begin
   if exists (select 1 from jj.bids where listing_id = l.id) then raise exception 'offer_unavailable'; end if;
   select * into o from jj.offers where id = p_offer and listing_id = l.id and status = 'pending';
   if not found then raise exception 'offer_not_found'; end if;
+  if exists (select 1 from jj.user_blocks where blocker_id = o.hauler_id and blocked_id = l.owner_id) then raise exception 'user_blocked'; end if;
   insert into jj.awards (listing_id, hauler_id, amount_cents, via) values (l.id, o.hauler_id, o.amount_cents, 'offer') returning * into a;
   update jj.listings set status = 'awarded' where id = l.id;
   update jj.offers set status = case when id = o.id then 'accepted' else 'lapsed' end where listing_id = l.id and status = 'pending';
@@ -822,7 +824,8 @@ begin
   if not found then raise exception 'listing_not_found'; end if;
   if l.owner_id = p_reporter then raise exception 'own_listing'; end if;
   if p_reason not in ('prohibited','scam','wrong_info','other') then raise exception 'bad_reason'; end if;
-  if (select count(*) from jj.reports where reporter_id = p_reporter and created_at > now() - interval '1 day') >= 10 then raise exception 'too_many_reports'; end if;
+  if (select count(*) from jj.reports where reporter_id = p_reporter and created_at > now() - interval '1 day')
+   + (select count(*) from jj.user_reports where reporter_id = p_reporter and created_at > now() - interval '1 day') >= 10 then raise exception 'too_many_reports'; end if;
   insert into jj.reports (listing_id, reporter_id, reason, note) values (l.id, p_reporter, p_reason, left(coalesce(p_note, ''), 500))
     on conflict (listing_id, reporter_id) do update set reason = excluded.reason, note = excluded.note, status = jj.reports.status   -- a report a moderator closed stays closed
     returning * into r;
@@ -915,7 +918,7 @@ begin
        and (a.tier = 'crew' or (m.region, m.country) = (lm.region, lm.country))
        and jj.in_service_area(a, l.lat, l.lng)
        and not exists (select 1 from jj.user_blocks ub where (ub.blocker_id = l.owner_id and ub.blocked_id = a.id) or (ub.blocker_id = a.id and ub.blocked_id = l.owner_id))
-       and (select count(*) from jj.notification_queue q where q.account_id = a.id and q.kind = 'new_job' and q.created_at > now() - interval '24 hours') < 20
+       and (select count(distinct q.payload->>'listing_id') from jj.notification_queue q where q.account_id = a.id and q.kind = 'new_job' and q.created_at > now() - interval '24 hours') < 20
   loop
     perform jj._enqueue(h.id, 'new_job', jsonb_build_object('listing_id', l.id, 'title', l.title, 'price_cents', l.get_it_now_cents, 'city', (select city from jj.metros where id = l.metro_id), 'pickup_on', l.pickup_on));
     n := n + 1;
@@ -1383,7 +1386,7 @@ begin
        and (ss.q = '' or l.title ilike '%' || replace(replace(replace(ss.q, '\', '\\'), '%', '\%'), '_', '\_') || '%' or l.description ilike '%' || replace(replace(replace(ss.q, '\', '\\'), '%', '\%'), '_', '\_') || '%')
        and jj.miles(sm.lat, sm.lng, l.lat, l.lng) <= ss.radius_mi
        and not exists (select 1 from jj.notification_queue q where q.account_id = a.id and q.kind in ('new_job', 'saved_search') and q.payload->>'listing_id' = l.id::text)
-       and (select count(*) from jj.notification_queue q where q.account_id = a.id and q.kind in ('new_job', 'saved_search') and q.created_at > now() - interval '24 hours') < 20
+       and (select count(distinct q.payload->>'listing_id') from jj.notification_queue q where q.account_id = a.id and q.kind in ('new_job', 'saved_search') and q.created_at > now() - interval '24 hours') < 20
   loop
     continue when s.aid = any(done);   -- one email per hauler per job even if two of their searches match
     done := done || s.aid;
@@ -1591,6 +1594,10 @@ create table if not exists jj.user_blocks (
   check (blocker_id <> blocked_id)
 );
 create index if not exists user_blocks_blocked_idx on jj.user_blocks (blocked_id);
+-- the block list shows a label, never the other person's real name or account id (a customer's identity stays private); each block has its own id
+alter table jj.user_blocks add column if not exists id uuid not null default gen_random_uuid();
+alter table jj.user_blocks add column if not exists label text not null default 'Customer';
+create unique index if not exists user_blocks_id_idx on jj.user_blocks (id);
 
 create or replace function jj.block_account(p_blocker uuid, p_target uuid) returns void language plpgsql as $$
 begin
@@ -1598,10 +1605,13 @@ begin
   if not exists (select 1 from jj.accounts where id = p_blocker and deleted_at is null) then raise exception 'account_not_found'; end if;
   if not exists (select 1 from jj.accounts where id = p_target and deleted_at is null) then raise exception 'target_not_found'; end if;
   if (select count(*) from jj.user_blocks where blocker_id = p_blocker) >= 200 and not exists (select 1 from jj.user_blocks where blocker_id = p_blocker and blocked_id = p_target) then raise exception 'too_many_blocks'; end if;
-  insert into jj.user_blocks (blocker_id, blocked_id) values (p_blocker, p_target) on conflict do nothing;
+  insert into jj.user_blocks (blocker_id, blocked_id, label)
+    values (p_blocker, p_target, coalesce((select a.name from jj.accounts a where a.id = p_target and (exists (select 1 from jj.hauler_profiles h where h.account_id = a.id) or exists (select 1 from jj.dumpster_companies d where d.account_id = a.id))), 'Customer'))
+    on conflict do nothing;
   -- Bids already placed stay (a bid is a commitment, and a job with bids cannot be cancelled or repriced, so blocking must not be a way around that).
   -- A bid from a hauler the customer blocked simply cannot win by default (see close_expired). Pending offers from the blocked hauler are closed.
-  update jj.offers o set status = 'lapsed' from jj.listings l where l.id = o.listing_id and l.status = 'open' and o.status = 'pending' and l.owner_id = p_blocker and o.hauler_id = p_target;
+  update jj.offers o set status = 'lapsed' from jj.listings l where l.id = o.listing_id and l.status = 'open' and o.status = 'pending'
+    and ((l.owner_id = p_blocker and o.hauler_id = p_target) or (l.owner_id = p_target and o.hauler_id = p_blocker));
   delete from jj.auto_bids a using jj.listings l where l.id = a.listing_id and l.status = 'open'
     and ((l.owner_id = p_blocker and a.hauler_id = p_target) or (l.owner_id = p_target and a.hauler_id = p_blocker));
 end $$;

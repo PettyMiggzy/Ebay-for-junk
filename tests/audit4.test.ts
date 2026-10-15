@@ -220,3 +220,22 @@ test('old sent alerts are cleaned out, and the indexes that keep posting fast ex
   assert.deepEqual(rows.map((r: any) => r.status), ['pending'])
   for (const idx of ['notification_queue_acct_kind_idx', 'listings_owner_idx']) assert.equal((await pg.query<any>("select count(*)::int n from pg_indexes where indexname=$1", [idx])).rows[0].n, 1, idx)
 })
+
+test('the 20-a-day job alert limit counts jobs, not channels, and the account page knows which extra cities its plan covers', async () => {
+  await acct('multi', 'hauler', 'hauler')
+  await pg.query("insert into jj.channels (account_id, channel, address, enabled) values ($1,'email','multi@t.dev',true)", [ids.multi])
+  await pg.query("insert into jj.push_tokens (account_id, token, platform) values ($1, $2, 'android')", [ids.multi, 'tok_'.padEnd(40, 'm')])
+  await acct('mc', 'customer')
+  for (let i = 0; i < 22; i++) await mk('mc')
+  const jobs = (await pg.query<any>("select count(distinct payload->>'listing_id')::int n from jj.notification_queue where account_id=$1 and kind='new_job'", [ids.multi])).rows[0].n
+  assert.equal(jobs, 20)
+  await pg.query("insert into jj.service_areas (account_id, metro_id, radius_mi) values ($1,'aus',25), ($1,'hou',25)", [ids.multi])
+  await free(false)
+  try {
+    await pg.query("update jj.accounts set tier='free' where id=$1", [ids.multi])
+    const me = (await svc.getMe(db, ids.multi)) as any
+    assert.deepEqual(me.areas.map((a: any) => a.active), [false, false], 'a free account has home city only')
+  } finally { await free(true) }
+  const me2 = (await svc.getMe(db, ids.multi)) as any
+  assert.deepEqual(me2.areas.map((a: any) => a.active), [true, true])
+})

@@ -148,7 +148,7 @@ export interface Profile {
   industry?: string
   pub: PublicProfile
   /** extra cities a hauler works around (home city not included) */
-  areas?: { metroId: string; radius: number }[]
+  areas?: { metroId: string; radius: number; /** false when the plan no longer covers this extra city */ active?: boolean }[]
   /** most cities (home included) this account may work in */
   areaLimit?: number
   /** practice mode: this account may try paying while paid plans are closed for everyone else */

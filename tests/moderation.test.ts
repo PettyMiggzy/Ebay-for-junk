@@ -99,8 +99,11 @@ test('blocking: nobody can bid across a block in either direction, bids are with
   await svc.closeExpired(db)
   assert.equal((await pg.query<any>('select hauler_id from jj.awards where listing_id=$1', [l.id])).rows[0].hauler_id, ids.other)
   // list and undo
-  assert.deepEqual(((await svc.listBlocks(db, ids.cust)) as any[]).map((b) => b.id), [ids.target])
-  await svc.unblockPerson(db, ids.cust, ids.target)
+  const mine = (await svc.listBlocks(db, ids.cust)) as any[]
+  assert.equal(mine.length, 1)
+  assert.equal(mine[0].name, 'target', 'a hauler with a public profile shows by name')
+  assert.notEqual(mine[0].id, ids.target, 'the list never hands out the other person\'s account id')
+  await svc.unblockPerson(db, ids.cust, mine[0].id)
   assert.equal(await err(svc.placeBid(db, ids.target, (await svc.createListing(db, ids.cust, base) as any).id, 20000)), 'NO_ERROR')
 })
 
@@ -110,7 +113,8 @@ test('block rules: not yourself, real people only, nobody else can undo it', asy
   assert.equal(await err(svc.blockPerson(db, ids.cust, { account_id: 'nope' })), 'That person or page was not found.')
   assert.equal(await err(svc.blockPerson(db, ids.cust, {})), 'That person or page was not found.')
   await svc.blockPerson(db, ids.cust, { account_id: ids.other })
-  await svc.unblockPerson(db, ids.cust2, ids.other)
+  const theirs = (await svc.listBlocks(db, ids.cust)) as any[]
+  await svc.unblockPerson(db, ids.cust2, theirs[0].id)                                    // somebody else's block id does nothing
   assert.equal(((await svc.listBlocks(db, ids.cust)) as any[]).length, 1)
 })
 
@@ -118,4 +122,38 @@ test('routes need a signed-in user', async () => {
   assert.equal((await blocksRoute.GET(new Request('http://x/api/me/blocks'))).status, 401)
   assert.equal((await blocksRoute.POST(new Request('http://x/api/me/blocks', { method: 'POST', body: '{}' }))).status, 401)
   assert.equal((await haulerReport.POST(new Request(`http://x/api/haulers/${ids.target}/report`, { method: 'POST', body: '{"reason":"scam"}' }))).status, 401)
+})
+
+test('blocking a customer from a job does not leak their name, and their jobs cannot be handed to a hauler who blocked them', async () => {
+  await acct('secretcust', 'customer'); await pg.query("update jj.accounts set name='Margaret Hendricks' where id=$1", [ids.secretcust])
+  await acct('blk'); await acct('blkc', 'customer')
+  const l = (await svc.createListing(db, ids.secretcust, base)) as any
+  await svc.blockPerson(db, ids.blk, { listing_id: l.id })
+  const list = (await svc.listBlocks(db, ids.blk)) as any[]
+  assert.equal(JSON.stringify(list).includes('Margaret'), false)
+  assert.equal(JSON.stringify(list).includes(ids.secretcust), false)
+  assert.equal(list[0].name, 'Customer')
+  // a bid or offer the hauler made before blocking cannot be accepted or win by default
+  const l2 = (await svc.createListing(db, ids.secretcust, base)) as any
+  const b = (await svc.placeBid(db, ids.target, l2.id, 26000)) as any
+  await svc.blockPerson(db, ids.target, { listing_id: l2.id })
+  assert.equal(await err(svc.acceptBid(db, ids.secretcust, l2.id, b.id)), 'user_blocked')
+  await pg.query("update jj.listings set ends_at = now() - interval '1 minute' where id=$1", [l2.id])
+  await svc.closeExpired(db)
+  await pg.query("update jj.listings set pick_until = now() - interval '1 minute' where id=$1", [l2.id])
+  await svc.closeExpired(db)
+  assert.equal((await pg.query<any>('select count(*)::int n from jj.awards where listing_id=$1', [l2.id])).rows[0].n, 0, 'no award to the hauler who blocked the customer')
+  const l3 = (await svc.createListing(db, ids.secretcust, base)) as any
+  await svc.makeOffer(db, ids.third, l3.id, { amount_cents: 40000, note: 'x' })
+  await svc.blockPerson(db, ids.third, { listing_id: l3.id })
+  assert.equal((await pg.query<any>("select status from jj.offers where listing_id=$1 and hauler_id=$2", [l3.id, ids.third])).rows[0].status, 'lapsed')
+})
+
+test('report limits count listing reports and page reports together', async () => {
+  await acct('spammer', 'customer'); await pg.query("update jj.accounts set created_at = now() - interval '3 days'")
+  for (let i = 0; i < 9; i++) { await acct('tt' + i); await svc.updateHaulerProfile(db, ids['tt' + i], { bio: 'z' }); await svc.reportAccount(db, ids.spammer, 'hauler', ids['tt' + i], { reason: 'other' }) }
+  const l = (await svc.createListing(db, ids.cust, base)) as any
+  await svc.reportListing(db, ids.spammer, l.id, { reason: 'other' })                     // the tenth
+  const l2 = (await svc.createListing(db, ids.cust, base)) as any
+  assert.equal(await err(svc.reportListing(db, ids.spammer, l2.id, { reason: 'other' })), 'too_many_reports')
 })

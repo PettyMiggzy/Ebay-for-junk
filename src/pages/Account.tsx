@@ -100,7 +100,7 @@ function AccountForm() {
           <p className="dim sm">Home city: {metroById(p.metroId).city}, up to {Math.min(p.radius, maxRadius)} miles. Add up to {Math.max(0, (p.areaLimit ?? 5) - 1 - areas.length)} more cities in {metroById(p.metroId).region}. You get job alerts and can bid in each one. You can change this list once every 30 days.</p>
           {areas.map((a) => (
             <div className="row between gap" key={a.metroId}>
-              <span>{metroById(a.metroId).city}</span>
+              <span>{metroById(a.metroId).city}{a.active === false && <span className="dim xs"> · not covered by your plan right now</span>}</span>
               <span className="row gap">
                 <select aria-label={`Radius for ${metroById(a.metroId).city}`} value={Math.min(a.radius, maxRadius)} onChange={(e) => setAreas((x) => x.map((y) => (y.metroId === a.metroId ? { ...y, radius: Number(e.target.value) } : y)))}>
                   {[5, 10, 15, 25].filter((r) => r <= maxRadius).map((r) => <option key={r} value={r}>{r} mi</option>)}

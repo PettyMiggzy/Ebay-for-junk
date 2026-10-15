@@ -162,12 +162,13 @@ export async function blockPerson(db: Db, accountId: string, b: Record<string, u
   await db.query('select jj.block_account($1,$2)', [accountId, target])
   return { blocked: true }
 }
-export async function unblockPerson(db: Db, accountId: string, targetId: string) {
-  await db.query('delete from jj.user_blocks where blocker_id = $1 and blocked_id = $2', [accountId, targetId])
+export async function unblockPerson(db: Db, accountId: string, blockId: string) {
+  await db.query('delete from jj.user_blocks where blocker_id = $1 and id = $2', [accountId, blockId])
   return { blocked: false }
 }
 export async function listBlocks(db: Db, accountId: string) {
-  return db.query("select a.id, a.name, b.created_at from jj.user_blocks b join jj.accounts a on a.id = b.blocked_id where b.blocker_id = $1 order by b.created_at desc", [accountId])
+  // a label and the block's own id: never the other person's real name or account id
+  return db.query("select b.id, b.label as name, b.created_at from jj.user_blocks b where b.blocker_id = $1 order by b.created_at desc", [accountId])
 }
 
 export async function placeBid(db: Db, haulerId: string, listingId: string, amountCents: unknown) {
@@ -263,7 +264,7 @@ export async function getMe(db: Db, id: string) {
     db.query('select listing_id from jj.watchlist where account_id = $1 order by created_at desc', [id]),
     db.query('select id, label, q, category, metro_id, radius_mi, alerts from jj.saved_searches where account_id = $1 order by created_at', [id]),
     db.query('select bio, services, states, insured, licensed, fleet, photos, (verified_at is not null) as verified, jj.top_rated_acct(account_id) as top_rated from jj.hauler_profiles where account_id = $1', [id]),
-    db.query('select metro_id, radius_mi from jj.service_areas where account_id = $1 order by metro_id', [id]),
+    db.query('select metro_id, radius_mi, (row_number() over (order by metro_id)) <= greatest(jj.area_limit((select tier from jj.accounts where id = $1)) - 1, 0) as active from jj.service_areas where account_id = $1 order by metro_id', [id]),
     db.query("select tier, status, current_period_end from jj.subscriptions where account_id = $1 and status in ('active','trialing','past_due')", [id]),
   ])
   if (!acct[0]) throw new ApiError(404, 'account_not_found', 'Account not found.')

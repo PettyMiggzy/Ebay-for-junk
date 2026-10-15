@@ -296,7 +296,7 @@ function profileFromServer(me: any, prev: Profile | null): Profile {
     billingTester: me.billing_test === true,
     areaLimit: typeof me.area_limit === 'number' ? me.area_limit : undefined,
     subscription: me.subscription ? { tier: me.subscription.tier, status: me.subscription.status } : undefined,
-    areas: ((me.areas ?? []) as any[]).map((x) => ({ metroId: x.metro_id, radius: x.radius_mi })),
+    areas: ((me.areas ?? []) as any[]).map((x) => ({ metroId: x.metro_id, radius: x.radius_mi, active: x.active !== false })),
     saved: keep?.saved ?? [], watching: me.watching,
     searches: (me.searches as any[]).map((x) => ({ id: x.id, label: x.label, q: x.q, cat: x.category ?? '', metroId: x.metro_id ?? a.metro_id ?? 'dal', radius: x.radius_mi ?? 25, alerts: x.alerts === true })),
     lastVisit: a.last_visit ? new Date(a.last_visit).getTime() : Date.now() - 6 * 3600000,
@@ -384,7 +384,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (REMOTE && profile.guest) return true
     if (!inState(l)) return false
     if (distance(l) <= Math.min(profile.radius, maxRadius)) return true
-    return (profile.areas ?? []).some((a) => { const m = metroById(a.metroId); return miles(m.lat, m.lng, l.lat, l.lng) <= Math.min(a.radius, maxRadius) })
+    return (profile.areas ?? []).filter((a) => a.active !== false).some((a) => { const m = metroById(a.metroId); return miles(m.lat, m.lng, l.lat, l.lng) <= Math.min(a.radius, maxRadius) })
   }, [profile, inState, distance, maxRadius])
 
   // auction clock + simulated competing haulers
