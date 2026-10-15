@@ -53,6 +53,7 @@ services:
       SQUARE_WEBHOOK_SIGNATURE_KEY: ${SQUARE_WEBHOOK_SIGNATURE_KEY:-}
       SQUARE_WEBHOOK_URL: ${SQUARE_WEBHOOK_URL:-}
       SQUARE_ENV: ${SQUARE_ENV:-}
+      BILLING_TEST_EMAILS: ${BILLING_TEST_EMAILS:-}   # practice mode: these accounts can try paying while plans are closed to everyone else
       MAIL_FROM: ${MAIL_FROM:-}
       MAIL_FOOTER_ADDRESS: ${MAIL_FOOTER_ADDRESS:-}
       CHAT_STATUS_NOTE: ${CHAT_STATUS_NOTE:-}

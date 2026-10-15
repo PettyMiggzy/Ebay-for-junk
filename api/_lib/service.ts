@@ -213,7 +213,7 @@ export async function getMe(db: Db, id: string) {
     db.query("select tier, status, current_period_end from jj.subscriptions where account_id = $1 and status in ('active','trialing','past_due')", [id]),
   ])
   if (!acct[0]) throw new ApiError(404, 'account_not_found', 'Account not found.')
-  return { account: acct[0], channels, watching: watching.map((w) => w.listing_id), searches, hauler_profile: profile[0] ?? null, areas, subscription: subscription[0] ?? null }
+  return { account: acct[0], channels, watching: watching.map((w) => w.listing_id), searches, hauler_profile: profile[0] ?? null, areas, subscription: subscription[0] ?? null, billing_test: (await import('./square.js')).isBillingTester(String((acct[0] as any)?.email ?? '')) }
 }
 
 export async function setAreas(db: Db, id: string, b: Record<string, unknown>) {

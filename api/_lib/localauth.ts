@@ -198,6 +198,36 @@ export async function changePassword(db: Db, req: Request, accountId: string, b:
   return newSession(db, accountId)
 }
 
+/**
+ * Delete my account (the app stores require this). Needs the password and the word DELETE. A live paid plan is cancelled first;
+ * the database refuses while a job is in progress. Uploaded photos are removed from disk.
+ */
+export async function deleteMyAccount(db: Db, accountId: string, b: Record<string, unknown>) {
+  if (b.confirm !== 'DELETE') throw new ApiError(400, 'confirm_required', 'Type DELETE to confirm.')
+  const acct = (await db.query<{ password_hash: string }>('select c.password_hash from jj.accounts a join jj.credentials c on c.account_id = a.id where a.id = $1 and a.deleted_at is null', [accountId]))[0]
+  if (!acct) throw new ApiError(400, 'no_password', 'This account signs in through another provider. Email us to delete it.')
+  if ((await attempts(db, `pw-account:${accountId}`, 900)) >= 10) throw tooMany()
+  if (typeof b.password !== 'string' || b.password.length > 512 || !(await verifyPassword(b.password.normalize('NFKC'), acct.password_hash))) {
+    await note(db, `pw-account:${accountId}`)
+    throw new ApiError(401, 'invalid_credentials', 'Wrong password.')
+  }
+  const live = (await db.query<{ provider: string }>("select provider from jj.subscriptions where account_id = $1 and status in ('active','trialing','past_due')", [accountId]))[0]
+  if (live) {
+    if (live.provider !== 'square') throw new ApiError(409, 'subscription_active', 'Cancel your plan first, then delete your account.')
+    const { cancelSubscription } = await import('./square.js')
+    await cancelSubscription(db, accountId)
+    await db.query("update jj.subscriptions set status = 'canceled', updated_at = now() where account_id = $1", [accountId])
+  }
+  const files = (await db.query<{ name: string }>('select name from jj.uploads where account_id = $1', [accountId])).map((r) => r.name)
+  await db.query('select jj.delete_account($1)', [accountId])
+  const dir = process.env.UPLOAD_DIR
+  if (dir) {
+    const { unlink } = await import('node:fs/promises')
+    const { join } = await import('node:path')
+    await Promise.all(files.filter((n) => /^[a-f0-9]{32}\.(jpg|png|webp)$/.test(n)).map((n) => unlink(join(dir, n)).catch(() => undefined)))
+  }
+}
+
 // ---------- confirming an email address and resetting a forgotten password ----------
 const VERIFY_HOURS = 48
 const RESET_MINUTES = 60

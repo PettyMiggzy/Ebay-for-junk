@@ -1223,6 +1223,35 @@ begin
   return case when live then p_plan else 'free' end;
 end $$;
 
+-- Deleting an account anonymizes it: the person's details, sign-in, alerts, saved things and company page are removed,
+-- while jobs, bids and ratings that other people rely on stay (with the name "Deleted user"). Refused while a job is in progress.
+alter table jj.accounts add column if not exists deleted_at timestamptz;
+create or replace function jj.delete_account(p_id uuid) returns void language plpgsql as $$
+begin
+  perform 1 from jj.accounts where id = p_id and deleted_at is null for update;
+  if not found then raise exception 'account_not_found'; end if;
+  if exists (select 1 from jj.subscriptions where account_id = p_id and status in ('active','trialing','past_due')) then raise exception 'subscription_active'; end if;
+  if exists (select 1 from jj.awards w join jj.listings l on l.id = w.listing_id where w.status = 'hired' and (w.hauler_id = p_id or l.owner_id = p_id))
+     or exists (select 1 from jj.listings l where l.owner_id = p_id and l.status in ('open','choosing') and exists (select 1 from jj.bids b where b.listing_id = l.id))
+     or exists (select 1 from jj.bids b join jj.listings l on l.id = b.listing_id where b.hauler_id = p_id and l.status = 'choosing')
+  then raise exception 'open_jobs'; end if;
+  update jj.listings set status = 'cancelled' where owner_id = p_id and status = 'open';
+  delete from jj.bids b using jj.listings l where b.hauler_id = p_id and l.id = b.listing_id and l.status = 'open';
+  delete from jj.credentials where account_id = p_id;
+  delete from jj.sessions where account_id = p_id;
+  delete from jj.channels where account_id = p_id;
+  delete from jj.saved_searches where account_id = p_id;
+  delete from jj.watchlist where account_id = p_id;
+  delete from jj.email_tokens where account_id = p_id;
+  delete from jj.service_areas where account_id = p_id;
+  delete from jj.dumpster_companies where account_id = p_id;
+  delete from jj.hauler_profiles where account_id = p_id;
+  delete from jj.uploads where account_id = p_id;
+  delete from jj.notification_queue where account_id = p_id and status in ('pending', 'sending');
+  update jj.accounts set email = 'deleted+' || id::text || '@deleted.invalid', name = 'Deleted user', phone = null, company = null, industry = null,
+    auth_id = null, tier = 'free', job_alerts = false, deleted_at = now() where id = p_id;
+end $$;
+
 -- ---------- watchlist and saved searches ----------
 create table if not exists jj.watchlist (
   account_id uuid not null references jj.accounts(id) on delete cascade,

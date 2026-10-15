@@ -29,7 +29,7 @@ let fetcher: Fetch = (...a) => fetch(...a)
 /** Tests replace the network with a fake Square. */
 export const setSquareFetch = (f: Fetch | null) => { fetcher = f ?? ((...a) => fetch(...a)) }
 
-const base = () => (process.env.SQUARE_ENV === 'sandbox' ? 'https://connect.squareupsandbox.com' : 'https://connect.squareup.com')
+const base = () => process.env.SQUARE_API_BASE || (process.env.SQUARE_ENV === 'sandbox' ? 'https://connect.squareupsandbox.com' : 'https://connect.squareup.com')
 export const squareConfigured = () => !!(process.env.SQUARE_ACCESS_TOKEN && process.env.SQUARE_LOCATION_ID && process.env.SQUARE_APPLICATION_ID)
 
 async function square<T>(path: string, method: 'GET' | 'POST' | 'PUT', body?: unknown): Promise<T> {
@@ -106,13 +106,16 @@ async function saveCard(customerId: string, sourceId: string, verification: unkn
   return r.card.id
 }
 
+/** Practice mode: accounts listed in BILLING_TEST_EMAILS (comma separated) can try paying while paid plans are still closed for everyone else. */
+export const isBillingTester = (email: string) => (process.env.BILLING_TEST_EMAILS ?? '').toLowerCase().split(',').map((s) => s.trim()).filter(Boolean).includes(email.toLowerCase())
+
 /** Subscribe the signed-in account to a plan with a card the browser tokenized. */
 export async function subscribe(db: Db, accountId: string, plan: unknown, sourceId: unknown, verification?: unknown): Promise<{ plan: string; status: string }> {
-  if (!(await billingOpen(db))) throw new ApiError(403, 'billing_not_open', 'Paid plans are not open yet. Everything is free while we launch.')
+  const a = await accountEmailName(db, accountId)
+  if (!(await billingOpen(db)) && !isBillingTester(a.email)) throw new ApiError(403, 'billing_not_open', 'Paid plans are not open yet. Everything is free while we launch.')
   if (typeof plan !== 'string' || !(plan in SQUARE_PLANS)) throw new ApiError(400, 'bad_plan', 'Choose a plan.')
   if (!tokenOk(sourceId)) throw new ApiError(400, 'bad_card', 'The card details were not accepted. Try again.')
   const p = SQUARE_PLANS[plan as Plan]
-  const a = await accountEmailName(db, accountId)
   if (!p.role.includes(a.role)) throw new ApiError(400, 'wrong_account_type', plan === 'partner' ? 'The partner listing is for dumpster rental accounts.' : 'Plans are for hauler accounts.')
   const { requireVerified } = await import('./localauth.js')
   await requireVerified(db, accountId)

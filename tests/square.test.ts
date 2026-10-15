@@ -76,6 +76,19 @@ test('signature matches Square’s own helper; forged, tampered and wrong-url re
   assert.equal((await post(raw, sign(raw))).status, 200)
 })
 
+test('practice mode: only accounts in BILLING_TEST_EMAILS can pay while plans are closed', async () => {
+  await open(false)
+  process.env.BILLING_TEST_EMAILS = ' Tester@T.dev , other@x.com '
+  await acct('tester', 'hauler'); await pg.query("update jj.accounts set email_verified_at = now() where id=$1", [ids.tester])
+  assert.match(await err(subscribe(db, ids.h, 'hauler', 'cnon:card-nonce-ok')), /not open yet/, 'everyone else is still refused')
+  assert.equal(((await svc.getMe(db, ids.tester)) as any).billing_test, true)
+  assert.equal(((await svc.getMe(db, ids.h)) as any).billing_test, false)
+  assert.equal((await subscribe(db, ids.tester, 'hauler', 'cnon:card-nonce-ok')).plan, 'hauler')
+  delete process.env.BILLING_TEST_EMAILS
+  await pg.query('delete from jj.subscriptions where account_id=$1', [ids.tester]); await pg.query('select jj.set_tier($1,$2)', [ids.tester, 'free'])
+  await open(true)
+})
+
 test('subscribe: right plan for the right account, card saved on the Square customer, plan on only after Square says active', async () => {
   await open(true)
   for (const bad of [undefined, 'enterprise', '', 5, null]) assert.notEqual(await err(subscribe(db, ids.h, bad, 'cnon:card-nonce-ok')), 'NO_ERROR', String(bad))
@@ -91,7 +104,7 @@ test('subscribe: right plan for the right account, card saved on the Square cust
   assert.equal(await tier('h'), 'free', 'pending is not paid')
   const subId = (await pg.query<any>('select stripe_subscription_id s from jj.subscriptions where account_id=$1', [ids.h])).rows[0].s
   const cust = (await pg.query<any>('select stripe_customer_id c from jj.billing_customers where account_id=$1', [ids.h])).rows[0].c
-  const create = calls.find((c) => c.url.endsWith('/v2/customers'))!
+  const create = calls.find((c) => c.url.endsWith('/v2/customers') && c.body?.reference_id === ids.h)!
   assert.equal(create.body.reference_id, ids.h, 'the Square customer is tied to our account')
   const subCall = calls.filter((c) => c.url.endsWith('/v2/subscriptions') && c.method === 'POST').at(-1)!
   assert.equal(subCall.body.plan_variation_id, 'VAR_P'); assert.equal(subCall.body.location_id, 'LOC1'); assert.match(subCall.body.card_id, /^CARD_/)

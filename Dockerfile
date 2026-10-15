@@ -21,7 +21,7 @@ RUN npm ci --omit=dev && npm cache clean --force
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/build-server ./build-server
 COPY db ./db
-COPY scripts/apply-schema.mjs scripts/launch.mjs scripts/billing.mjs scripts/report.mjs scripts/export-emails.mjs scripts/moderate.mjs scripts/verify-hauler.mjs scripts/reset-link.mjs ./scripts/
+COPY scripts/apply-schema.mjs scripts/launch.mjs scripts/billing.mjs scripts/square-setup.mjs scripts/report.mjs scripts/export-emails.mjs scripts/moderate.mjs scripts/verify-hauler.mjs scripts/reset-link.mjs ./scripts/
 # the folder for uploaded photos belongs to the app user, so a fresh named volume mounted here is writable
 RUN mkdir -p /data/uploads && chown node:node /data/uploads
 USER node
