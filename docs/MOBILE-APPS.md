@@ -1,0 +1,30 @@
+# Mobile apps (Android and iPhone)
+
+The apps are a native shell around the live website (Capacitor 8). They open `https://junkjunkiesmarket.online`, so a site update reaches the apps at once and sign-in works exactly like the browser. The shell lives in `android/` and `ios/`, the settings in `capacitor.config.ts`, the icon and splash sources in `assets/`.
+
+## Decisions already made (change BEFORE the first store upload, never after)
+- **App id / bundle id:** `online.junkjunkiesmarket.app` (reverse of the owned domain). It becomes permanent once an app is created in a store.
+- **App name:** Junk Junkies.
+- **Colors:** black `#000000`, neon green `#39FF14`.
+- Icons and splash were generated from `public/img/favicon-512.png` and `public/img/logo.png`. The 512px icon was enlarged to 1024px, so a 1024px original would look sharper. Replace `assets/icon-only.png` and run `npx @capacitor/assets generate --android --ios --iconBackgroundColor '#000000' --splashBackgroundColor '#000000'`.
+
+## Facts for the store listings (all from the site itself)
+- **Short description:** Post junk for removal, let local haulers bid it down. Free for homeowners; free for haulers during our launch.
+- **Long description:** write from `src/pages/Landing.tsx` and `src/lib/faq.ts`. Do not claim anything the site does not do (no guarantee, no insurance, we do not verify haulers: see `DISCLAIMER` in `src/lib/legal.ts`).
+- **Support email, address, state:** `CONTACT` in `src/lib/legal.ts` (bahmed3170@gmail.com, 6516 Tampa Lane, Indianapolis, IN 46241, Indiana law).
+- **Links:** privacy `https://junkjunkiesmarket.online/privacy`, terms `https://junkjunkiesmarket.online/terms`, marketing `https://junkjunkiesmarket.online/`.
+- **Data the app collects** (for the stores' privacy forms; check against the Privacy Policy before answering): name, email, optional phone, city, photos and descriptions of jobs, bids and ratings, device and usage information. A Google Ads tag runs on the site (ad measurement). Payments are not live yet; when live they are handled by Stripe and we store no card numbers. The policy says personal information is not sold.
+- **Account deletion:** both stores ask for a way to delete an account. There is no in-app delete yet (this is a gap, see below).
+- **Age rating:** the app is for adults arranging junk removal; no user-to-user chat; users post photos. Answer the questionnaires honestly from that.
+- **Test login for the reviewers:** create a dedicated demo customer and hauler account on the live site, with a few real-looking jobs. Reviewers need a way in.
+
+## Gaps to close before submitting (honest list)
+1. **Apple 4.2 risk:** Apple's guideline says an app should go beyond a repackaged website. This one is a thin shell today. Push notifications for new jobs and bids are the native feature to add first (needs a Firebase project for Android and an APNs key for iPhone, a device-token table and a sender on the server).
+2. **In-app account deletion** (store requirement; confirm the current wording on each store's policy page).
+3. **Payments inside the app:** if paid plans are sold inside the app, the stores may require their own purchase system. Until Stripe is open nothing is sold, so this does not block the first release. Re-check before billing opens.
+4. **Screenshots** for each device size the stores ask for (take them from the live site once real jobs are on it).
+5. **Building:** Android needs the Android SDK and JDK (`npm run cap:sync`, then Android Studio, Build > Generate Signed Bundle). iPhone needs a Mac with Xcode (`npm run cap:ios`). The signing key (Android keystore) and Apple certificates belong to the owner; never commit them.
+
+## Everyday commands
+- `npm run cap:sync`: rebuilds the web files and copies the config into both projects (run after changing `capacitor.config.ts` or adding a plugin).
+- `npm run cap:android` / `npm run cap:ios`: open the project in Android Studio / Xcode.
