@@ -9,3 +9,13 @@ dist/
 
 !.env.example
 build-server/
+
+# private files for the phone apps and notifications: never commit
+secrets/
+android/app/google-services.json
+ios/App/App/GoogleService-Info.plist
+*.keystore
+*.jks
+*.p8
+*.p12
+*.mobileprovision

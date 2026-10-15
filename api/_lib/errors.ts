@@ -77,6 +77,7 @@ const DB_ERRORS: Record<string, [number, string]> = {
   confirm_required: [400, 'Type DELETE to confirm.'],
   search_not_found: [404, 'That saved search was not found.'],
   too_many_search_alerts: [400, 'You can have email alerts on up to 5 saved searches.'],
+  bad_token: [400, 'That phone could not be registered.'],
   too_many_areas: [400, 'That is more cities than your plan includes. A bigger plan adds more.'],
   bad_area: [400, 'Choose a different city and a radius of at least 5 miles.'],
   area_outside_state: [400, 'Extra cities must be in the same state or province as your home city.'],

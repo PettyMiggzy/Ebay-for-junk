@@ -53,6 +53,7 @@ services:
       SQUARE_WEBHOOK_SIGNATURE_KEY: ${SQUARE_WEBHOOK_SIGNATURE_KEY:-}
       SQUARE_WEBHOOK_URL: ${SQUARE_WEBHOOK_URL:-}
       SQUARE_ENV: ${SQUARE_ENV:-}
+      FCM_SERVICE_ACCOUNT_FILE: ${FCM_SERVICE_ACCOUNT_FILE:-}   # phone notifications: path to the Firebase service account file inside the container
       BILLING_TEST_EMAILS: ${BILLING_TEST_EMAILS:-}   # practice mode: these accounts can try paying while plans are closed to everyone else
       MAIL_FROM: ${MAIL_FROM:-}
       MAIL_FOOTER_ADDRESS: ${MAIL_FOOTER_ADDRESS:-}
@@ -60,6 +61,7 @@ services:
       UPLOAD_DIR: /data/uploads
     volumes:
       - uploads:/data/uploads
+      - ./secrets:/secrets:ro   # private files such as the Firebase service account (never committed; see docs/MOBILE-APPS.md)
     expose:
       - "3000"
 

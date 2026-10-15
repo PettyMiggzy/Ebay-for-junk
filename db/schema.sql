@@ -130,7 +130,7 @@ create table if not exists jj.channels (
 create table if not exists jj.notification_queue (
   id bigserial primary key,
   account_id uuid not null references jj.accounts(id) on delete cascade,
-  channel text not null check (channel in ('email','sms')),
+  channel text not null check (channel in ('email','sms','push')),
   kind text not null,                     -- outbid | new_bid | won | awarded | new_job | new_offer | offer_declined | quiet | digest | rated | job_reopened | choose | adjustment_request | adjustment_answer
   payload jsonb not null default '{}',
   status text not null default 'pending' check (status in ('pending','sending','sent','failed')),
@@ -902,6 +902,19 @@ begin
   return n;
 end $$;
 
+-- Phone notifications (push). A phone app registers its device token after the person says yes to notifications.
+-- Free for everyone; sent through Firebase Cloud Messaging when the server has the Firebase settings (see api/_lib/push.ts).
+alter table jj.notification_queue drop constraint if exists notification_queue_channel_check;
+alter table jj.notification_queue add constraint notification_queue_channel_check check (channel in ('email','sms','push'));
+create table if not exists jj.push_tokens (
+  token text primary key,
+  account_id uuid not null references jj.accounts(id) on delete cascade,
+  platform text not null check (platform in ('android','ios')),
+  created_at timestamptz not null default now(),
+  last_seen timestamptz not null default now()
+);
+create index if not exists push_tokens_account_idx on jj.push_tokens (account_id);
+
 -- ---------- notification triggers (they only enqueue; a worker sends) ----------
 create or replace function jj._enqueue(p_account uuid, p_kind text, p_payload jsonb) returns void language plpgsql as $$
 declare t text; r text; ch record;
@@ -912,6 +925,10 @@ begin
       insert into jj.notification_queue (account_id, channel, kind, payload) values (p_account, ch.channel, p_kind, p_payload);
     end if;
   end loop;
+  -- phone notifications go to every phone that said yes, on top of the channels above
+  if exists (select 1 from jj.push_tokens where account_id = p_account) and not exists (select 1 from jj.accounts where id = p_account and deleted_at is not null) then
+    insert into jj.notification_queue (account_id, channel, kind, payload) values (p_account, 'push', p_kind, p_payload);
+  end if;
 end $$;
 
 create or replace function jj._on_bid() returns trigger language plpgsql as $$

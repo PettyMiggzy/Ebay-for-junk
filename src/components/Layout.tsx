@@ -1,5 +1,6 @@
 import { Suspense, useEffect, useState } from 'react'
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { listenForTaps, pushAvailable, refreshPush } from '../lib/push'
 import { useApp } from '../lib/store'
 import { ApiFail, REMOTE, auth } from '../lib/api'
 import { DISCLAIMER, FACEBOOK, LEGAL_VERSION } from '../lib/legal'
@@ -118,6 +119,19 @@ export default function Layout() {
       m.content = 'noindex,nofollow'
     }
   }, [loc.pathname])
+  const navigate = useNavigate()
+  // phone app only: tapping a notification opens its page, and a phone that already said yes is kept fresh on the server
+  const signedIn = !!profile && !profile.guest
+  useEffect(() => {
+    if (!pushAvailable()) return
+    let stop: (() => void) | undefined
+    let dead = false
+    listenForTaps((path) => navigate(path)).then((s) => { if (dead) s(); else stop = s }).catch(() => undefined)
+    return () => { dead = true; stop?.() }
+  }, [navigate])
+  useEffect(() => {
+    if (signedIn) refreshPush().catch(() => undefined)
+  }, [signedIn])
   const hauler = profile?.role === 'hauler'
   const dump = profile?.role === 'dumpster'
   const nav = [

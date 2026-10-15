@@ -28,3 +28,15 @@ The apps are a native shell around the live website (Capacitor 8). They open `ht
 ## Everyday commands
 - `npm run cap:sync`: rebuilds the web files and copies the config into both projects (run after changing `capacitor.config.ts` or adding a plugin).
 - `npm run cap:android` / `npm run cap:ios`: open the project in Android Studio / Xcode.
+
+## Phone notifications (built; needs Firebase to switch on)
+Server side is done and tested (`api/_lib/push.ts`): a phone registers after the person says yes, new bids, wins, offers and new jobs are sent as notifications, and a tap opens the right page. It stays off until the server has the Firebase service account.
+
+Steps for whoever does the browser work:
+1. Create a Firebase project (console.firebase.google.com). Add an **Android app** with package name `online.junkjunkiesmarket.app` and an **iOS app** with bundle id `online.junkjunkiesmarket.app`.
+2. Download `google-services.json` and put it at `android/app/google-services.json`. Download `GoogleService-Info.plist` and put it at `ios/App/App/GoogleService-Info.plist`. Both are git-ignored on purpose.
+3. For iPhone: in the Apple developer account make an **APNs Auth Key** (.p8) and upload it in Firebase (Project settings, Cloud Messaging, Apple app configuration). In Xcode turn on the **Push Notifications** capability and **Background Modes, Remote notifications** for the App target.
+4. Make a **service account key** in Firebase (Project settings, Service accounts, Generate new private key). Put the file on the server at `/opt/junkjunkies/secrets/fcm.json` (the folder is mounted read-only into the app) and add `FCM_SERVICE_ACCOUNT_FILE=/secrets/fcm.json` to `/opt/junkjunkies/.env`, then `docker compose up -d`. The log shows "phone notifications are on".
+5. Then run `npm run cap:sync` and build the apps. In the app: Account, Phone notifications, Turn on.
+
+I could not test notifications on a real phone from here (no device, no Firebase project). The server part is tested against a fake Firebase, including the signed sign-in token.

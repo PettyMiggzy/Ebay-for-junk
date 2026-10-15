@@ -8,6 +8,7 @@ import { EMAIL_CONSENT, SMS_CONSENT, SMS_FINE_PRINT } from '../lib/legal'
 import { useApp } from '../lib/store'
 import { Locked, Modal, TierBadge } from '../components/ui'
 import SquareCard from '../components/SquareCard'
+import { disablePush, enablePush, pushAvailable, pushStatus } from '../lib/push'
 
 const when = (ms?: number) => (ms ? new Date(ms).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '')
 const goodEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)
@@ -45,6 +46,11 @@ function AccountForm() {
   const [pub, setPub] = useState(p.pub)
   const [areas, setAreas] = useState(p.areas ?? [])
   const [newCity, setNewCity] = useState('')
+  const [push, setPush] = useState<'on' | 'off' | 'denied' | null>(null)
+  useEffect(() => {
+    if (!pushAvailable() || p.guest) return
+    pushStatus().then(setPush).catch(() => setPush('off'))
+  }, [])
   const [cardOpen, setCardOpen] = useState(false)
   const [cancelOpen, setCancelOpen] = useState(false)
   const flip = (k: 'services' | 'states', v: string) => setPub((x) => ({ ...x, [k]: x[k].includes(v) ? x[k].filter((y) => y !== v) : [...x[k], v] }))
@@ -175,6 +181,13 @@ function AccountForm() {
         <label>Switch plan to try features<select value={p.tier} onChange={(e) => setTier(e.target.value as never)}>{Object.entries(TIERS).map(([k, v]) => <option key={k} value={k}>{v.name}</option>)}</select></label>
         <div className="row gap wrap"><button className="btn ghost" onClick={() => { resetDemo(); toast('Listings reset', 'info') }}>Reset listings</button>{!p.guest && <button className="btn ghost" onClick={() => { logout(); nav('/') }}>Sign out</button>}</div>
       </div>
+      {pushAvailable() && !p.guest && push !== null && (
+        <div className="card form">
+          <b className="stencil">Phone notifications</b>
+          <p className="dim sm">{push === 'denied' ? 'Notifications are blocked for this app. Turn them on in your phone settings.' : 'Get a notification on this phone for new bids, wins, and jobs near you.'}</p>
+          {push !== 'denied' && <button type="button" className="btn ghost" onClick={() => (push === 'on' ? disablePush().then(() => { setPush('off'); toast('Phone notifications off', 'ok') }) : enablePush().then((r) => { setPush(r); toast(r === 'on' ? 'Phone notifications on' : 'Notifications were not allowed', r === 'on' ? 'ok' : 'warn') })).catch((e) => toast((e as Error).message, 'warn'))}>{push === 'on' ? 'Turn off' : 'Turn on'}</button>}
+        </div>
+      )}
       {REMOTE && !p.guest && <div className="card form"><b className="stencil">Your data</b><p className="dim sm">Download every job you posted or did as a spreadsheet. It is yours, on every plan.</p><a className="btn ghost" href="/api/me/export" download>Download my jobs (CSV)</a></div>}
       <Modal open={cardOpen} onClose={() => setCardOpen(false)} title="Change your card">
         <SquareCard name={p.name} email={p.email} label="Save new card" onToken={async (token) => { await market.changeCard(token); setCardOpen(false); toast('Card updated', 'ok') }} />
