@@ -21,7 +21,7 @@ The apps are a native shell around the live website (Capacitor 8). They open `ht
 ## Gaps to close before submitting (honest list)
 1. **Apple 4.2 risk:** Apple's guideline says an app should go beyond a repackaged website. This one is a thin shell today. Push notifications for new jobs and bids are the native feature to add first (needs a Firebase project for Android and an APNs key for iPhone, a device-token table and a sender on the server).
 2. **In-app account deletion** (store requirement; confirm the current wording on each store's policy page).
-3. **Payments inside the app:** if paid plans are sold inside the app, the stores may require their own purchase system. Until Stripe is open nothing is sold, so this does not block the first release. Re-check before billing opens.
+3. **Payments inside the app:** the apps never show payment screens (`IS_NATIVE_APP` in `src/lib/launch.ts` turns them off), because the stores may require their own purchase system for digital subscriptions. Plans are sold on the website only. Before billing opens, re-check each store's current rule on whether an app may point people to the website to pay.
 4. **Screenshots** for each device size the stores ask for (take them from the live site once real jobs are on it).
 5. **Building:** Android needs the Android SDK and JDK (`npm run cap:sync`, then Android Studio, Build > Generate Signed Bundle). iPhone needs a Mac with Xcode (`npm run cap:ios`). The signing key (Android keystore) and Apple certificates belong to the owner; never commit them.
 

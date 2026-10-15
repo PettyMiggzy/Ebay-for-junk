@@ -8,6 +8,8 @@ export let SUBS_START: string = import.meta.env?.VITE_SUBSCRIPTIONS_START ?? ''
 
 /** When the site is connected to the server, the server's launch setting wins over the build-time one (see api/config.ts). */
 /** True only when the owner has opened paid plans on the server (scripts/billing.mjs on). */
+/** True inside the Android and iPhone apps (Capacitor adds its bridge to the page). */
+export const IS_NATIVE_APP = typeof window !== 'undefined' && !!(window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.()
 export let BILLING_OPEN = false
 /** Which payment service the server uses: Square (default) or the dormant Stripe setup. */
 export let BILLING_PROVIDER: 'square' | 'stripe' = 'square'
@@ -16,7 +18,8 @@ export function setLaunch(free: boolean, start: string | null, billing = false, 
   BILLING_PROVIDER = provider
   LAUNCH_FREE = free
   SUBS_START = start ?? ''
-  BILLING_OPEN = billing
+  // the phone apps never show payment screens: the app stores have their own purchase rules, so plans are sold on the website only
+  BILLING_OPEN = billing && !IS_NATIVE_APP
 }
 
 export const subsStartLabel = () => {
