@@ -7,6 +7,8 @@ import { Countdown, Modal, ShareButton, Stars, Stripe, TierBadge, TopRatedBadge 
 import Icon from '../components/Icon'
 import { DISCLAIMER } from '../lib/legal'
 import { HaulerHiredPanel, PhonePrompt } from '../components/HiredPanels'
+import { IS_NATIVE_APP } from '../lib/launch'
+import SafetyActions from '../components/SafetyActions'
 import AutoBid from '../components/AutoBid'
 import PriceGuide from '../components/PriceGuide'
 import { REMOTE } from '../lib/api'
@@ -170,7 +172,7 @@ export default function JobDetail() {
                   <Icon n="lock" s={26} />
                   <b>{g.reason}</b>
                   {g.cta === 'phone' && <PhonePrompt who="customer" />}
-                  {g.cta === 'pricing' && <Link className="btn lg" to="/pricing">See plans</Link>}
+                  {g.cta === 'pricing' && !IS_NATIVE_APP && <Link className="btn lg" to="/pricing">See plans</Link>}
                   {g.cta === 'haulermode' && <button className="btn lg" onClick={() => setRole('hauler')}>Switch to Hauling</button>}
                   {isOwner && <Link className="btn" to={`/my/${l.id}`}>Manage your listing</Link>}
                 </div>
@@ -180,6 +182,7 @@ export default function JobDetail() {
         </aside>
       </div>
       {profile && !isOwner && <button className="link" onClick={() => { setReportErr(''); setReportOpen(true) }} disabled={profile.reported?.includes(l.id)}>{profile.reported?.includes(l.id) ? 'You reported this listing' : 'Report this listing'}</button>}
+      {profile && !isOwner && profile.role === 'hauler' && <SafetyActions block={{ listing_id: l.id }} name="this customer" />}
       <p className="dim xs">{DISCLAIMER}</p>
       <Modal open={reportOpen} onClose={() => setReportOpen(false)} title="Report this listing">
         <p className="dim sm">Tell us what is wrong. Three reports from different people take a listing down until we review it.</p>

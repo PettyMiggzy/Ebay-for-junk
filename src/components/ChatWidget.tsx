@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import Icon from './Icon'
+import { IS_NATIVE_APP } from '../lib/launch'
 
 interface Msg { role: 'user' | 'assistant'; content: string }
 const KEY = 'jj_chat_v1'
-const GREETING: Msg = { role: 'assistant', content: "Hi! I'm the Junk Junkies AI assistant. Ask me how bidding works, what the plans cost, or how to get started." }
-const QUICK = ['How does bidding work?', 'What do the plans cost?', 'Do you verify haulers?', 'How do I get featured?']
+const GREETING: Msg = { role: 'assistant', content: "Hi! I'm the Junk Junkies AI assistant. Ask me how bidding works" + (IS_NATIVE_APP ? ' or how to get started.' : ', what the plans cost, or how to get started.') }
+const QUICK = IS_NATIVE_APP ? ['How does bidding work?', 'Do you verify haulers?', 'How do I post a job?'] : ['How does bidding work?', 'What do the plans cost?', 'Do you verify haulers?', 'How do I get featured?']
 
 const load = (): Msg[] => {
   try {
@@ -60,7 +61,7 @@ export default function ChatWidget() {
       const r = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ messages: next.filter((m) => m !== GREETING).slice(-10) }),
+        body: JSON.stringify({ messages: next.filter((m) => m !== GREETING).slice(-10), in_app: IS_NATIVE_APP }),
       })
       const j = await r.json().catch(() => ({}))
       if (!r.ok) throw new Error(r.status === 429 ? j.message || 'Please slow down a moment.' : r.status === 503 ? 'Chat is not available right now. Please try again later.' : 'Something went wrong. Please try again.')

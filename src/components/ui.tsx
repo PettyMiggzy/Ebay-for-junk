@@ -5,7 +5,7 @@ import { TIERS, EARLY_MS, dayStr, pickupLabel } from '../lib/data'
 import { currentPrice, earlyLeft, isEarly, useApp } from '../lib/store'
 import { dur, money, placeName } from '../lib/util'
 import Icon from './Icon'
-import { LAUNCH_FREE, subsStartLabel } from '../lib/launch'
+import { IS_NATIVE_APP, LAUNCH_FREE, subsStartLabel } from '../lib/launch'
 
 export const Stripe = () => <div className="stripe" aria-hidden="true" />
 
@@ -126,7 +126,7 @@ export function ListingCard({ l }: { l: Listing }) {
             {g.ok ? (
               l.bids.length === 0 ? <Link className="btn" to={`/job/${l.id}?buy=1`}>Get It Now {money(l.getItNow)}</Link> : <Link className="btn" to={`/job/${l.id}`}>Place a bid</Link>
             ) : (
-              <Link className="btn ghost" to={g.cta === 'pricing' ? '/pricing' : `/job/${l.id}`}><Icon n="lock" s={16} /> {g.cta === 'pricing' ? 'Subscribe to bid' : 'View'}</Link>
+              <Link className="btn ghost" to={g.cta === 'pricing' && !IS_NATIVE_APP ? '/pricing' : `/job/${l.id}`}><Icon n="lock" s={16} /> {g.cta === 'pricing' && !IS_NATIVE_APP ? 'Subscribe to bid' : 'View'}</Link>
             )}
           </div>
         )}
@@ -195,7 +195,7 @@ export function ListingRow({ l }: { l: Listing }) {
         {!c.locked && (c.g.ok ? (
           l.bids.length === 0 ? <Link className="btn sm-b" to={`/job/${l.id}?buy=1`}>Get It Now {money(l.getItNow)}</Link> : <Link className="btn sm-b" to={`/job/${l.id}`}>Place a bid</Link>
         ) : (
-          <Link className="btn ghost sm-b" to={c.g.cta === 'pricing' ? '/pricing' : `/job/${l.id}`}><Icon n="lock" s={14} /> {c.g.cta === 'pricing' ? 'Subscribe to bid' : 'View'}</Link>
+          <Link className="btn ghost sm-b" to={c.g.cta === 'pricing' && !IS_NATIVE_APP ? '/pricing' : `/job/${l.id}`}><Icon n="lock" s={14} /> {c.g.cta === 'pricing' && !IS_NATIVE_APP ? 'Subscribe to bid' : 'View'}</Link>
         ))}
       </div>
     </article>

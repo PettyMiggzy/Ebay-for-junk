@@ -1,3 +1,4 @@
+import SafetyActions from '../components/SafetyActions'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { DEMO } from '../lib/demo'
@@ -125,6 +126,7 @@ function DumpsterView({ d }: { d: DumpsterPage }) {
           {d.photo && <img className="dimg big" src={d.photo} alt={`${d.company} dumpsters`} />}
           {!!d.gallery?.length && <div className="wphotos">{d.gallery.map((u) => <a key={u} href={u} target="_blank" rel="noreferrer"><img src={u} alt={`${d.company} photo`} loading="lazy" width="140" height="140" /></a>)}</div>}
           <h1 className="stencil title">{d.company}</h1>
+          {profile && d.id !== profile.id && <SafetyActions report={{ kind: 'dumpster', id: d.id }} name={d.company} />}
           {d.tagline && <div className="dim">{d.tagline}</div>}
           <p>{d.about || 'This company has not added a description yet.'}</p>
           <div><div className="dim xs stencil">SERVES</div><div className="row wrap gap">{d.metros.map((m) => <span key={m} className="pill">{metroById(m).city}, {metroById(m).region}</span>)}</div></div>

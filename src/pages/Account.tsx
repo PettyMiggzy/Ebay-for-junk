@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import CityPicker from '../components/CityPicker'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {REGIONS, SERVICES, TIERS, effectiveTier, metroById, tierRank } from '../lib/data'
-import { market, REMOTE, uploadPhoto } from '../lib/api'
+import { ApiFail, auth, market, REMOTE, uploadPhoto } from '../lib/api'
 import { shrink } from '../lib/image'
 import { BILLING_PROVIDER, IS_NATIVE_APP, LAUNCH_FREE } from '../lib/launch'
 import { EMAIL_CONSENT, SMS_CONSENT, SMS_FINE_PRINT } from '../lib/legal'
@@ -205,6 +205,8 @@ function AccountForm() {
           {push !== 'denied' && <button type="button" className="btn ghost" onClick={() => (push === 'on' ? disablePush().then(() => { setPush('off'); toast('Phone notifications off', 'ok') }) : enablePush().then((r) => { setPush(r); toast(r === 'on' ? 'Phone notifications on' : 'Notifications were not allowed', r === 'on' ? 'ok' : 'warn') })).catch((e) => toast((e as Error).message, 'warn'))}>{push === 'on' ? 'Turn off' : 'Turn on'}</button>}
         </div>
       )}
+      {REMOTE && !p.guest && <BlockedList />}
+      {REMOTE && !p.guest && <DeleteAccount />}
       {REMOTE && !p.guest && <div className="card form"><b className="stencil">Your data</b><p className="dim sm">Download every job you posted or did as a spreadsheet. It is yours, on every plan.</p><a className="btn ghost" href="/api/me/export" download>Download my jobs (CSV)</a></div>}
       <Modal open={cardOpen} onClose={() => setCardOpen(false)} title="Change your card">
         <SquareCard name={p.name} email={p.email} label="Save new card" onToken={async (token) => { await market.changeCard(token); setCardOpen(false); toast('Card updated', 'ok') }} />
@@ -216,6 +218,63 @@ function AccountForm() {
           <button className="btn ghost" onClick={() => setCancelOpen(false)}>Keep my plan</button>
         </div>
       </Modal>
+    </div>
+  )
+}
+
+/** Delete my account (the app stores require this to be inside the app). Needs the password and the word DELETE. */
+function DeleteAccount() {
+  const [open, setOpen] = useState(false)
+  const [pw, setPw] = useState('')
+  const [word, setWord] = useState('')
+  const [err, setErr] = useState('')
+  const [busy, setBusy] = useState(false)
+  const go = async () => {
+    setBusy(true); setErr('')
+    try {
+      await auth.deleteAccount(pw)
+      window.location.href = '/'
+    } catch (e) {
+      setErr(e instanceof ApiFail ? e.message : 'Something went wrong. Try again.')
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="card form">
+      <b className="stencil">Delete my account</b>
+      {!open ? (
+        <>
+          <p className="dim sm">This removes your sign-in, your name, phone, email alerts and photos. Open jobs you posted are cancelled. It cannot be undone. You cannot delete while a job is in progress, and a paid plan is cancelled first.</p>
+          <button type="button" className="btn ghost" onClick={() => setOpen(true)}>Delete my account</button>
+        </>
+      ) : (
+        <>
+          <label>Your password<input type="password" autoComplete="current-password" value={pw} onChange={(e) => { setPw(e.target.value); setErr('') }} /></label>
+          <label>Type DELETE to confirm<input value={word} autoCapitalize="characters" onChange={(e) => { setWord(e.target.value); setErr('') }} /></label>
+          {err && <div className="err" role="alert">{err}</div>}
+          <div className="row gap"><button type="button" className="btn" disabled={busy || !pw || word !== 'DELETE'} onClick={go}>Delete everything</button><button type="button" className="btn ghost" onClick={() => { setOpen(false); setPw(''); setWord(''); setErr('') }}>Keep my account</button></div>
+        </>
+      )}
+    </div>
+  )
+}
+
+/** People I blocked, with a way to undo it. Only shows when there is someone. */
+function BlockedList() {
+  const { toast } = useApp()
+  const [list, setList] = useState<{ id: string; name: string }[]>([])
+  useEffect(() => { market.blocks().then((r) => setList(r.blocks)).catch(() => setList([])) }, [])
+  if (!list.length) return null
+  return (
+    <div className="card form">
+      <b className="stencil">Blocked people</b>
+      <p className="dim sm">You cannot bid on or hire each other. Unblock to allow it again.</p>
+      {list.map((b) => (
+        <div className="row between gap" key={b.id}>
+          <span>{b.name}</span>
+          <button type="button" className="btn ghost" onClick={() => market.unblock(b.id).then(() => setList((x) => x.filter((y) => y.id !== b.id))).catch((e) => toast((e as Error).message, 'warn'))}>Unblock</button>
+        </div>
+      ))}
     </div>
   )
 }

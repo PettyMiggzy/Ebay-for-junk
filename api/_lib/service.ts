@@ -142,6 +142,31 @@ export async function reportListing(db: Db, accountId: string, listingId: string
   return { ok: true, id: r.id }
 }
 
+/** Report a hauler profile or a dumpster company page (reasons as for listings). */
+export async function reportAccount(db: Db, accountId: string, kind: 'hauler' | 'dumpster', targetId: string, b: Record<string, unknown>) {
+  const reason = typeof b.reason === 'string' ? b.reason : ''
+  const note = typeof b.note === 'string' ? b.note.trim().slice(0, 500) : ''
+  const r = (await db.query('select * from jj.report_account($1,$2,$3,$4,$5)', [accountId, kind, targetId, reason, note]))[0]
+  return { ok: true, id: r.id }
+}
+/** Block a person by account id, or the owner of a listing by listing id. */
+export async function blockPerson(db: Db, accountId: string, b: Record<string, unknown>) {
+  const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+  let target: string | undefined
+  if (typeof b.listing_id === 'string' && UUID.test(b.listing_id)) target = (await db.query<{ owner_id: string }>('select owner_id from jj.listings where id = $1', [b.listing_id]))[0]?.owner_id
+  else if (typeof b.account_id === 'string' && UUID.test(b.account_id)) target = b.account_id
+  if (!target) throw new ApiError(404, 'target_not_found', 'That person or page was not found.')
+  await db.query('select jj.block_account($1,$2)', [accountId, target])
+  return { blocked: true }
+}
+export async function unblockPerson(db: Db, accountId: string, targetId: string) {
+  await db.query('delete from jj.user_blocks where blocker_id = $1 and blocked_id = $2', [accountId, targetId])
+  return { blocked: false }
+}
+export async function listBlocks(db: Db, accountId: string) {
+  return db.query("select a.id, a.name, b.created_at from jj.user_blocks b join jj.accounts a on a.id = b.blocked_id where b.blocker_id = $1 order by b.created_at desc", [accountId])
+}
+
 export async function placeBid(db: Db, haulerId: string, listingId: string, amountCents: unknown) {
   await requireVerified(db, haulerId)
   const rows = await db.query('select * from jj.place_bid($1,$2,$3)', [listingId, haulerId, int(amountCents, 'Bid', 1, 500000)])

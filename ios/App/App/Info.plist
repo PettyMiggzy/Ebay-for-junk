@@ -22,6 +22,10 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Junk Junkies uses the camera so you can take photos of your junk, your work or your company for your listing or profile.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Junk Junkies uses your photos so you can pick pictures of your junk, your work or your company for your listing or profile.</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

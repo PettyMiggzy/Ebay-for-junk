@@ -352,6 +352,7 @@ begin
   if l.owner_id = h.id then raise exception 'own_listing'; end if;
   if h.strikes >= 3 then raise exception 'suspended'; end if;
   if exists (select 1 from jj.listing_blocks where listing_id = l.id and account_id = h.id) then raise exception 'blocked_from_job'; end if;
+  if exists (select 1 from jj.user_blocks where (blocker_id = l.owner_id and blocked_id = h.id) or (blocker_id = h.id and blocked_id = l.owner_id)) then raise exception 'user_blocked'; end if;
   if jj.tier_rank(jj.effective_tier(h.tier)) < 1 then raise exception 'subscription_required'; end if;
   if now() < l.early_until and jj.tier_rank(h.tier) < 2 then raise exception 'early_access'; end if;
   select * into m from jj.metros where id = h.metro_id;
@@ -1016,6 +1017,9 @@ alter table jj.dumpster_companies add column if not exists discount_pct int not 
 alter table jj.dumpster_companies add column if not exists photo_url text;
 -- up to 3 more pictures on the company page; a perk of the paid partner plan (free during the launch)
 alter table jj.dumpster_companies add column if not exists gallery text[] not null default '{}';
+-- taken down by reports or a moderator (scripts/moderate.mjs)
+alter table jj.dumpster_companies add column if not exists hidden boolean not null default false;
+alter table jj.hauler_profiles add column if not exists hidden boolean not null default false;
 alter table jj.dumpster_companies drop constraint if exists dumpster_discount_pct_check;
 alter table jj.dumpster_companies add constraint dumpster_discount_pct_check check (discount_pct = 0 or discount_pct between 10 and 50);
 update jj.dumpster_companies set discount_pct = 10 where discount_ok and discount_pct = 0;
@@ -1091,7 +1095,7 @@ select c.account_id as id, c.company, c.tagline, c.about, case when c.discount_o
        c.delivery_cents, c.extra_day_cents, c.discount_ok, c.discount_pct, c.photo_url,
        case when jj.launch_free() or jj.partner_paid(c.account_id) then c.gallery else '{}'::text[] end as gallery
   from jj.dumpster_companies c join jj.accounts a on a.id = c.account_id
- where c.published and a.strikes < 3 and (jj.launch_free() or c.discount_ok or jj.partner_paid(c.account_id));
+ where c.published and not c.hidden and a.strikes < 3 and (jj.launch_free() or c.discount_ok or jj.partner_paid(c.account_id));
 
 -- A signed-in customer asks a company for a quote: spam-limited, and only for what the company actually serves.
 create or replace function jj.add_dumpster_lead(p_account uuid, p_company uuid, p_name text, p_phone text, p_email text, p_metro text, p_yards int, p_needed date, p_msg text)
@@ -1277,6 +1281,8 @@ begin
   then raise exception 'open_jobs'; end if;
   update jj.listings set status = 'cancelled' where owner_id = p_id and status = 'open';
   delete from jj.auto_bids where hauler_id = p_id;
+  delete from jj.push_tokens where account_id = p_id;
+  delete from jj.user_blocks where blocker_id = p_id or blocked_id = p_id;
   delete from jj.bids b using jj.listings l where b.hauler_id = p_id and l.id = b.listing_id and l.status = 'open';
   delete from jj.credentials where account_id = p_id;
   delete from jj.sessions where account_id = p_id;
@@ -1452,7 +1458,7 @@ select a.id, a.name, a.tier, (a.tier = 'crew') as featured,
        case when jj._portfolio_ok(a) then p.photos else '{}'::text[] end as photos,
        jj.top_rated(p.rating, p.review_count) as top_rated
 from jj.accounts a join jj.hauler_profiles p on p.account_id = a.id
-where a.deleted_at is null and jj.tier_rank(jj.effective_tier(a.tier)) >= 1;
+where a.deleted_at is null and not p.hidden and jj.tier_rank(jj.effective_tier(a.tier)) >= 1;
 
 create or replace function jj.set_hauler_photos(p_id uuid, p_photos text[]) returns text[] language plpgsql as $$
 declare a jj.accounts; clean text[];
@@ -1491,5 +1497,70 @@ begin
      and w.via in ('bid', 'accepted', 'auto') and w.status in ('hired', 'completed') and w.at > now() - interval '180 days';
   if n < 5 or h < 3 then return jsonb_build_object('enough', false); end if;
   return jsonb_build_object('enough', true, 'jobs', n, 'median_cents', round(med / 100.0)::int * 100, 'low_cents', round(lo / 100.0)::int * 100, 'high_cents', round(hi / 100.0)::int * 100, 'category', l.category, 'city', (select city from jj.metros where id = l.metro_id));
+end $$;
+
+-- ---------- reporting and blocking people (the app stores require both for user-made content) ----------
+-- Anyone signed in can report a hauler profile or a dumpster company page. Three reports for "prohibited" or "scam" from different accounts
+-- that are over a day old take it down until a person reviews it (scripts/moderate.mjs). A reporter can file 10 reports a day (listing reports count too).
+create table if not exists jj.user_reports (
+  id uuid primary key default gen_random_uuid(),
+  reporter_id uuid not null references jj.accounts(id) on delete cascade,
+  target_id uuid not null references jj.accounts(id) on delete cascade,
+  kind text not null check (kind in ('hauler', 'dumpster')),
+  reason text not null check (reason in ('prohibited', 'scam', 'wrong_info', 'other')),
+  note text not null default '',
+  status text not null default 'open' check (status in ('open', 'actioned', 'dismissed')),
+  created_at timestamptz not null default now(),
+  unique (reporter_id, target_id, kind)
+);
+create index if not exists user_reports_open_idx on jj.user_reports (status, created_at);
+
+create or replace function jj.report_account(p_reporter uuid, p_kind text, p_target uuid, p_reason text, p_note text) returns jj.user_reports language plpgsql as $$
+declare r jj.user_reports; n int;
+begin
+  if p_kind not in ('hauler', 'dumpster') then raise exception 'bad_kind'; end if;
+  if p_reason not in ('prohibited', 'scam', 'wrong_info', 'other') then raise exception 'bad_reason'; end if;
+  if p_reporter = p_target then raise exception 'cannot_target_self'; end if;
+  if not exists (select 1 from jj.accounts where id = p_reporter and deleted_at is null) then raise exception 'account_not_found'; end if;
+  if p_kind = 'hauler' and not exists (select 1 from jj.hauler_profiles p join jj.accounts a on a.id = p.account_id where p.account_id = p_target and a.deleted_at is null) then raise exception 'target_not_found'; end if;
+  if p_kind = 'dumpster' and not exists (select 1 from jj.dumpster_companies where account_id = p_target) then raise exception 'target_not_found'; end if;
+  if (select count(*) from jj.reports where reporter_id = p_reporter and created_at > now() - interval '1 day')
+   + (select count(*) from jj.user_reports where reporter_id = p_reporter and created_at > now() - interval '1 day') >= 10 then raise exception 'too_many_reports'; end if;
+  insert into jj.user_reports (reporter_id, target_id, kind, reason, note) values (p_reporter, p_target, p_kind, p_reason, left(coalesce(p_note, ''), 500))
+    on conflict (reporter_id, target_id, kind) do update set reason = excluded.reason, note = excluded.note, status = 'open'
+    returning * into r;
+  select count(*) into n from jj.user_reports x join jj.accounts a on a.id = x.reporter_id
+   where x.target_id = p_target and x.kind = p_kind and x.status = 'open' and x.reason in ('prohibited', 'scam') and a.created_at < now() - interval '1 day';
+  if n >= 3 then
+    if p_kind = 'hauler' then update jj.hauler_profiles set hidden = true where account_id = p_target;
+    else update jj.dumpster_companies set hidden = true where account_id = p_target; end if;
+  end if;
+  return r;
+end $$;
+
+-- Blocking: neither side can bid on, offer on or take the other's jobs, and their open bids on each other's open jobs are withdrawn.
+create table if not exists jj.user_blocks (
+  blocker_id uuid not null references jj.accounts(id) on delete cascade,
+  blocked_id uuid not null references jj.accounts(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (blocker_id, blocked_id),
+  check (blocker_id <> blocked_id)
+);
+create index if not exists user_blocks_blocked_idx on jj.user_blocks (blocked_id);
+
+create or replace function jj.block_account(p_blocker uuid, p_target uuid) returns void language plpgsql as $$
+begin
+  if p_blocker = p_target then raise exception 'cannot_target_self'; end if;
+  if not exists (select 1 from jj.accounts where id = p_blocker and deleted_at is null) then raise exception 'account_not_found'; end if;
+  if not exists (select 1 from jj.accounts where id = p_target and deleted_at is null) then raise exception 'target_not_found'; end if;
+  if (select count(*) from jj.user_blocks where blocker_id = p_blocker) >= 200 and not exists (select 1 from jj.user_blocks where blocker_id = p_blocker and blocked_id = p_target) then raise exception 'too_many_blocks'; end if;
+  insert into jj.user_blocks (blocker_id, blocked_id) values (p_blocker, p_target) on conflict do nothing;
+  -- take their bids and offers off each other's open jobs (jobs already hired or in the choosing window are left alone)
+  delete from jj.bids b using jj.listings l where l.id = b.listing_id and l.status = 'open'
+    and ((l.owner_id = p_blocker and b.hauler_id = p_target) or (l.owner_id = p_target and b.hauler_id = p_blocker));
+  update jj.offers o set status = 'lapsed' from jj.listings l where l.id = o.listing_id and l.status = 'open' and o.status = 'pending'
+    and ((l.owner_id = p_blocker and o.hauler_id = p_target) or (l.owner_id = p_target and o.hauler_id = p_blocker));
+  delete from jj.auto_bids a using jj.listings l where l.id = a.listing_id and l.status = 'open'
+    and ((l.owner_id = p_blocker and a.hauler_id = p_target) or (l.owner_id = p_target and a.hauler_id = p_blocker));
 end $$;
 

@@ -42,6 +42,7 @@ export const auth = {
   resend: () => call<{ sent: boolean }>('/auth/resend', 'POST', {}),
   forgot: (email: string) => call<{ message: string }>('/auth/forgot', 'POST', { email }),
   reset: (token: string, password: string) => call<{ ok: boolean }>('/auth/reset', 'POST', { token, password }),
+  deleteAccount: (password: string) => call<{ ok: boolean }>('/me/delete', 'POST', { password, confirm: 'DELETE' }),
   logout: () => call<{ ok: boolean }>('/auth/logout', 'POST', {}),
 }
 
@@ -79,6 +80,10 @@ export const market = {
   changeCard: (source_id: string, verification_token?: string) => call<{ ok: true }>('/billing/card', 'POST', { source_id, verification_token }),
   checkout: (plan: 'hauler' | 'pro' | 'crew' | 'partner') => call<{ url: string }>('/billing/checkout', 'POST', { plan }),
   portal: () => call<{ url: string }>('/billing/portal', 'POST', {}),
+  reportPage: (kind: 'hauler' | 'dumpster', id: string, reason: string, note: string) => call(`/${kind === 'hauler' ? 'haulers' : 'dumpsters'}/${encodeURIComponent(id)}/report`, 'POST', { reason, note }),
+  block: (b: { account_id?: string; listing_id?: string }) => call('/me/blocks', 'POST', b),
+  blocks: () => call<{ blocks: { id: string; name: string; created_at: string }[] }>('/me/blocks', 'GET'),
+  unblock: (id: string) => call(`/me/blocks/${encodeURIComponent(id)}`, 'DELETE'),
   autoBids: () => call<{ autobids: ServerAutoBid[] }>('/me/autobids', 'GET'),
   priceGuide: (id: string) => call<{ guide: ServerPriceGuide }>(job(id) + '/priceguide', 'GET'),
   setAutoBid: (id: string, floorDollars: number) => call(job(id) + '/autobid', 'PUT', { floor_cents: cents(floorDollars) }),

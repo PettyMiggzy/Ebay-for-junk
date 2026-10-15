@@ -1,3 +1,4 @@
+import SafetyActions from '../components/SafetyActions'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useApp } from '../lib/store'
@@ -97,6 +98,7 @@ export default function MyListing() {
               <div className="grow">
                 <div className="row gap wrap"><b>{b.haulerName}</b><TierBadge tier={b.tier} />{i === 0 && <span className="badge b-pro">LOWEST</span>}{choosing && i > 0 && i < 3 && <span className="badge">TOP 3</span>}</div>
                 <div className="dim sm"><Stars v={b.rating} /> · {ago(now - b.at)}</div>
+                <SafetyActions block={{ account_id: b.haulerId }} name={b.haulerName} />
               </div>
               <div className="big num">{money(b.amount)}</div>
               {(l.status === 'open' || choosing) && <button className="btn" onClick={() => setPick(b.id)}>{choosing ? 'Choose' : 'Accept'}</button>}

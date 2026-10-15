@@ -12,5 +12,5 @@ export const POST = (req: Request) =>
     checkRate(ip)
     const b = await body(req)
     const messages = cleanMessages(b.messages)
-    return json({ reply: await chat(messages) })
+    return json({ reply: await chat(messages, b.in_app === true) })
   })

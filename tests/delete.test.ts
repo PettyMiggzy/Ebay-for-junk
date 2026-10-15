@@ -87,3 +87,15 @@ test('the delete route needs a signed-in same-site request', async () => {
   assert.equal((await post({ origin: 'http://site.test' })).status, 401)
   assert.equal((await post({ origin: 'https://evil.example' })).status, 403)
 })
+
+test('deleting an account also forgets its phones and auto-bids', async () => {
+  await join('pushy', 'hauler')
+  await pg.query("insert into jj.push_tokens (account_id, token, platform) values ($1, $2, 'android')", [ids.pushy, 'tok_'.padEnd(40, 'z')])
+  await pg.query("update jj.settings set value='1' where key='launch_free'")
+  await join('pushcust', 'customer')
+  const l = await mk('pushcust')
+  await svc.setAutoBid(db, ids.pushy, l, { floor_cents: 15000 })
+  await pg.query('select jj.delete_account($1)', [ids.pushy])
+  assert.equal((await pg.query<any>('select count(*)::int n from jj.push_tokens where account_id=$1', [ids.pushy])).rows[0].n, 0)
+  assert.equal((await pg.query<any>('select count(*)::int n from jj.auto_bids where hauler_id=$1', [ids.pushy])).rows[0].n, 0)
+})

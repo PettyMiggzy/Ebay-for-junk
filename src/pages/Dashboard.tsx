@@ -15,7 +15,7 @@ import { market, REMOTE, uploadPhoto } from '../lib/api'
 import { dumpFromServer, dumpToServer, leadFromServer } from '../lib/dumpMap'
 import { shrink } from '../lib/image'
 import type { DumpsterPage, Lead } from '../lib/types'
-import { BILLING_OPEN, BILLING_PROVIDER, LAUNCH_FREE } from '../lib/launch'
+import { BILLING_OPEN, BILLING_PROVIDER, IS_NATIVE_APP, LAUNCH_FREE } from '../lib/launch'
 import SquareCard from '../components/SquareCard'
 import { Modal } from '../components/ui'
 import { CustomerDashboard, NewNearYou, PickupSchedule } from './dashParts'
@@ -61,7 +61,7 @@ function DumpsterDash() {
   return (
     <div className="dash">
       <div className="row between wrap"><div><h1 className="stencil title">{d.company}</h1><div className="dim">Dumpster partner page</div></div><Link className="btn ghost" to={REMOTE ? `/dumpsters/${profile!.id}` : '/dumpsters/me'}>Preview my page</Link></div>
-      <div className="card"><b className="stencil">Partner listing · free while we launch</b><p className="dim sm">Your own page on Junk Junkies with your service areas, sizes, prices and quote requests. Give Junk Junkies customers 10% off and your phone number shows on your page. Without the discount your page shows no phone number, and once paid plans start (with notice, by email) the partner fee is $99.99/mo.</p></div>
+      <div className="card"><b className="stencil">Partner listing · free while we launch</b><p className="dim sm">Your own page on Junk Junkies with your service areas, sizes, prices and quote requests. Give Junk Junkies customers 10% off and your phone number shows on your page. Without the discount your page shows no phone number, and {IS_NATIVE_APP ? 'a partner fee may apply later, with notice by email.' : 'once paid plans start (with notice, by email) the partner fee is $99.99/mo.'}</p></div>
       <section className="stats">
         <div className="card"><div className="dim xs stencil">STATUS</div><div className="huge num">{d.published ? 'LIVE' : 'DRAFT'}</div></div>
         <div className="card"><div className="dim xs stencil">QUOTE REQUESTS</div><div className="huge num">{leads.length}</div></div>
@@ -121,12 +121,12 @@ function DumpsterDash() {
         <div className="two"><label>Delivery fee $ (0 = included)<input inputMode="numeric" value={d.delivery} onChange={(e) => setD({ ...d, delivery: Number(e.target.value.replace(/\D/g, '')) })} /></label><label>Extra day $<input inputMode="numeric" value={d.extraDay} onChange={(e) => setD({ ...d, extraDay: Number(e.target.value.replace(/\D/g, '')) })} /></label></div>
         <div className="card form">
           <b className="stencil">Junk Junkies customer discount</b>
-          <p className="dim sm">Give Junk Junkies customers a discount and your phone number shows on your page, your page shows a green "% off" badge, and you are listed first. Customers are told to say they found you here and ask for it. The minimum is 10%. Without a discount your page shows no phone number, and once paid plans start (announced with notice) the partner fee is $99.99/mo.</p>
+          <p className="dim sm">Give Junk Junkies customers a discount and your phone number shows on your page, your page shows a green "% off" badge, and you are listed first. Customers are told to say they found you here and ask for it. The minimum is 10%. Without a discount your page shows no phone number, and {IS_NATIVE_APP ? 'a partner fee may apply later, announced with notice.' : 'once paid plans start (announced with notice) the partner fee is $99.99/mo.'}</p>
           <label>Discount for Junk Junkies customers<select value={d.discountPct ?? 0} onChange={(e) => setD({ ...d, discountPct: Number(e.target.value) })}>
             <option value={0}>No discount</option>
             {[10, 15, 20, 25, 30, 40, 50].map((n) => <option key={n} value={n}>{n}% off</option>)}
           </select></label>
-          {REMOTE && profile!.subscription && (BILLING_PROVIDER === 'stripe'
+          {REMOTE && profile!.subscription && !IS_NATIVE_APP && (BILLING_PROVIDER === 'stripe'
             ? <button type="button" className="btn ghost" onClick={() => market.portal().then((r) => { window.location.href = r.url }).catch((e) => toast((e as Error).message, 'warn'))}>Manage or cancel your partner subscription</button>
             : <button type="button" className="btn ghost" onClick={() => market.cancelPlan().then(() => toast('Cancelled. Your listing runs to the end of this month.', 'ok')).catch((e) => toast((e as Error).message, 'warn'))}>Cancel partner subscription</button>)}
           {REMOTE && !profile!.subscription && BILLING_OPEN && !LAUNCH_FREE && <button type="button" className="btn ghost" onClick={() => (BILLING_PROVIDER === 'stripe' ? market.checkout('partner').then((r) => { window.location.href = r.url }).catch((e) => toast((e as Error).message, 'warn')) : setPayOpen(true))}>Or pay the $99.99/mo partner fee</button>}
@@ -197,11 +197,11 @@ function LookieLoo() {
       <Stripe />
       <h3 className="stencil">Recently won</h3>
       <div className="ticker blur" aria-hidden="true">{(won.length ? won : []).map((l) => <span key={l.id} className="chip">{l.winner!.haulerName} grabbed {l.title} · {money(l.winner!.amount)}</span>)}{won.length === 0 && <span className="chip">Other haulers are grabbing jobs right now</span>}</div>
-      <p className="dim">Haulers on paid plans are winning jobs while you watch. Subscribe to place bids.</p>
+      <p className="dim">{IS_NATIVE_APP ? 'Other haulers are winning jobs right now.' : 'Haulers on paid plans are winning jobs while you watch. Subscribe to place bids.'}</p>
       <div className="stack">{open.slice(0, 3).map((l) => (
-        <div key={l.id} className="card bidcard"><img className="mini" src={l.photos[0]} alt="" /><div className="grow"><b>{l.title}</b><div className="dim sm">{l.city}, {l.region}</div></div><Link className="btn ghost" to="/pricing"><Icon n="lock" s={16} /> Subscribe to bid</Link></div>
+        <div key={l.id} className="card bidcard"><img className="mini" src={l.photos[0]} alt="" /><div className="grow"><b>{l.title}</b><div className="dim sm">{l.city}, {l.region}</div></div>{!IS_NATIVE_APP && <Link className="btn ghost" to="/pricing"><Icon n="lock" s={16} /> Subscribe to bid</Link>}</div>
       ))}</div>
-      <Link className="btn lg sticky-cta" to="/pricing">Start hauling – $9.99/mo</Link>
+      {!IS_NATIVE_APP && <Link className="btn lg sticky-cta" to="/pricing">Start hauling – $9.99/mo</Link>}
     </div>
   )
 }
@@ -387,7 +387,7 @@ export default function Dashboard() {
           <Locked title="Email Alerts" need="pro" note="Opt in to get new jobs in your inbox" />
           <Locked title="Expand Radius" need="pro" note={`${TIERS.hauler.radius} mi now, ${TIERS.pro.radius} mi with Pro`} />
           <Locked title="Early Access" need="pro" note="See jobs 15 minutes before everyone else" />
-        </div><Link to="/pricing" className="btn lg">Upgrade to Pro</Link></section>
+        </div>{!IS_NATIVE_APP && <Link to="/pricing" className="btn lg">Upgrade to Pro</Link>}</section>
       )}
       {t === 'crew' ? <CrewBlock /> : t === 'pro' && (
         <section><h3 className="stencil">Run a crew</h3><div className="stack">

@@ -8,6 +8,7 @@ import { Stars, Stripe, TierBadge, TopRatedBadge, VerifiedBadge } from '../compo
 import { useSeo } from '../lib/seo'
 import { DISCLAIMER } from '../lib/legal'
 import Icon from '../components/Icon'
+import SafetyActions from '../components/SafetyActions'
 
 function SaveBtn({ id }: { id: string }) {
   const { profile, toggleSaved } = useApp()
@@ -114,6 +115,7 @@ export function HaulerProfile() {
         </div>
         <div><div className="dim xs stencil">SERVICES</div><div className="row wrap gap">{h.services.length ? h.services.map((s) => <span key={s} className="chip good">{s}</span>) : <span className="dim">Not listed yet</span>}</div></div>
         <div className="row wrap gap">{h.verified && <VerifiedBadge long />}<span className={`chip ${h.insured ? 'good' : ''}`}>{h.insured ? (h.verified ? 'Insured' : 'Insured (self-reported)') : 'Insurance not listed'}</span><span className={`chip ${h.licensed ? 'good' : ''}`}>{h.licensed ? 'Licensed (self-reported)' : 'License not listed'}</span></div>
+        {profile && h.id !== profile.id && <SafetyActions report={{ kind: 'hauler', id: h.id }} block={{ account_id: h.id }} name={h.name} />}
         <p className="dim xs">{DISCLAIMER}</p>
         {profile && profile.role !== 'hauler' && <Link className="btn lg" to="/post">Post a job for bids</Link>}
       </div>

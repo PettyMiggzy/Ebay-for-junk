@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { FeeCompare } from '../components/FeeCompare'
+import { IS_NATIVE_APP } from '../lib/launch'
 import { LaunchNote, Stripe } from '../components/ui'
 import FuelCard from '../components/FuelCard'
 import { DISCLAIMER } from '../lib/legal'
@@ -24,7 +25,7 @@ export default function ForHaulers() {
           <div className="card"><div className="step-n">3</div><b className="stencil">Win, call, haul</b><p className="dim">When you win, you get the customer's phone number and the pickup day. Get paid by the customer directly. We never touch your money.</p></div>
         </div>
       </section>
-      <FeeCompare />
+      {!IS_NATIVE_APP && <FeeCompare />}
       <FuelCard />
       <section>
         <h2 className="stencil">Fair on both sides</h2>

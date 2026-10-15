@@ -31,12 +31,18 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
   <!-- Google tag (gtag.js) for the owner's Google Ads account. Disclosed in the Privacy Policy, section 5. -->
-  <script async src="https://www.googletagmanager.com/gtag/js?id=AW-18502239465"></script>
+  <!-- Not loaded inside the Android and iPhone apps (the apps do not run ad tags). -->
   <script>
-    window.dataLayer = window.dataLayer || [];
-    function gtag(){dataLayer.push(arguments);}
-    gtag('js', new Date());
-    gtag('config', 'AW-18502239465');
+    if (!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform())) {
+      var gs = document.createElement('script');
+      gs.async = true;
+      gs.src = 'https://www.googletagmanager.com/gtag/js?id=AW-18502239465';
+      document.head.appendChild(gs);
+      window.dataLayer = window.dataLayer || [];
+      window.gtag = function () { window.dataLayer.push(arguments); };
+      window.gtag('js', new Date());
+      window.gtag('config', 'AW-18502239465');
+    }
   </script>
 </head>
 <body>

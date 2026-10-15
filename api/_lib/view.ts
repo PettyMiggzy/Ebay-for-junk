@@ -14,7 +14,9 @@ export async function clientView(db: Db, me: string | null) {
   await closeExpired(db)
   const ids = (
     await db.query<{ id: string }>(
-      `(select id from jj.listings where status = 'open' and not hidden order by ends_at limit 150)
+      `(select l0.id from jj.listings l0 where l0.status = 'open' and not l0.hidden
+          and ($1::uuid is null or not exists (select 1 from jj.user_blocks ub where (ub.blocker_id = $1 and ub.blocked_id = l0.owner_id) or (ub.blocker_id = l0.owner_id and ub.blocked_id = $1)))
+          order by l0.ends_at limit 150)
        union
        (select l.id from jj.listings l where $1::uuid is not null and (
           l.owner_id = $1
