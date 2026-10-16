@@ -26,8 +26,8 @@ You are helping the owner of **Junk Junkies** build and publish the Android and 
 ## Step 0: check the project works
 `git pull`, `npm ci`, `npm run verify` (all tests pass), then `npm run cap:sync`. Tell the owner the result in one sentence.
 
-## Step 1: the app icon (needs a decision from the owner first)
-The installed icon is a cropped box truck and trailer picture (`assets/icon-only.png`, `assets/icon-foreground.png`, `assets/icon-background.png`). The owner said it looks like a junk **removal company**, not a **bidding site**. If the owner wants new art, ask for their yes to spend Venice credits, then generate with Venice with this prompt:
+## Step 1: the app icon (already done; only redo if the owner asks)
+The installed icon is Venice art: "JUNK JUNKIES" graffiti lettering with a gavel on a junk pile (`assets/icon-only.png`, `assets/icon-foreground.png`, `assets/icon-background.png`), approved by the owner. Just preview it on the emulator and a real phone. If the owner wants different art, ask for their yes to spend Venice credits, then generate with Venice with this prompt:
 
 > App icon, square 1:1, 1024x1024. Bold neon green (#39FF14) and white graffiti-sticker style on a pure black background. Center: a big glossy neon green auction gavel slamming down onto a pile of junk (an old couch, a mini fridge, a mattress), with a bright price tag showing a dollar sign. Thick black outlines, spray-paint splatter, very high contrast, readable when tiny, subject centered with a wide margin, no text, no letters, no logos, no brand names, no trademarks, no people.
 
