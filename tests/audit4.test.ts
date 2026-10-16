@@ -502,3 +502,52 @@ test('audit 22: every request from the website has a time limit that also works 
   assert.equal((api.match(/signal: tm\.signal/g) ?? []).length, 2, 'normal calls and photo uploads')
   assert.match(readFileSync(new URL('../src/components/ChatWidget.tsx', import.meta.url), 'utf8'), /signal: tm\.signal/)
 })
+
+test('audit 27: a hauler cannot hold more than 10 hired jobs, and the fourth free drop in 30 days is a strike (no free harvesting of contact details)', async () => {
+  await acct('grab', 'hauler'); await acct('grabcust', 'customer')
+  const strikes = async () => (await pg.query<any>('select strikes from jj.accounts where id=$1', [ids.grab])).rows[0].strikes
+  const far = new Date(Date.now() + 8 * 86400000).toISOString().slice(0, 10)
+  const jobs: string[] = []
+  for (let i = 0; i < 10; i++) {
+    const id = await mk('grabcust', { pickup_on: far, hours: 48, title: `Grab job ${i}` })
+    await svc.buyNow(db, ids.grab, id)
+    jobs.push(id)
+  }
+  const eleventh = await mk('grabcust', { pickup_on: far, hours: 48, title: 'Grab job 11' })
+  assert.equal(await err(svc.buyNow(db, ids.grab, eleventh)), 'too_many_jobs')
+  assert.equal(await err(svc.placeBid(db, ids.grab, eleventh, 25000)), 'too_many_jobs')
+  // free drops: three are free, the fourth within 30 days is a strike
+  for (let i = 0; i < 3; i++) await svc.jobOutcome(db, ids.grab, jobs[i], { action: 'hauler_cancel' })
+  assert.equal(await strikes(), 0)
+  await svc.jobOutcome(db, ids.grab, jobs[3], { action: 'hauler_cancel' })
+  assert.equal(await strikes(), 1)
+  // and drops older than 30 days do not count against a hauler
+  await pg.query("update jj.award_log set at = now() - interval '40 days' where hauler_id = $1", [ids.grab])
+  await svc.jobOutcome(db, ids.grab, jobs[4], { action: 'hauler_cancel' })
+  assert.equal(await strikes(), 1)
+})
+
+test('audit 27: a customer struck by a "customer was not there" report can dispute it; one note to the owner, nothing changes by itself, only the right customer, deletion scrubs the note', async () => {
+  process.env.SUPPORT_EMAIL = 'owner@example.com'
+  await acct('dishaul', 'hauler'); await acct('discust', 'customer'); await acct('disother', 'customer')
+  const id = await mk('discust', { pickup_on: new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10), hours: 48 })
+  await svc.buyNow(db, ids.dishaul, id)
+  assert.equal(await err(svc.jobOutcome(db, ids.discust, id, { action: 'contest_no_show', note: 'x' })), 'not_contestable', 'nothing to dispute yet')
+  await pg.query("update jj.listings set pickup_on = current_date - 3 where id=$1", [id])
+  await pg.query("update jj.awards set at = now() - interval '4 days' where listing_id=$1", [id])
+  await svc.jobOutcome(db, ids.dishaul, id, { action: 'customer_no_show' })
+  const strikes = async () => (await pg.query<any>('select strikes from jj.accounts where id=$1', [ids.discust])).rows[0].strikes
+  assert.equal(await strikes(), 1)
+  assert.equal(await err(svc.jobOutcome(db, ids.disother, id, { action: 'contest_no_show', note: 'x' })), 'not_owner')
+  assert.equal(await err(svc.jobOutcome(db, ids.dishaul, id, { action: 'contest_no_show', note: 'x' })), 'not_owner')
+  const before = (await pg.query<any>("select count(*)::int n from jj.system_mail where subject like 'A customer disputes%'")).rows[0].n
+  assert.deepEqual(await svc.jobOutcome(db, ids.discust, id, { action: 'contest_no_show', note: 'I was home all day. Call 555-0100' }), { ok: true })
+  await svc.jobOutcome(db, ids.discust, id, { action: 'contest_no_show', note: 'again' })
+  assert.equal((await pg.query<any>("select count(*)::int n from jj.system_mail where subject like 'A customer disputes%'")).rows[0].n, before + 1, 'the owner is told once')
+  assert.equal(await strikes(), 1, 'nothing changes until a person has looked')
+  assert.equal((await pg.query<any>('select count(*)::int n from jj.no_show_disputes where listing_id=$1', [id])).rows[0].n, 1)
+  await pg.query('update jj.accounts set strikes = 0 where id = $1', [ids.discust])
+  await pg.query('select jj.delete_account($1)', [ids.discust])
+  assert.equal((await pg.query<any>('select count(*)::int n from jj.no_show_disputes where customer_id=$1', [ids.discust])).rows[0].n, 0, 'the note is gone with the account')
+  delete process.env.SUPPORT_EMAIL
+})

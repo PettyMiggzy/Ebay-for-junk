@@ -8,12 +8,15 @@
 //   ... moderate.mjs hide-account <account-id>      take a hauler profile / dumpster page down
 //   ... moderate.mjs restore-account <account-id>   put it back and close its reports
 //   ... moderate.mjs dismiss-account <account-id>   close its reports without changing the page
+//   ... moderate.mjs disputes                       customers who say a hauler's "customer was not there" strike is wrong
+//   ... moderate.mjs clear-strike <job-id>          the customer is right: take that strike back
+//   ... moderate.mjs uphold <job-id>                the hauler is right: close the dispute, strike stays
 import pg from 'pg'
 
 const [cmd, id, ...why] = process.argv.slice(2)
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-if (!['list', 'hide', 'restore', 'dismiss', 'accounts', 'hide-account', 'restore-account', 'dismiss-account'].includes(cmd ?? '') || (!['list', 'accounts'].includes(cmd ?? '') && !UUID.test(id ?? ''))) {
-  console.error('Usage: moderate.mjs list | hide <listing-id> [why] | restore <listing-id> | dismiss <listing-id> | accounts | hide-account <id> | restore-account <id> | dismiss-account <id>')
+if (!['list', 'hide', 'restore', 'dismiss', 'accounts', 'hide-account', 'restore-account', 'dismiss-account', 'disputes', 'clear-strike', 'uphold'].includes(cmd ?? '') || (!['list', 'accounts', 'disputes'].includes(cmd ?? '') && !UUID.test(id ?? ''))) {
+  console.error('Usage: moderate.mjs list | hide <listing-id> [why] | restore <listing-id> | dismiss <listing-id> | accounts | hide-account <id> | restore-account <id> | dismiss-account <id> | disputes | clear-strike <job-id> | uphold <job-id>')
   process.exit(1)
 }
 const url = process.env.DATABASE_URL
@@ -33,6 +36,16 @@ try {
     const d = await c.query('update jj.dumpster_companies set hidden = $2 where account_id = $1', [id, hide])
     await c.query("update jj.user_reports set status = $2 where target_id = $1 and status = 'open'", [id, hide ? 'actioned' : 'dismissed'])
     console.log(h.rowCount + d.rowCount ? `${hide ? 'hidden' : 'restored'}: ${h.rowCount} hauler profile, ${d.rowCount} dumpster page` : 'no such hauler profile or dumpster page')
+  } else if (cmd === 'disputes') {
+    const { rows } = await c.query(`select d.listing_id as job_id, l.title, ca.email as customer, ha.email as hauler, ca.strikes as customer_strikes, left(d.note, 120) as note, d.created_at::text as at
+                                      from jj.no_show_disputes d join jj.listings l on l.id = d.listing_id join jj.accounts ca on ca.id = d.customer_id join jj.accounts ha on ha.id = d.hauler_id
+                                     where d.status = 'open' order by d.created_at`)
+    console.table(rows)
+  } else if (cmd === 'clear-strike' || cmd === 'uphold') {
+    const clear = cmd === 'clear-strike'
+    const d = await c.query("update jj.no_show_disputes set status = $2 where listing_id = $1 and status = 'open' returning customer_id", [id, clear ? 'cleared' : 'upheld'])
+    if (clear && d.rowCount) await c.query('update jj.accounts set strikes = greatest(strikes - 1, 0) where id = $1', [d.rows[0].customer_id])
+    console.log(d.rowCount ? (clear ? 'strike taken back' : 'dispute closed, strike stays') : 'no open dispute for that job')
   } else if (cmd === 'dismiss-account') {
     const r = await c.query("update jj.user_reports set status = 'dismissed' where target_id = $1 and status = 'open'", [id])
     console.log(`${r.rowCount} reports dismissed`)

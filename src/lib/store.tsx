@@ -265,6 +265,7 @@ interface Ctx {
   reportListing: (id: string, reason: string, note: string) => { ok: boolean; error?: string }
   completeJob: (id: string, rating: number, review: string) => { ok: boolean; error?: string }
   reportNoShow: (id: string) => { ok: boolean; error?: string }
+  contestNoShow: (id: string, note: string) => { ok: boolean; error?: string }
   haulerCancel: (id: string) => { ok: boolean; error?: string }
   requestAdjustment: (id: string, amount: number, note: string) => { ok: boolean; error?: string }
   answerAdjustment: (id: string, accept: boolean) => { ok: boolean; error?: string }
@@ -682,6 +683,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
         optimistic({ t: 'adjustAns', id, accept })
         if (REMOTE) run(market.outcome(id, { action: 'adjust_answer', accept }), accept ? 'Price change accepted' : 'Declined. The hired price stands')
         else toast(accept ? 'Price change accepted' : 'Declined. The hired price stands', 'ok')
+        return { ok: true }
+      },
+      contestNoShow: (id, note) => {
+        if (!REMOTE) return { ok: false, error: 'Disputes are sent to the Junk Junkies team once the site is live.' }
+        run(market.outcome(id, { action: 'contest_no_show', note: note.trim().slice(0, 500) }), 'Sent. The Junk Junkies team will look at it')
         return { ok: true }
       },
       reportCustomerNoShow: (id) => {

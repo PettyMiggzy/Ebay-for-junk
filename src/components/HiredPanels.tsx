@@ -63,9 +63,11 @@ function Rate({ l, onDone }: { l: Listing; onDone: () => void }) {
 
 /** Customer's view of a hired job: who, how to reach them, and what to do when the pickup is done or goes wrong. */
 export function CustomerHiredPanel({ l }: { l: Listing }) {
-  const { now, reportNoShow, answerAdjustment } = useApp()
+  const { now, reportNoShow, answerAdjustment, contestNoShow } = useApp()
   const [rate, setRate] = useState(false)
   const [noShow, setNoShow] = useState(false)
+  const [contest, setContest] = useState(false)
+  const [contestNote, setContestNote] = useState('')
   const [err, setErr] = useState('')
   const w = l.winner
   if (!w) return null
@@ -97,7 +99,13 @@ export function CustomerHiredPanel({ l }: { l: Listing }) {
       )}
       {l.adjustment?.status === 'declined' && st === 'hired' && <div className="dim sm">You declined the price change, so the hired price stands.</div>}
       {st === 'completed' && <div className="status ok">Done. You rated {w.rating} of 5{w.review ? `: “${w.review}”` : ''}</div>}
-      {st === 'customer_no_show' && <div className="status bad">The hauler reported that nobody was there for this pickup.</div>}
+      {st === 'customer_no_show' && <div className="status bad">The hauler reported that nobody was there for this pickup. {REMOTE && <button type="button" className="linkish" onClick={() => { setErr(''); setContest(true) }}>That is not true</button>}</div>}
+      <Modal open={contest} onClose={() => setContest(false)} title="Tell us what happened">
+        <p>This goes to the Junk Junkies team. Nothing changes until a person has looked at it, and we may email you.</p>
+        <label className="stack"><span className="dim sm">What happened (optional)</span><textarea value={contestNote} maxLength={500} rows={4} onChange={(e) => setContestNote(e.target.value)} /></label>
+        {err && <div className="err" role="alert">{err}</div>}
+        <div className="row gap"><button className="btn" onClick={() => { const r = contestNoShow(l.id, contestNote); if (r.ok) setContest(false); else setErr(r.error ?? '') }}>Send</button><button className="btn ghost" onClick={() => setContest(false)}>Close</button></div>
+      </Modal>
       <Modal open={rate} onClose={() => setRate(false)} title="Rate your hauler"><Rate l={l} onDone={() => setRate(false)} /></Modal>
       <Modal open={noShow} onClose={() => setNoShow(false)} title="Report a no-show?">
         <p>Your job opens again for 24 hours. The other bids are still there, so you can hire the next hauler right away. {w.haulerName} gets a strike and cannot bid on this job again.</p>

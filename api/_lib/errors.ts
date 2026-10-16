@@ -28,6 +28,8 @@ const DB_ERRORS: Record<string, [number, string]> = {
   not_party: [403, 'Only the customer and the hired hauler can see that.'],
   bad_rating: [400, 'Rating must be 1 to 5.'],
   not_hired: [409, 'This job is not in the hired state for you.'],
+  too_many_jobs: [409, 'You already have as many hired jobs as one account can hold at once. Finish or drop one before taking another.'],
+  not_contestable: [409, 'There is no no-show report on this job to dispute.'],
   too_early: [409, 'You can report a no-show only after the pickup day has passed (48 hours after hiring if any day was chosen).'],
   note_required: [400, 'Explain what changed, in at least 10 characters.'],
   bad_adjustment: [400, 'A price change must be at least $5 more and at most double the hired price.'],

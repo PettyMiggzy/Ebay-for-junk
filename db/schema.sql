@@ -374,6 +374,8 @@ begin
   if l.owner_id = h.id then raise exception 'own_listing'; end if;
   if h.deleted_at is not null then raise exception 'account_not_found'; end if;
   if h.strikes >= 3 then raise exception 'suspended'; end if;
+  -- nobody sits on a pile of hired jobs (a hauler could otherwise claim and release jobs to read customers' contact details): 10 at once, 30 for Crew (the team plan)
+  if (select count(*) from jj.awards x where x.hauler_id = h.id and x.status = 'hired') >= (case when h.tier = 'crew' then 30 else 10 end) then raise exception 'too_many_jobs'; end if;
   if exists (select 1 from jj.listing_blocks where listing_id = l.id and account_id = h.id) then raise exception 'blocked_from_job'; end if;
   if exists (select 1 from jj.user_blocks where (blocker_id = l.owner_id and blocked_id = h.id) or (blocker_id = h.id and blocked_id = l.owner_id)) then raise exception 'user_blocked'; end if;
   if jj.tier_rank(jj.effective_tier(h.tier)) < 1 then raise exception 'subscription_required'; end if;
@@ -775,6 +777,8 @@ begin
   -- hired after the pickup day had already ended (a late hire): there is no day to be late for, so dropping it is free
   -- Late = the day before the pickup day or later, by the hauler's own calendar. The server does not know the hauler's time zone, so it uses the westernmost zone this site serves (Hawaii, UTC-10, no daylight saving): its date is never ahead of any hauler's date, so a strike here is always a strike by the hauler's own date too (never one their screen called free).
   late := case when l.pickup_on is not null then l.pickup_on <= (now() at time zone 'Pacific/Honolulu')::date + 1 and w.at < (l.pickup_on + 1)::timestamp else now() > w.at + interval '2 hours' end;
+  -- dropping a hired job is free only now and then: the fourth free drop within 30 days is a strike (claim-and-release is how contact details could be harvested)
+  if not late and (select count(*) from jj.award_log where hauler_id = p_hauler and outcome = 'hauler_cancelled' and at > now() - interval '30 days') >= 3 then late := true; end if;
   -- no strike when the customer refused a fair price change for a bigger pile
   if late and exists (select 1 from jj.adjustments where listing_id = l.id and hauler_id = p_hauler and status = 'declined') then late := false; end if;
   if late then perform jj._strike(p_hauler); end if;
@@ -795,6 +799,30 @@ begin
   perform jj._strike(l.owner_id);
   update jj.awards set status = 'customer_no_show' where listing_id = l.id returning * into w;
   return w;
+end $$;
+
+-- A customer who was struck by a hauler's "customer was not there" report can say it is wrong. It is only a note for the owner
+-- (npm run moderate: disputes / clear-strike / uphold): nothing is undone until a person has looked.
+create table if not exists jj.no_show_disputes (
+  listing_id uuid primary key references jj.listings(id) on delete cascade,
+  customer_id uuid not null references jj.accounts(id) on delete cascade,
+  hauler_id uuid not null references jj.accounts(id) on delete cascade,
+  note text not null default '' check (char_length(note) <= 500),
+  status text not null default 'open' check (status in ('open','cleared','upheld')),
+  created_at timestamptz not null default now()
+);
+create or replace function jj.contest_no_show(p_listing uuid, p_owner uuid, p_note text) returns jj.no_show_disputes language plpgsql as $$
+declare l jj.listings; w jj.awards; d jj.no_show_disputes;
+begin
+  select * into l from jj.listings where id = p_listing;
+  if not found then raise exception 'listing_not_found'; end if;
+  if l.owner_id <> p_owner then raise exception 'not_owner'; end if;
+  select * into w from jj.awards where listing_id = l.id;
+  if not found or w.status <> 'customer_no_show' then raise exception 'not_contestable'; end if;
+  insert into jj.no_show_disputes (listing_id, customer_id, hauler_id, note) values (l.id, p_owner, w.hauler_id, left(coalesce(p_note, ''), 500))
+    on conflict (listing_id) do nothing;
+  select * into d from jj.no_show_disputes where listing_id = l.id;
+  return d;
 end $$;
 
 -- ---------- built-in sign-in (email + password, cookie sessions) ----------
@@ -1358,6 +1386,7 @@ begin
   update jj.user_reports set note = '' where reporter_id = p_id;
   -- everything they posted loses its words and photos; the title stays only on jobs that were actually hired (the other side's record)
   update jj.listing_photos set url = '/img/favicon-192.png' where listing_id in (select id from jj.listings where owner_id = p_id);
+  delete from jj.no_show_disputes where customer_id = p_id;                    -- the note may hold personal details
   update jj.listings set description = 'The person who posted this job deleted their account.' where owner_id = p_id;
   update jj.listings set title = 'Removed job' where owner_id = p_id and status not in ('awarded', 'closed');
   -- the open jobs they posted are cancelled and stop showing their words and photos
