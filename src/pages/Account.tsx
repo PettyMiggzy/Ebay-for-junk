@@ -4,7 +4,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {REGIONS, SERVICES, TIERS, effectiveTier, metroById, tierRank } from '../lib/data'
 import { ApiFail, auth, market, REMOTE, uploadPhoto } from '../lib/api'
 import { shrink } from '../lib/image'
-import { BILLING_PROVIDER, IS_NATIVE_APP, LAUNCH_FREE } from '../lib/launch'
+import { BILLING_PROVIDER, IS_NATIVE_APP, LAUNCH_FREE, TEXT_ALERTS_LIVE } from '../lib/launch'
 import { EMAIL_CONSENT, SMS_CONSENT, SMS_FINE_PRINT } from '../lib/legal'
 import { useApp } from '../lib/store'
 import { Locked, Modal, TierBadge } from '../components/ui'
@@ -175,7 +175,7 @@ function AccountForm() {
         </div>
       )}
 
-      {!canSms ? <Locked title="Text alerts" need="crew" note={canEmail ? 'Crew can choose email, text or both' : 'Available on the Crew plan'} /> : (
+      {TEXT_ALERTS_LIVE && (!canSms ? <Locked title="Text alerts" need="crew" note={canEmail ? 'Crew can choose email, text or both' : 'Available on the Crew plan'} /> : (
         <div className="card form">
           <b className="stencil">Text alerts</b>
           <label>Mobile number<input inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="(555) 123-4567" /></label>
@@ -188,7 +188,7 @@ function AccountForm() {
           <button className="btn" onClick={saveSms}>Save text settings</button>
           <p className="dim sm">Bid by text: reply <b>BID 120</b> to an alert to bid $120. Text and phone bidding go live when messaging is connected.</p>
         </div>
-      )}
+      ))}
 
       {anyOn && (
         <div className="card form">

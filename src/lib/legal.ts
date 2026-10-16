@@ -1,4 +1,4 @@
-export const LEGAL_VERSION = 'v4-2026-10'
+export const LEGAL_VERSION = 'v5-2026-10'
 // api/_lib/service.ts (CONSENT_VERSION) and api/_lib/localauth.ts must carry the same value. tests/legal.test.ts checks it.
 
 // Bracketed fields are placeholders the business must fill in before launch.

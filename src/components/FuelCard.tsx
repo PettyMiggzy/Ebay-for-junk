@@ -1,7 +1,9 @@
 import { UPSIDE_URL } from '../lib/legal'
+import { IS_NATIVE_APP } from '../lib/launch'
 
 /** Gas savings tip for haulers. Our Upside referral link, with the disclosure that we may be paid if they sign up. */
 export default function FuelCard() {
+  if (IS_NATIVE_APP) return null   // no outside links that earn money inside the phone apps
   return (
     <section className="card stack">
       <b className="stencil">Save on gas</b>

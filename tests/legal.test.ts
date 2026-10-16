@@ -61,3 +61,17 @@ test('the company is named as who runs the site: Terms, Privacy, the sign-up wor
   assert.match(read('../api/_lib/mail.ts'), /\$\{LEGAL_NAME\}, doing business as \$\{env\.name\}/)
   assert.match(read('../src/lib/legal.ts'), /LEGAL_NAME = 'Junk Junkies Marketplace LLC'/)
 })
+
+test('the legal pages promise only what exists: no videos, no text messages, deletion wording matches the code', () => {
+  const t = read('../src/pages/Legal.tsx')
+  assert.doesNotMatch(t, /videos/i, 'the site does not take videos')
+  assert.doesNotMatch(t, /Reply STOP/i, 'texting is not built, so no STOP/HELP promise')
+  assert.doesNotMatch(t, /SMS_FINE_PRINT/)
+  assert.match(t, /open jobs that have no bids/)
+  assert.equal(/TEXT_ALERTS_LIVE = false/.test(read('../src/lib/launch.ts')), true, 'the text opt-in card stays hidden until texting is built')
+  assert.match(read('../src/pages/Account.tsx'), /TEXT_ALERTS_LIVE &&/)
+})
+
+test('the phone app shows no outside money-earning link (Upside card is hidden in the app)', () => {
+  assert.match(read('../src/components/FuelCard.tsx'), /if \(IS_NATIVE_APP\) return null/)
+})

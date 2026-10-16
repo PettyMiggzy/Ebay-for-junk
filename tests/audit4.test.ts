@@ -663,3 +663,13 @@ test('final audit: public display names and service lists are screened too', asy
   assert.equal(await err(svc.updateHaulerProfile(db, ids.namer, { bio: 'Fast and fair', services: ['Furniture', 'porn'] })), NOPE)
   assert.notEqual(await err(svc.updateMe(db, ids.namer, { name: 'Pat Q. Hauler' })), NOPE)
 })
+
+test('deleting an account also clears the sign-in slowdown rows that hold their email', async () => {
+  await acct('slow')
+  const email = (await pg.query<any>('select email from jj.accounts where id=$1', [ids.slow])).rows[0].email
+  await pg.query("insert into jj.auth_attempts (key) values ($1), ($2), ($3)", [`login-email:${email}`, `forgot-email:${email}`, 'login-email:someone-else@t.dev'])
+  await pg.query('select jj.delete_account($1)', [ids.slow])
+  const left = (await pg.query<any>("select key from jj.auth_attempts where key like '%-email:%'")).rows.map((r) => r.key)
+  assert.ok(!left.some((k: string) => k.endsWith(email)), 'their email is gone from the slowdown list')
+  assert.ok(left.includes('login-email:someone-else@t.dev'), 'other people are untouched')
+})

@@ -17,6 +17,8 @@ export const IS_NATIVE_APP = typeof window !== 'undefined' && !!(window as unkno
  * ruling, under appeal) and I could not confirm Google Play's rule. Turn it on only after checking both stores' current policy.
  */
 export const NATIVE_WEB_PAY_LINK = import.meta.env?.VITE_NATIVE_PAY_LINK === '1'
+/** Text alerts are not built yet (no messaging provider). Keep false so no one is asked to agree to texts we cannot send. */
+export const TEXT_ALERTS_LIVE = false
 export let BILLING_OPEN = false
 /** Which payment service the server uses: Square (default) or the dormant Stripe setup. */
 export let BILLING_PROVIDER: 'square' | 'stripe' = 'square'

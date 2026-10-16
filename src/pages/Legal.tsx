@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { useSeo } from '../lib/seo'
-import { CONTACT, DISCLAIMER, DUMPSTER_DISCLAIMER, LEGAL_VERSION, SMS_FINE_PRINT } from '../lib/legal'
+import { CONTACT, DISCLAIMER, DUMPSTER_DISCLAIMER, LEGAL_VERSION } from '../lib/legal'
 
 /** The support email the owner set on the server, or the Help button when none is set. */
 function Contact() {
@@ -51,9 +51,9 @@ export function Terms() {
       <h2 className="stencil">7A. Free launch</h2>
       <p>While we are launching, haulers may bid for free and email alerts are free. Paid plans will start on a date we announce on the site and by email to signed-up haulers before it takes effect. After that date, bidding will need an active paid plan. Anything you won before then is yours to complete.</p>
       <h2 className="stencil">8. Notifications</h2>
-      <p>If you opt in, we may send job alerts and account notices by email, and where your plan allows, by text message. Text messages are recurring, message frequency varies, and message and data rates may apply. Reply STOP to cancel or HELP for help. Opting in is optional and is never a condition of using Junk Junkies. See our Privacy Policy for how we handle your contact details.</p>
+      <p>If you opt in, we may send job alerts and account notices by email. We do not send text messages today; if we add them, they will be a separate opt-in with their own agreement. Opting in is optional and is never a condition of using Junk Junkies. See our Privacy Policy for how we handle your contact details.</p>
       <h2 className="stencil">9. Content you post</h2>
-      <p>You keep ownership of the photos, videos and text you post, and you give us a worldwide, non-exclusive licence to host, display and use them to run and promote the platform. You promise you have the right to post them.</p>
+      <p>You keep ownership of the photos and text you post, and you give us a worldwide, non-exclusive licence to host, display and use them to run and promote the platform. You promise you have the right to post them.</p>
       <h2 className="stencil">9A. AI assistant</h2>
       <p>The chat assistant on Junk Junkies is an automated AI, not a person. It can make mistakes, cannot access your account, and does not give legal, tax, insurance or professional advice or make promises on our behalf. Do not rely on it for decisions about hiring a hauler. Check important details yourself and with the hauler.</p>
       <h2 className="stencil">10. Disclaimers</h2>
@@ -89,12 +89,11 @@ export function Privacy() {
     <Doc title="Privacy Policy">
       <p>This policy covers the Junk Junkies website and apps, run by Junk Junkies Marketplace LLC, doing business as Junk Junkies ("we", "us").</p>
       <h2 className="stencil">1. What we collect</h2>
-      <p><b>You give us:</b> your name or company name, email address, mobile number (if you provide it), city, the photos, videos and descriptions you post (including photos of your work and company), your bids, ratings and messages, and your notification choices. If you turn on phone notifications in our app, we also store a token that identifies your phone to the notification service. <b>We collect automatically:</b> device and browser information, approximate location from the city you choose, and how you use the service. Payment details for subscriptions are handled by our payment processor, and we do not store full card numbers.</p>
+      <p><b>You give us:</b> your name or company name, email address, mobile number (if you provide it), city, the photos and descriptions you post (including photos of your work and company), your bids, ratings and messages, and your notification choices. If you turn on phone notifications in our app, we also store a token that identifies your phone to the notification service. <b>We collect automatically:</b> device and browser information, approximate location from the city you choose, and how you use the service. Payment details for subscriptions are handled by our payment processor, and we do not store full card numbers.</p>
       <h2 className="stencil">2. How we use it</h2>
       <p>To run the marketplace, show your listings and bids to the right people, send the notifications you ask for, bill subscriptions, prevent fraud and abuse, support you, and improve the service.</p>
-      <h2 className="stencil">3. Text message and email notifications</h2>
-      <p>We only send job-alert text messages and alert emails if you opt in on your account settings. We keep a record of when and how you agreed. You can withdraw consent at any time: reply STOP to any text, use the unsubscribe link in any email, or switch the channel off in your account. Message frequency varies, and message and data rates may apply. Reply HELP for help.</p>
-      <p><b>{SMS_FINE_PRINT}</b> No mobile opt-in data or consent is shared with third parties for their marketing purposes. We do share it with service providers, such as our messaging provider, only as needed to deliver the messages you asked for.</p>
+      <h2 className="stencil">3. Email notifications</h2>
+      <p>We only send alert emails if you opt in, at sign-up or in your account settings. We keep a record of when and how you agreed, and the exact wording you agreed to. You can withdraw consent at any time with the unsubscribe link in any email or by switching it off in your account. We do not send text messages today. If we add them, they will be a separate opt-in with their own agreement, and we will update this page first.</p>
       <h2 className="stencil">3A. Chat assistant</h2>
       <p>Messages you type into our AI chat assistant are sent to an AI service provider that processes them on our behalf only to generate a reply. Please do not enter card numbers, passwords or other sensitive details in the chat. The assistant is an automated AI, not a person.</p>
       <h2 className="stencil">3B. Phone notifications</h2>
@@ -110,7 +109,7 @@ export function Privacy() {
       <h2 className="stencil">6. How long we keep it</h2>
       <p>We keep information while your account is active and as long as needed for legal, tax, safety and dispute purposes, then delete or anonymise it.</p>
       <h2 className="stencil">7. Your choices and rights</h2>
-      <p>You can access, correct or delete your information, and turn notifications on or off, from your account or by contacting us. To delete your account, open Account and choose Delete my account (it needs your password). We then remove your sign-in, name, phone, email address, alert settings, saved searches, uploaded photos and phone tokens, and cancel your open jobs. We keep records of finished jobs, ratings, payments and reports, without your name, as long as needed for legal, tax, safety and dispute purposes. You cannot delete while a job is in progress. Depending on where you live, including California, other US states, and Canada (PIPEDA and provincial laws such as Quebec's Law 25), you may have additional rights, including to know what we hold, to withdraw consent and to complain to a regulator. We will not discriminate against you for using these rights.</p>
+      <p>You can access, correct or delete your information, and turn notifications on or off, from your account or by contacting us. To delete your account, open Account and choose Delete my account (it needs your password). We then remove your sign-in, name, phone, email address, alert settings, saved searches, uploaded photos and phone tokens, and cancel your open jobs that have no bids. We keep records of finished jobs, ratings, payments and reports, without your name, as long as needed for legal, tax, safety and dispute purposes. You cannot delete while a job has bids or is hired or in progress; finish or cancel it first. Depending on where you live, including California, other US states, and Canada (PIPEDA and provincial laws such as Quebec's Law 25), you may have additional rights, including to know what we hold, to withdraw consent and to complain to a regulator. We will not discriminate against you for using these rights.</p>
       <h2 className="stencil">8. Security</h2>
       <p>We use reasonable technical and organisational measures to protect your information, but no system is perfectly secure.</p>
       <h2 className="stencil">9. Children</h2>

@@ -1402,6 +1402,7 @@ begin
   if jj.delete_blocked_by_jobs(p_id) then raise exception 'open_jobs'; end if;
   update jj.offers set status = 'lapsed' where hauler_id = p_id and status = 'pending';
   select email into old_email from jj.accounts where id = p_id;
+  delete from jj.auth_attempts where key in ('login-email:' || old_email, 'forgot-email:' || old_email, 'login-email:' || lower(old_email), 'forgot-email:' || lower(old_email));   -- sign-in slowdown rows that hold their email
   select coalesce(array_agg(id), '{}') into lead_ids from jj.dumpster_leads where account_id = p_id;
   delete from jj.notification_queue where kind = 'dumpster_lead' and payload->>'lead_id' = any(lead_ids::text[]);   -- the company's copy of the request
   delete from jj.dumpster_leads where account_id = p_id;                 -- quote requests this person sent (name, phone, email, message)
