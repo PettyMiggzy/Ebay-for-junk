@@ -551,3 +551,23 @@ test('audit 27: a customer struck by a "customer was not there" report can dispu
   assert.equal((await pg.query<any>('select count(*)::int n from jj.no_show_disputes where customer_id=$1', [ids.discust])).rows[0].n, 0, 'the note is gone with the account')
   delete process.env.SUPPORT_EMAIL
 })
+
+test('audit 23: a link to a job that fell outside the capped list still opens, because the page asks for it by id (and hidden, closed or blocked jobs still do not)', async () => {
+  await pg.query("update jj.listings set status = 'expired' where status = 'open'")
+  await acct('wcust', 'customer', 'free', 'dal'); await acct('wblocker', 'hauler', 'free', 'dal')
+  const target = (await svc.createListing(db, ids.wcust, { ...base, title: 'Old link job', metro_id: 'dal', hours: 72 })) as any
+  for (let i = 0; i < 160; i++) {
+    await acct(`wf${i}`, 'customer', 'free', 'dal')
+    await svc.createListing(db, ids[`wf${i}`], { ...base, title: `Filler ${i}`, metro_id: 'dal', hours: 2 })
+  }
+  const has = async (me: string | null, want: string | null) => ((await clientView(db, me, want)) as any).listings.some((x: any) => x.id === target.id)
+  assert.equal(await has(null, null), false, 'beyond both caps')
+  assert.equal(await has(null, target.id), true, 'asked for by id')
+  await pg.query('update jj.listings set hidden = true where id = $1', [target.id])
+  assert.equal(await has(null, target.id), false, 'a taken-down job is not served')
+  await pg.query('update jj.listings set hidden = false where id = $1', [target.id])
+  await pg.query('insert into jj.user_blocks (blocker_id, blocked_id, label) values ($1,$2,$3)', [ids.wblocker, ids.wcust, 'Customer'])
+  assert.equal(await has(ids.wblocker, target.id), false, 'a blocked pair never sees each other\'s jobs')
+  await pg.query("update jj.listings set status = 'cancelled' where id = $1", [target.id])
+  assert.equal(await has(null, target.id), false, 'a closed job is not served')
+})

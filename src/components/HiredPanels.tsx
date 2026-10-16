@@ -56,7 +56,7 @@ function Rate({ l, onDone }: { l: Listing; onDone: () => void }) {
       </div>
       <textarea className="offer-note" maxLength={500} value={text} onChange={(e) => setText(e.target.value)} placeholder="How did it go? (optional)" aria-label="Review" />
       {err && <div className="err" role="alert">{err}</div>}
-      <div className="row gap"><button className="btn" onClick={() => { const r = completeJob(l.id, stars, text); if (r.ok) onDone(); else setErr(stars ? r.error ?? '' : 'Pick a rating from 1 to 5') }}>Save rating</button><button className="btn ghost" onClick={onDone}>Not now</button></div>
+      <div className="row gap"><button className="btn" onClick={() => { const r = completeJob(l.id, stars, text); if (!r.ok) setErr(stars ? r.error ?? '' : 'Pick a rating from 1 to 5'); else if (r.done) { setErr(''); void r.done.then((ok) => { if (ok) onDone() }) } else onDone() }}>Save rating</button><button className="btn ghost" onClick={onDone}>Not now</button></div>
     </div>
   )
 }
@@ -150,7 +150,7 @@ export function HaulerHiredPanel({ l }: { l: Listing }) {
                 <p className="dim sm">The price only changes if the customer says yes. You can ask once, for up to double the hired price.</p>
                 <div className="money"><span>$</span><input inputMode="numeric" value={adjAmt} onChange={(e) => { setAdjAmt(e.target.value.replace(/\D/g, '')); setErr('') }} placeholder={String(w.amount + 25)} aria-label="New price" /></div>
                 <textarea className="offer-note" maxLength={500} value={adjNote} onChange={(e) => setAdjNote(e.target.value)} placeholder="What is different from the photos or description?" aria-label="Reason" />
-                <div className="row gap"><button type="button" className="btn" onClick={() => { const r = requestAdjustment(l.id, Number(adjAmt), adjNote); if (r.ok) setAdj(false); else setErr(r.error ?? '') }}>Send to customer</button><button type="button" className="btn ghost" onClick={() => setAdj(false)}>Cancel</button></div>
+                <div className="row gap"><button type="button" className="btn" onClick={() => { const r = requestAdjustment(l.id, Number(adjAmt), adjNote); if (!r.ok) setErr(r.error ?? ''); else if (r.done) { setErr(''); void r.done.then((ok) => { if (ok) setAdj(false) }) } else setAdj(false) }}>Send to customer</button><button type="button" className="btn ghost" onClick={() => setAdj(false)}>Cancel</button></div>
               </div>
             )
           ) : (

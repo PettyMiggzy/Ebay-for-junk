@@ -74,7 +74,7 @@ export const job = (id: string) => `/listings/${encodeURIComponent(id)}`
 
 /** Calls for the signed-in marketplace. Money goes to the server in whole cents. */
 export const market = {
-  view: () => call<{ signedIn: boolean; me: any; listings: any[] }>('/view', 'GET'),
+  view: (job?: string | null) => call<{ signedIn: boolean; me: any; listings: any[] }>('/view' + (job ? `?job=${encodeURIComponent(job)}` : ''), 'GET'),
   bid: (id: string, dollars: number) => call(job(id) + '/bids', 'POST', { amount_cents: cents(dollars) }),
   buy: (id: string) => call(job(id) + '/buy', 'POST', {}),
   accept: (id: string, bidId: string) => call(job(id) + '/accept', 'POST', { bid_id: bidId }),

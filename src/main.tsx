@@ -6,15 +6,26 @@ import ErrorBoundary from './components/ErrorBoundary'
 import { AppProvider } from './lib/store'
 import './styles.css'
 import { REMOTE } from './lib/api'
-import { setLaunch } from './lib/launch'
+import { BILLING_OPEN, LAUNCH_FREE, SUBS_START, setLaunch } from './lib/launch'
+
+const sameLaunch = (c: any) => c.launchFree === LAUNCH_FREE && (c.subscriptionsStart ?? '') === SUBS_START && (c.billingOpen === true) === BILLING_OPEN
+const useConfig = (c: any) => setLaunch(c.launchFree === true, c.subscriptionsStart ?? null, c.billingOpen === true, c.billingProvider === 'stripe' ? 'stripe' : 'square')
 
 async function start() {
   if (REMOTE) {
+    const asking = fetch('/api/config').then((r) => r.json())
     try {
-      const c = await Promise.race([fetch('/api/config').then((r) => r.json()), new Promise<never>((_, no) => setTimeout(() => no(new Error('slow')), 1500))])
-      setLaunch(c.launchFree === true, c.subscriptionsStart ?? null, c.billingOpen === true, c.billingProvider === 'stripe' ? 'stripe' : 'square')
+      useConfig(await Promise.race([asking, new Promise<never>((_, no) => setTimeout(() => no(new Error('slow')), 1500))]))
     } catch {
-      /* the server did not answer in time: keep the build-time setting */
+      // The server was slow to answer: show the site at once with the build-time setting, but keep waiting for the real answer.
+      // If it differs (for example bidding is free right now), reload once so no screen says "subscribe to bid" for the whole visit.
+      asking.then((c) => {
+        if (sameLaunch(c)) return
+        let again = false
+        try { again = Date.now() - Number(sessionStorage.getItem('jj_cfg_reload') ?? 0) < 60_000; sessionStorage.setItem('jj_cfg_reload', String(Date.now())) } catch { /* storage blocked */ }
+        useConfig(c)
+        if (!again) window.location.reload()
+      }).catch(() => undefined)
     }
   }
   render()

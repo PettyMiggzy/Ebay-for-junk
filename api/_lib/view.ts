@@ -10,7 +10,7 @@ import { closeExpired } from './service.js'
 const ms = (d: Date | string | null) => (d ? new Date(d).getTime() : undefined)
 const dollars = (cents: number | null) => (cents === null || cents === undefined ? undefined : cents / 100)
 
-export async function clientView(db: Db, me: string | null) {
+export async function clientView(db: Db, me: string | null, wantJob: string | null = null) {
   await closeExpired(db)
   const ids = (
     await db.query<{ id: string }>(
@@ -24,6 +24,7 @@ export async function clientView(db: Db, me: string | null) {
        union (select id from ok where (region, country) in (select region, country from home) order by created_at desc limit 150)
        union (select id from ok order by created_at desc limit 150)
        union (select id from ok order by ends_at limit 150)
+       union (select id from ok where id = $2::uuid)
        union
        (select l.id from jj.listings l where $1::uuid is not null and (
           l.owner_id = $1
@@ -31,7 +32,7 @@ export async function clientView(db: Db, me: string | null) {
           or exists (select 1 from jj.offers o where o.listing_id = l.id and o.hauler_id = $1)
           or exists (select 1 from jj.awards a where a.listing_id = l.id and a.hauler_id = $1))
         order by l.created_at desc limit 100)`,
-      [me],
+      [me, wantJob],
     )
   ).map((r) => r.id)
   if (!ids.length) return { listings: [] }

@@ -36,7 +36,8 @@ export default function MyListing() {
   const doRaise = () => {
     const r = raisePrice(l.id, Number(newPrice))
     setRaiseErr(r.error ?? '')
-    if (r.ok) { setRaise(false); setNewPrice('') }
+    const closeIt = () => { setRaise(false); setNewPrice('') }
+    if (r.ok) { if (r.done) void r.done.then((ok) => { if (ok) closeIt() }); else closeIt() }
   }
   return (
     <div>

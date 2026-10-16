@@ -102,7 +102,7 @@ const DB_ERRORS: Record<string, [number, string]> = {
   channel_not_in_plan: [403, 'That alert channel is not included in your plan.'],
   bad_email: [400, 'Enter a valid email address.'],
   bad_phone: [400, 'Enter a valid mobile number.'],
-  email_in_use: [409, 'That email already belongs to another account.'],
+  email_in_use: [409, 'That email already belongs to another account. If it is yours, sign in instead.'],
   bad_role: [400, 'Choose a valid account type.'],
   not_hauler: [403, 'Only hauler accounts can do that.'],
   bad_name: [400, 'Name must be 2 to 60 characters.'],

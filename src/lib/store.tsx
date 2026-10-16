@@ -228,6 +228,8 @@ export interface Gate {
   cta?: 'pricing' | 'haulermode' | 'phone' | 'none'
 }
 
+/** The answer to a form: ok is false with a message when the screen itself refuses; in connected mode done settles true/false once the server has answered, so the form can stay open (with what was typed) if it failed. */
+export interface Res { ok: boolean; error?: string; done?: Promise<boolean> }
 interface Ctx {
   state: State
   profile: Profile | null
@@ -253,6 +255,7 @@ interface Ctx {
   saveChannel: (ch: 'email' | 'sms', on: boolean, value: string) => void
   logout: () => void
   setRole: (r: Role) => void
+  focusJob: (id: string | null) => void
   setTier: (t: Tier) => void
   setMetro: (id: string) => void
   setRadius: (mi: number) => void
@@ -262,17 +265,17 @@ interface Ctx {
   acceptBid: (id: string, bidId: string) => void
   cancelListing: (id: string) => { ok: boolean; error?: string }
   setPhone: (phone: string) => { ok: boolean; error?: string }
-  reportListing: (id: string, reason: string, note: string) => { ok: boolean; error?: string }
-  completeJob: (id: string, rating: number, review: string) => { ok: boolean; error?: string }
+  reportListing: (id: string, reason: string, note: string) => Res
+  completeJob: (id: string, rating: number, review: string) => Res
   reportNoShow: (id: string) => { ok: boolean; error?: string }
   contestNoShow: (id: string, note: string) => { ok: boolean; error?: string }
   haulerCancel: (id: string) => { ok: boolean; error?: string }
-  requestAdjustment: (id: string, amount: number, note: string) => { ok: boolean; error?: string }
+  requestAdjustment: (id: string, amount: number, note: string) => Res
   answerAdjustment: (id: string, accept: boolean) => { ok: boolean; error?: string }
   reportCustomerNoShow: (id: string) => { ok: boolean; error?: string }
-  makeOffer: (id: string, amount: number, note: string) => { ok: boolean; error?: string }
+  makeOffer: (id: string, amount: number, note: string) => Res
   answerOffer: (id: string, offerId: string, accept: boolean) => void
-  raisePrice: (id: string, price: number) => { ok: boolean; error?: string }
+  raisePrice: (id: string, price: number) => Res
   postListing: (l: Omit<Listing, 'id' | 'createdAt' | 'bids' | 'status' | 'ownerId' | 'ownerName' | 'floor' | 'lat' | 'lng' | 'city' | 'region' | 'country' | 'area'> & { metroId: string; phone?: string }) => string | Promise<string>
   addCrew: (name: string, role: string) => void
   removeCrew: (id: string) => void
@@ -337,10 +340,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const t = setTimeout(() => setReady(true), 8000)   // never leave the screen on Loading if the server is slow to answer the first time
     return () => clearTimeout(t)
   }, [])
+  const jobRef = useRef<string | null>(null)   // the job page that is open, so the server always includes it
   const sync = useCallback(async () => {
     if (!REMOTE) return
     try {
-      const v = await market.view()
+      const v = await market.view(jobRef.current)
       if (!Array.isArray(v.listings)) throw new Error('bad answer')   // a half-received answer must never wipe what is on screen
       dispatch({ t: 'sync', listings: v.listings as Listing[], profile: v.signedIn && v.me ? profileFromServer(v.me, sref.current.profile) : null })
     } catch {
@@ -359,16 +363,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
       /* try again next time */
     }
   }, [])
+  const focusJob = useCallback((id: string | null) => { if (jobRef.current === id) return; jobRef.current = id; if (REMOTE && id) void sync() }, [sync])   // stable, so the page effect that calls it does not re-run every render
   const run = useCallback(
-    (p: Promise<unknown>, done?: string) => {
-      p.then(() => {
+    (p: Promise<unknown>, done?: string): Promise<boolean> =>
+      p.then(async () => {
         if (done) toast(done, 'ok')
-        return sync()
+        await sync()
+        return true
       }).catch((e) => {
         toast(e instanceof ApiFail ? e.message : 'Something went wrong. Try again.', 'warn')
         void sync()
-      })
-    },
+        return false
+      }),
     [sync, toast],
   )
   useEffect(() => {
@@ -554,6 +560,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         // stop this phone getting the next person's alerts, then sign out
         if (REMOTE) run((pushAvailable() ? withLimit(disablePush(), 6000).catch(() => undefined) : Promise.resolve()).then(() => auth.logout()))
       },
+      focusJob,
       setRole: (role) => {
         const p = sref.current.profile!
         if (REMOTE) run(market.profile({ role }))
@@ -620,8 +627,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (l.ownerId === p.id) return { ok: false, error: 'You cannot report your own listing' }
         if (!['prohibited', 'scam', 'wrong_info', 'other'].includes(reason)) return { ok: false, error: 'Pick a reason for the report' }
         if ((p.reported ?? []).length >= 10) return { ok: false, error: 'You have sent a lot of reports. Try again tomorrow' }
-        dispatch({ t: 'profile', patch: { reported: [...new Set([...(p.reported ?? []), id])] } })
-        if (REMOTE) run(market.report(id, reason, note))
+        const mark = () => dispatch({ t: 'profile', patch: { reported: [...new Set([...(p.reported ?? []), id])] } })
+        // connected: only counts as reported (and thanks the person) once the server has it, and the form stays open if it did not
+        if (REMOTE) return { ok: true, done: run(market.report(id, reason, note).then(() => mark()), 'Thanks. We will review this listing.') }
+        mark()
         toast('Thanks. We will review this listing.', 'ok')
         return { ok: true }
       },
@@ -638,8 +647,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (!l.winner || (l.winner.status ?? 'hired') !== 'hired') return { ok: false, error: 'This job is not in the hired state' }
         if (!Number.isInteger(rating) || rating < 1 || rating > 5) return { ok: false, error: 'Rating must be 1 to 5' }
         optimistic({ t: 'complete', id, rating, review: review.trim().slice(0, 500) })
-        if (REMOTE) run(market.outcome(id, { action: 'complete', rating, review: review.trim().slice(0, 500) }), 'Thanks! Your rating was saved')
-        else toast('Thanks! Your rating was saved', 'ok')
+        if (REMOTE) return { ok: true, done: run(market.outcome(id, { action: 'complete', rating, review: review.trim().slice(0, 500) }), 'Thanks! Your rating was saved') }
+        toast('Thanks! Your rating was saved', 'ok')
         return { ok: true }
       },
       reportNoShow: (id) => {
@@ -672,8 +681,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (note.trim().length < 10) return { ok: false, error: 'Explain what changed, in at least 10 characters' }
         if (!Number.isFinite(amount) || amount !== Math.floor(amount) || amount < l.winner.amount + OFFER_MIN_OVER || amount > l.winner.amount * 2) return { ok: false, error: `A price change must be at least ${'$' + OFFER_MIN_OVER} more and at most double the hired price` }
         optimistic({ t: 'adjustReq', id, amount, note: note.trim().slice(0, 500), at: Date.now() })
-        if (REMOTE) run(market.outcome(id, { action: 'adjust_request', amount_cents: Math.round(amount * 100), note: note.trim().slice(0, 500) }), 'Sent. The price only changes if the customer says yes')
-        else toast('Sent. The price only changes if the customer says yes', 'ok')
+        if (REMOTE) return { ok: true, done: run(market.outcome(id, { action: 'adjust_request', amount_cents: Math.round(amount * 100), note: note.trim().slice(0, 500) }), 'Sent. The price only changes if the customer says yes') }
+        toast('Sent. The price only changes if the customer says yes', 'ok')
         return { ok: true }
       },
       answerAdjustment: (id, accept) => {
@@ -723,8 +732,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         const prev = l.offers?.find((o) => o.haulerId === p.id)
         if (prev?.status === 'declined' && amount <= prev.amount) return { ok: false, error: 'The customer declined that offer. Offer a higher amount' }
         optimistic({ t: 'offer', id, offer: { id: uid(), haulerId: p.id, haulerName: p.name, rating: 4.7, tier: p.tier, amount, note: note.trim().slice(0, 280), at: Date.now(), status: 'pending' } })
-        if (REMOTE) run(market.offer(id, amount, note.trim().slice(0, 280)), `Offer sent: ${'$' + amount}. The customer will be alerted.`)   // say it worked only after the server said so
-        else toast(`Offer sent: ${'$' + amount}. The customer will be alerted.`, 'ok')
+        if (REMOTE) return { ok: true, done: run(market.offer(id, amount, note.trim().slice(0, 280)), `Offer sent: ${'$' + amount}. The customer will be alerted.`) }   // say it worked only after the server said so
+        toast(`Offer sent: ${'$' + amount}. The customer will be alerted.`, 'ok')
         return { ok: true }
       },
       answerOffer: (id, offerId, accept) => {
@@ -742,8 +751,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (price > l.getItNow * RAISE_MAX_MULT) return { ok: false, error: `The new price cannot be more than ${RAISE_MAX_MULT} times the old one` }
         optimistic({ t: 'raise', id, price, now: Date.now() })
         const msg = `Price raised to ${'$' + price}. Haulers have at least 24 more hours.`
-        if (REMOTE) run(market.raise(id, price), msg)
-        else toast(msg, 'ok')
+        if (REMOTE) return { ok: true, done: run(market.raise(id, price), msg) }
+        toast(msg, 'ok')
         return { ok: true }
       },
       postListing: (d) => {
@@ -823,7 +832,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setNote: (id, note) => dispatch({ t: 'note', id, note }),
       resetDemo: () => dispatch({ t: 'reset', now: Date.now() }),
     }
-  }, [state, profile, now, toasts, distance, maxRadius, gate, toast, sync, run])
+  }, [state, profile, now, toasts, distance, maxRadius, gate, toast, sync, run, focusJob])
 
   return <C.Provider value={value}>{children}</C.Provider>
 }

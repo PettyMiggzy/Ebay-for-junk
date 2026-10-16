@@ -17,8 +17,9 @@ export default function JobDetail() {
   const { id } = useParams()
   const nav = useNavigate()
   const [sp, setSp] = useSearchParams()
-  const { state, profile, now, distance, gate, placeBid, buyNow, makeOffer, setRole, reportListing } = useApp()
+  const { state, profile, now, distance, gate, placeBid, buyNow, makeOffer, setRole, reportListing, focusJob } = useApp()
   const l = state.listings.find((x) => x.id === id)
+  useEffect(() => { focusJob(id ?? null); return () => focusJob(null) }, [id, focusJob])   // ask the server for this job even if the open list is long
   const [amt, setAmt] = useState('')
   const [err, setErr] = useState('')
   const [buy, setBuy] = useState(false)
@@ -63,7 +64,8 @@ export default function JobDetail() {
   const sendOffer = () => {
     const r = makeOffer(l.id, Number(offerAmt), offerNote)
     setOfferErr(r.error ?? '')
-    if (r.ok) { setOfferOpen(false); setOfferAmt(''); setOfferNote('') }
+    const closeIt = () => { setOfferOpen(false); setOfferAmt(''); setOfferNote('') }
+    if (r.ok) { if (r.done) void r.done.then((ok) => { if (ok) closeIt() }); else closeIt() }   // stays open, with what was typed, if the server did not take it
   }
   const confirmBuy = () => {
     const r = buyNow(l.id)
@@ -198,7 +200,7 @@ export default function JobDetail() {
         </select></label>
         <textarea className="offer-note" maxLength={500} value={reportNote} onChange={(e) => setReportNote(e.target.value)} placeholder="What did you see? (optional)" aria-label="Details" />
         {reportErr && <div className="err" role="alert">{reportErr}</div>}
-        <div className="row gap"><button className="btn" onClick={() => { const r = reportListing(l.id, reason, reportNote); if (r.ok) setReportOpen(false); else setReportErr(r.error ?? '') }}>Send report</button><button className="btn ghost" onClick={() => setReportOpen(false)}>Cancel</button></div>
+        <div className="row gap"><button className="btn" onClick={() => { const r = reportListing(l.id, reason, reportNote); if (!r.ok) setReportErr(r.error ?? ''); else if (r.done) { setReportErr(''); void r.done.then((ok) => { if (ok) setReportOpen(false) }) } else setReportOpen(false) }}>Send report</button><button className="btn ghost" onClick={() => setReportOpen(false)}>Cancel</button></div>
       </Modal>
       <Modal open={buy} onClose={() => setBuy(false)} title="Claim this job?">
         <p>You're locking in <b>{l.title}</b> for <b>{money(l.getItNow)}</b> right now. The auction ends and the customer is notified.</p>

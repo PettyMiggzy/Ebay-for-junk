@@ -16,6 +16,7 @@ export const GET = (req: Request) =>
       // not signed in is fine here; a bad cross-site request is not
       if (!(e instanceof ApiError) || e.status === 403) throw e
     }
-    const view = await clientView(db, id)
+    const want = new URL(req.url).searchParams.get('job')   // the job page the person has open, so a link to an older job still works when the open list is long
+    const view = await clientView(db, id, want && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(want) ? want : null)
     return json({ signedIn: id !== null, me: id ? await getMe(db, id) : null, ...view })
   })
