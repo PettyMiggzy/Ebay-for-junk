@@ -35,10 +35,15 @@ export const squareConfigured = () => !!(process.env.SQUARE_ACCESS_TOKEN && proc
 async function square<T>(path: string, method: 'GET' | 'POST' | 'PUT', body?: unknown): Promise<T> {
   const token = process.env.SQUARE_ACCESS_TOKEN
   if (!token) throw new ApiError(501, 'billing_not_configured', 'Payments are not set up yet.')
+  // a hung Square call must not hang the sign-up forever (the answer may then be lost: subscribe() looks for such a subscription before creating another)
   const res = await fetcher(base() + path, {
     method,
     headers: { authorization: `Bearer ${token}`, ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
     body: body === undefined ? undefined : JSON.stringify(body),
+    signal: AbortSignal.timeout(15_000),
+  }).catch((e) => {
+    console.error('square request failed', path, e instanceof Error ? e.name : e)
+    throw new ApiError(502, 'billing_error', 'The payment service had a problem. Try again in a minute.')
   })
   const data = (await res.json().catch(() => ({}))) as any
   if (!res.ok) {
@@ -60,7 +65,7 @@ export function squarePublicConfig() {
 }
 
 let variationCache: { at: number; byName: Record<string, string> } | null = null
-async function variationId(plan: Plan): Promise<string> {
+async function variationNames(): Promise<Record<string, string>> {
   if (!variationCache || Date.now() - variationCache.at > 600_000) {
     const byName: Record<string, string> = {}
     let cursor: string | undefined
@@ -72,9 +77,18 @@ async function variationId(plan: Plan): Promise<string> {
     }
     variationCache = { at: Date.now(), byName }
   }
-  const id = variationCache.byName[SQUARE_PLANS[plan].variation]
+  return variationCache.byName
+}
+async function variationId(plan: Plan): Promise<string> {
+  const id = (await variationNames())[SQUARE_PLANS[plan].variation]
   if (!id) { variationCache = null; throw new ApiError(502, 'billing_error', 'That plan is not available right now.') }
   return id
+}
+/** Which of our plans a Square plan variation is, or null for anything that is not ours. */
+async function planForVariation(variation: unknown): Promise<Plan | null> {
+  if (typeof variation !== 'string') return null
+  const names = await variationNames()
+  return (Object.keys(SQUARE_PLANS) as Plan[]).find((p) => names[SQUARE_PLANS[p].variation] === variation) ?? null
 }
 
 /** Square's subscription status in the words apply_subscription uses. Only ACTIVE counts as paid. */
@@ -123,6 +137,18 @@ export async function subscribe(db: Db, accountId: string, plan: unknown, source
   if (live) throw new ApiError(409, 'already_subscribed', 'You already have a plan. Cancel it first to pick another.')
   const variation = await variationId(plan as Plan)
   const customer = await ensureCustomer(db, accountId, a)
+  // An earlier attempt may have created the subscription at Square but the answer never reached us (timeout, restart). Take that one over instead of billing a second time.
+  const found = await square<{ subscriptions?: any[] }>('/v2/subscriptions/search', 'POST', { query: { filter: { customer_ids: [customer], location_ids: [process.env.SQUARE_LOCATION_ID] } } })
+  for (const old of found.subscriptions ?? []) {
+    if (!old || typeof old.id !== 'string' || !['ACTIVE', 'PENDING', 'PAUSED'].includes(old.status)) continue
+    const oldPlan = await planForVariation(old.plan_variation_id)
+    if (!oldPlan || !SQUARE_PLANS[oldPlan].role.includes(a.role)) continue
+    const st = mapStatus(old.status)
+    const r0 = (await db.query<{ r: string }>('select jj.apply_subscription($1,$2,$3,$4,$5,$6,$7) as r', [accountId, oldPlan, st, customer, old.id, null, 0]))[0].r
+    await db.query("update jj.subscriptions set provider = 'square' where account_id = $1", [accountId])
+    if (typeof r0 === 'string' && r0.startsWith('ignored')) throw new ApiError(409, 'already_subscribed', 'You already have a plan. Cancel it first to pick another.')
+    return { plan: oldPlan, status: st }
+  }
   const card = await saveCard(customer, sourceId, verification)
   const day = new Date().toISOString().slice(0, 10)
   const s = await square<{ subscription?: { id: string; status: string; charged_through_date?: string } }>('/v2/subscriptions', 'POST', {
@@ -181,9 +207,22 @@ export async function handleSquareEvent(db: Db, ev: { event_id?: string; type?: 
   const sub = ev.data?.object?.subscription
   if ((ev.type === 'subscription.created' || ev.type === 'subscription.updated') && sub && typeof sub.id === 'string') {
     // only subscriptions this site created are known; anything else in the Square account is not ours to touch
-    const mine = (await db.query<{ account_id: string; tier: string; stripe_customer_id: string }>("select account_id, tier, stripe_customer_id from jj.subscriptions where stripe_subscription_id = $1 and provider = 'square'", [sub.id]))[0]
-    if (!mine) result = 'ignored: unknown subscription'
+    const mine = (await db.query<{ account_id: string; tier: string; stripe_customer_id: string; status: string }>("select account_id, tier, stripe_customer_id, status from jj.subscriptions where stripe_subscription_id = $1 and provider = 'square'", [sub.id]))[0]
+    if (!mine) {
+      // a subscription we created at Square whose answer never reached us: the customer id is one of ours, the plan is one of ours
+      const owner = typeof sub.customer_id === 'string' ? (await db.query<{ account_id: string }>("select account_id from jj.billing_customers where stripe_customer_id = $1 and provider = 'square'", [sub.customer_id]))[0] : undefined
+      const plan = owner ? await planForVariation(sub.plan_variation_id) : null
+      const acc = owner ? (await db.query<{ role: string }>('select role from jj.accounts where id = $1', [owner.account_id]))[0] : undefined
+      if (!owner || !plan || !acc || !SQUARE_PLANS[plan].role.includes(acc.role)) result = 'ignored: unknown subscription'
+      else {
+        const at = Date.parse(String(ev.created_at))
+        const r = (await db.query<{ r: string }>('select jj.apply_subscription($1,$2,$3,$4,$5,$6,$7) as r', [owner.account_id, plan, mapStatus(sub.status), sub.customer_id, sub.id, null, Number.isFinite(at) ? Math.floor(at / 1000) : 0]))[0].r
+        await db.query("update jj.subscriptions set provider = 'square' where account_id = $1", [owner.account_id])
+        result = r.startsWith('ignored') ? r : `plan ${plan} ${mapStatus(sub.status)} (linked)`
+      }
+    }
     else if (sub.customer_id !== mine.stripe_customer_id) result = 'ignored: customer mismatch'
+    else if (mine.status === 'unpaid') result = 'ignored: ended for non-payment'   // Square keeps such a subscription ACTIVE until the cancel date; it must not give the plan back
     else {
       const at = Date.parse(String(ev.created_at))
       const r = (await db.query<{ r: string }>('select jj.apply_subscription($1,$2,$3,$4,$5,$6,$7) as r', [mine.account_id, mine.tier, mapStatus(sub.status), mine.stripe_customer_id, sub.id, null, Number.isFinite(at) ? Math.floor(at / 1000) : 0]))[0].r
@@ -193,4 +232,42 @@ export async function handleSquareEvent(db: Db, ev: { event_id?: string; type?: 
   }
   await db.query('insert into jj.stripe_events (id, type) values ($1,$2) on conflict (id) do nothing', [ev.event_id, ev.type])
   return result
+}
+
+/**
+ * Square does not end a subscription whose card keeps failing: it emails the customer an invoice and the subscription stays ACTIVE
+ * ("As long as the subscription's status is ACTIVE, Square sends invoices regardless of whether the customer paid",
+ * developer.squareup.com/docs/subscriptions-api/subscription-billing). So once an invoice of the subscription has been overdue for
+ * UNPAID_GRACE_DAYS, the plan is ended here and the Square subscription is cancelled so it stops billing. Run about once an hour.
+ * Invoice fields (subscription_id, status UNPAID / PARTIALLY_PAID, payment_requests[].due_date as YYYY-MM-DD) are from Square's Invoices API reference.
+ */
+export const UNPAID_GRACE_DAYS = 5
+export async function endUnpaidPlans(db: Db, now = new Date()): Promise<{ checked: number; ended: number }> {
+  if (!squareConfigured() || !(await billingOpen(db))) return { checked: 0, ended: 0 }
+  const rows = await db.query<{ account_id: string; tier: string; stripe_customer_id: string; stripe_subscription_id: string }>("select account_id, tier, stripe_customer_id, stripe_subscription_id from jj.subscriptions where provider = 'square' and status in ('active','trialing','past_due')")
+  const cutoff = new Date(now.getTime() - UNPAID_GRACE_DAYS * 86_400_000).toISOString().slice(0, 10)
+  let ended = 0
+  for (const r of rows) {
+    try {
+      let overdue = false
+      let cursor: string | undefined
+      for (let i = 0; i < 5 && !overdue; i++) {
+        const res = await square<{ invoices?: any[]; cursor?: string }>('/v2/invoices/search', 'POST', { query: { filter: { location_ids: [process.env.SQUARE_LOCATION_ID], customer_ids: [r.stripe_customer_id] }, sort: { field: 'INVOICE_SORT_DATE', order: 'DESC' } }, limit: 100, ...(cursor ? { cursor } : {}) })
+        for (const inv of res.invoices ?? []) {
+          if (inv?.subscription_id !== r.stripe_subscription_id || !['UNPAID', 'PARTIALLY_PAID'].includes(inv.status)) continue
+          if ((inv.payment_requests ?? []).some((p: any) => typeof p?.due_date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(p.due_date) && p.due_date < cutoff)) overdue = true
+        }
+        cursor = res.cursor
+        if (!cursor) break
+      }
+      if (!overdue) continue
+      await square(`/v2/subscriptions/${encodeURIComponent(r.stripe_subscription_id)}/cancel`, 'POST', {}).catch(() => undefined)
+      await db.query('select jj.apply_subscription($1,$2,$3,$4,$5,$6,$7)', [r.account_id, r.tier, 'unpaid', r.stripe_customer_id, r.stripe_subscription_id, null, 0])
+      await db.query("update jj.subscriptions set provider = 'square' where account_id = $1", [r.account_id])
+      ended++
+    } catch (e) {
+      console.error('unpaid check failed for one plan', e instanceof Error ? e.message : e)   // one bad account must not stop the others
+    }
+  }
+  return { checked: rows.length, ended }
 }

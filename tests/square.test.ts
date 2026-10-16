@@ -5,7 +5,7 @@ import { before, test } from 'node:test'
 import { WebhooksHelper } from 'square'
 import type { Db } from '../api/_lib/db.js'
 import { setDb } from '../api/_lib/db.js'
-import { cancelSubscription, changeCard, handleSquareEvent, mapStatus, setSquareFetch, squarePublicConfig, subscribe, verifySquareSignature } from '../api/_lib/square.js'
+import { cancelSubscription, changeCard, endUnpaidPlans, handleSquareEvent, mapStatus, setSquareFetch, squarePublicConfig, subscribe, verifySquareSignature } from '../api/_lib/square.js'
 import * as webhook from '../api/billing/webhook.js'
 import * as svc from '../api/_lib/service.js'
 import { err, freshDb } from './helpers.js'
@@ -21,6 +21,9 @@ const tier = async (k: string) => (await pg.query<any>('select tier from jj.acco
 const calls: { url: string; method: string; body?: any }[] = []
 let declineCard = false
 let subStatus = 'ACTIVE'
+let existingSubs: any[] = []   // what Square would list for the customer (a subscription whose creation answer was lost)
+let invoices: any[] = []
+let hang = false
 
 before(async () => {
   ;({ pg, db } = await freshDb())
@@ -42,6 +45,9 @@ before(async () => {
     ] })
     if (u.endsWith('/v2/customers')) return ok({ customer: { id: `CUST_${++n}` } })
     if (u.endsWith('/v2/cards')) return declineCard ? new Response(JSON.stringify({ errors: [{ category: 'PAYMENT_METHOD_ERROR', code: 'CARD_DECLINED' }] }), { status: 402 }) : ok({ card: { id: `CARD_${++n}` } })
+    if (u.endsWith('/v2/subscriptions/search')) return ok({ subscriptions: existingSubs })
+    if (u.endsWith('/v2/invoices/search')) return ok({ invoices })
+    if (hang && u.endsWith('/v2/subscriptions')) { assert.ok(init.signal instanceof AbortSignal, 'every Square call has a time limit'); return new Promise((_, rej) => setTimeout(() => rej(new DOMException('timed out', 'TimeoutError')), 20)) }
     if (u.endsWith('/v2/subscriptions')) return ok({ subscription: { id: `SUB_${++n}`, status: subStatus } })
     if (/\/v2\/subscriptions\/[^/]+\/cancel$/.test(u)) return ok({ subscription: { status: 'ACTIVE' } })
     if (/\/v2\/subscriptions\/[^/]+$/.test(u) && init?.method === 'PUT') return ok({ subscription: {} })
@@ -187,4 +193,72 @@ test('two sign-ups racing for different plans: one plan is kept and the extra Sq
     assert.equal(cancels, made - 1, 'every extra Square subscription was cancelled')
     assert.equal((await pg.query<any>("select count(*)::int n from jj.subscriptions where account_id=$1 and status='active'", [ids.racer])).rows[0].n, 1)
   } finally { await open(false) }
+})
+
+test('a lost answer from Square: the next try takes over the subscription Square already made instead of billing twice', async () => {
+  await open(true)
+  try {
+    await acct('lost', 'hauler')
+    await pg.query('update jj.accounts set email_verified_at = now() where id = $1', [ids.lost])
+    // 1) Square hangs: the request is given up on, a plain error comes back, nothing is granted
+    hang = true
+    const t0 = Date.now()
+    assert.match(await err(subscribe(db, ids.lost, 'pro', 'cnon:card-nonce-ok')), /payment service had a problem/)
+    hang = false
+    assert.equal(await tier('lost'), 'free')
+    // 2) Square did create it (we never heard): a retry with a new card finds it and creates nothing new
+    const cust = (await pg.query<any>('select stripe_customer_id c from jj.billing_customers where account_id=$1', [ids.lost])).rows[0].c
+    existingSubs = [{ id: 'SUB_LOST', status: 'ACTIVE', customer_id: cust, plan_variation_id: 'VAR_P' }]
+    const made = () => calls.filter((c) => c.method === 'POST' && /\/v2\/subscriptions$/.test(c.url)).length
+    const before = made()
+    assert.deepEqual(await subscribe(db, ids.lost, 'pro', 'cnon:another-card-nonce'), { plan: 'pro', status: 'active' })
+    assert.equal(made(), before, 'no second subscription')
+    assert.equal(await tier('lost'), 'pro')
+    // someone else's subscription or a plan that is not ours is not taken over
+    existingSubs = []
+    // 3) or the webhook arrives first for a subscription we have no row for, but the customer and plan are ours
+    await acct('lost2', 'hauler')
+    await pg.query('update jj.accounts set email_verified_at = now() where id = $1', [ids.lost2])
+    await pg.query("insert into jj.billing_customers (account_id, stripe_customer_id, provider) values ($1,'CUST_LOST2','square')", [ids.lost2])
+    assert.match(await handleSquareEvent(db, ev('subscription.created', { id: 'SUB_L2', customer_id: 'CUST_LOST2', status: 'ACTIVE', plan_variation_id: 'VAR_C' })), /plan crew active \(linked\)/)
+    assert.equal(await tier('lost2'), 'crew')
+    assert.match(await handleSquareEvent(db, ev('subscription.created', { id: 'SUB_L3', customer_id: 'CUST_LOST2', status: 'ACTIVE', plan_variation_id: 'VAR_D' })), /unknown subscription|ignored/, 'a dumpster plan does not fit a hauler')
+    assert.match(await handleSquareEvent(db, ev('subscription.created', { id: 'SUB_L4', customer_id: 'CUST_STRANGER', status: 'ACTIVE', plan_variation_id: 'VAR_C' })), /unknown subscription/)
+    assert.match(await handleSquareEvent(db, ev('subscription.created', { id: 'SUB_L5', customer_id: 'CUST_LOST2', status: 'ACTIVE', plan_variation_id: 'VAR_NOT_OURS' })), /unknown subscription/)
+    assert.ok(Date.now() - t0 < 30_000)
+  } finally { existingSubs = []; hang = false; await open(false) }
+})
+
+test('a card that keeps failing ends the plan after the grace days; Square keeping the subscription ACTIVE does not bring it back', async () => {
+  await open(true)
+  try {
+    const row = async () => (await pg.query<any>('select status, stripe_subscription_id s, stripe_customer_id c from jj.subscriptions where account_id=$1', [ids.lost2])).rows[0]
+    const { s, c } = await row()
+    const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10)
+    const inv = (status: string, due: string, sub = s) => ({ id: 'INV', subscription_id: sub, status, payment_requests: [{ due_date: due }] })
+    // paid, recent unpaid, someone else's subscription, bad dates: nothing happens
+    for (const list of [[inv('PAID', day(-40))], [inv('UNPAID', day(-2))], [inv('UNPAID', day(-60), 'SUB_OTHER')], [inv('CANCELED', day(-60))], [{ ...inv('UNPAID', 'not a date') }], []]) {
+      invoices = list
+      assert.deepEqual((await endUnpaidPlans(db)).ended, 0)
+      assert.equal(await tier('lost2'), 'crew')
+    }
+    // a Square outage on the check changes nothing
+    const keep = calls.length
+    invoices = [inv('UNPAID', day(-10))]
+    await open(false)
+    assert.deepEqual(await endUnpaidPlans(db), { checked: 0, ended: 0 }, 'closed billing: nothing checked')
+    await open(true)
+    assert.deepEqual((await endUnpaidPlans(db)).ended, 1)
+    assert.equal(await tier('lost2'), 'free')
+    assert.equal((await row()).status, 'unpaid')
+    assert.ok(calls.slice(keep).some((x) => x.url.endsWith(`/v2/subscriptions/${s}/cancel`)), 'Square is told to stop billing')
+    // Square still says ACTIVE until the end of the period: the plan stays off
+    assert.match(await handleSquareEvent(db, ev('subscription.updated', { id: s, customer_id: c, status: 'ACTIVE' })), /ended for non-payment/)
+    assert.equal(await tier('lost2'), 'free')
+    // running it again does nothing more, and the person can sign up again with a good card
+    assert.deepEqual((await endUnpaidPlans(db)).ended, 0)
+    invoices = []
+    assert.equal((await subscribe(db, ids.lost2, 'hauler', 'cnon:good-card-nonce')).status, 'active')
+    assert.equal(await tier('lost2'), 'hauler')
+  } finally { invoices = []; await open(false) }
 })

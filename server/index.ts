@@ -14,6 +14,7 @@ import { dirname, extname, join, resolve, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { getDb, type Db } from '../api/_lib/db.js'
 import { closeExpired } from '../api/_lib/service.js'
+import { endUnpaidPlans } from '../api/_lib/square.js'
 import { drainOnce, drainSystemMail, mailConfig, makeSender } from '../api/_lib/mail.js'
 import { drainPush, loadServiceAccount, makeFcmSender } from '../api/_lib/push.js'
 
@@ -233,6 +234,12 @@ export async function createApp(opts: AppOptions = {}): Promise<Server & { stopJ
     timer = setInterval(() => closeExpired(opts.db ?? getDb()).catch((e) => console.error('close job failed', e instanceof Error ? e.message : e)), 60_000)
     timer.unref()
   }
+  // plans whose card keeps failing are ended once an hour (Square leaves such subscriptions ACTIVE)
+  let payTimer: NodeJS.Timeout | undefined
+  if (opts.jobs ?? true) {
+    payTimer = setInterval(() => endUnpaidPlans(opts.db ?? getDb()).catch((e) => console.error('payment check failed', e instanceof Error ? e.message : e)), 3_600_000)
+    payTimer.unref()
+  }
   // queued emails go out every 15 seconds when an SMTP account is configured (SMTP_HOST, SMTP_USER, SMTP_PASS, MAIL_FROM)
   let mailTimer: NodeJS.Timeout | undefined
   const mc = opts.jobs ?? true ? mailConfig() : null
@@ -263,7 +270,7 @@ export async function createApp(opts: AppOptions = {}): Promise<Server & { stopJ
     pushTimer.unref()
     console.log('phone notifications are on')
   }
-  return Object.assign(server, { stopJobs: () => { if (timer) clearInterval(timer); if (mailTimer) clearInterval(mailTimer); if (pushTimer) clearInterval(pushTimer) } })
+  return Object.assign(server, { stopJobs: () => { if (timer) clearInterval(timer); if (mailTimer) clearInterval(mailTimer); if (pushTimer) clearInterval(pushTimer); if (payTimer) clearInterval(payTimer) } })
 }
 
 // start when run directly (not when imported by tests)
