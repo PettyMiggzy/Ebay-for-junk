@@ -48,7 +48,7 @@ Your company is **Junk Junkies Marketplace LLC**, doing business as **Junk Junki
 
 ## Part 4. The phone apps (do later, it is a bigger job)
 
-Read `docs/MOBILE-APPS.md`. In short:
+The prompt to give the Claude that builds the apps is in `docs/APP-BUILD-PROMPT.md` (copy it in, then bring the files listed at the bottom of it). Background: `docs/MOBILE-APPS.md`. In short:
 - Android and iPhone each need a developer account (these cost money and are yours to buy).
 - iPhone needs a Mac to build.
 - Apple may say no because the app is mostly the website in a wrapper. That can happen. Claude cannot promise it will be approved.
