@@ -60,7 +60,7 @@ const SECURITY: Record<string, string> = {
  * The pages the website really has (keep in step with src/App.tsx; tests/server.test.ts checks every route there is accepted).
  * Anything else still gets the app (so the friendly "dead end" page shows) but with a real 404 status, so search engines do not index it.
  */
-export const APP_ROUTE = /^\/(?:jobs|join|signin|verify|reset|post|dashboard|account|haulers|pricing|for-haulers|get-bids|dumpsters|terms|privacy|job\/[^/]+|my\/[^/]+|hauler\/[^/]+|dumpsters\/[^/]+|junk-removal\/[^/]+|dump-sites\/[^/]+)\/?$/
+export const APP_ROUTE = /^\/(?:jobs|join|signin|verify|reset|post|dashboard|account|haulers|pricing|for-haulers|get-bids|dumpsters|terms|privacy|delete-account|job\/[^/]+|my\/[^/]+|hauler\/[^/]+|dumpsters\/[^/]+|junk-removal\/[^/]+|dump-sites\/[^/]+)\/?$/
 export const isAppRoute = (pathname: string) => pathname === '/' || APP_ROUTE.test(pathname)
 
 const esc = (v: string) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')

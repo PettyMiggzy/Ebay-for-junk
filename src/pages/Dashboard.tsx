@@ -306,7 +306,7 @@ function CrewBlock() {
   const me = rows.find((x) => x.id === profile!.id)!
   const wins = state.listings.filter((l) => l.winner?.haulerId === profile!.id)
   const today = dayOf(now)
-  const days = Array.from({ length: 7 }, (_, i) => today + i * 86400000)
+  const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(today); d.setDate(d.getDate() + i); return d.getTime() })   // local midnights (a day can be 23 or 25 hours long)
   const sched = wins.map((l) => ({ l, d: scheduledFor(l) })).filter((x): x is { l: Listing; d: number } => x.d !== null)
   return (
     <>

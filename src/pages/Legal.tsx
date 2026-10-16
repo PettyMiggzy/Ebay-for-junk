@@ -65,6 +65,19 @@ export function Terms() {
   )
 }
 
+/** A public page that says how to delete an account without installing the app (Google Play asks for a web address for this). */
+export function DeleteAccountHelp() {
+  useSeo('Delete your Junk Junkies account', 'How to delete your Junk Junkies account and what happens to your information.')
+  return (
+    <Doc title="Delete your account">
+      <p><b>In the app or on the website:</b> sign in, open <b>Account</b>, scroll to <b>Delete my account</b>, type DELETE and your password. It takes effect at once.</p>
+      <p><b>Cannot sign in?</b> Email <a href={`mailto:${CONTACT.email}`}>{CONTACT.email}</a> from the address on the account, with "Delete my account" in the subject. We reply when we have confirmed it is you.</p>
+      <h2 className="stencil">What happens</h2>
+      <p>Your name, email, phone, sign-in, saved searches, alerts, phone notification tokens, blocks and company page are removed. Jobs, bids and ratings other people rely on stay, shown as "Deleted user", with your photos and description text removed. A job in progress or a paid plan must be finished or cancelled first. See the <a href="/privacy">Privacy Policy</a> for how long other records are kept.</p>
+    </Doc>
+  )
+}
+
 export function Privacy() {
   useSeo('Privacy Policy', 'How Junk Junkies collects, uses and protects your information, including text and email alert consent.')
   return (

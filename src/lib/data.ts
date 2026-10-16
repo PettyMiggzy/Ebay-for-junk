@@ -36,7 +36,7 @@ export const MIN_PRICE = 50
 export const MAX_OPEN = 10
 /** Local YYYY-MM-DD for today plus n days. */
 export const dayStr = (n = 0) => {
-  const d = new Date(Date.now() + n * 86400000)
+  const d = new Date(); d.setDate(d.getDate() + n)   // calendar arithmetic: a day is not always 24 hours (daylight saving)
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 export const pickupLabel = (iso?: string) => (!iso ? 'Any day' : iso === dayStr(0) ? 'Today' : iso === dayStr(1) ? 'Tomorrow' : new Date(iso + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }))

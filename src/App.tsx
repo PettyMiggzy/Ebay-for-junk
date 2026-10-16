@@ -19,6 +19,7 @@ const Haulers = lazy(() => import('./pages/Haulers'))
 const HaulerProfile = lazy(() => import('./pages/Haulers').then((m) => ({ default: m.HaulerProfile })))
 const Terms = lazy(() => import('./pages/Legal').then((m) => ({ default: m.Terms })))
 const Privacy = lazy(() => import('./pages/Legal').then((m) => ({ default: m.Privacy })))
+const DeleteAccountHelp = lazy(() => import('./pages/Legal').then((m) => ({ default: m.DeleteAccountHelp })))
 const Dumpsters = lazy(() => import('./pages/Dumpsters'))
 const DumpsterProfile = lazy(() => import('./pages/Dumpsters').then((m) => ({ default: m.DumpsterProfile })))
 const City = lazy(() => import('./pages/City'))
@@ -57,6 +58,7 @@ export default function App() {
           <Route path="dump-sites/:slug" element={<DumpOptions />} />
           <Route path="terms" element={<Terms />} />
           <Route path="privacy" element={<Privacy />} />
+          <Route path="delete-account" element={<DeleteAccountHelp />} />
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>

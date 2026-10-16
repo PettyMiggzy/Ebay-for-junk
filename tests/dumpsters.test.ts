@@ -168,3 +168,14 @@ test('company gallery: up to 3 of the company\'s own uploads, kept when a reques
     assert.equal(await err(svc.saveDumpster(db, ids.co, page({ gallery: [] }))), 'NO_ERROR', 'clearing is always allowed')
   } finally { await free(true) }
 })
+
+test('audit 23: a quote "needed by" of the customer\'s own today is accepted all evening (server date can already be tomorrow)', async () => {
+  const q = async (k: string, dayOffset: number) => {
+    const id = (await pg.query<{ id: string }>("insert into jj.accounts (email,name,role,tier,metro_id,email_verified_at) values ($1,$2,'customer','free','dal',now()) returning id", [`${k}@t.dev`, k])).rows[0].id
+    const d = new Date(); d.setUTCDate(d.getUTCDate() + dayOffset)
+    return err(svc.addDumpsterLead(db, id, ids.co2, { name: 'Dana', phone: '', email: `${k}@x.com`, metro_id: 'dal', yards: 20, message: 'Kitchen remodel', needed_by: d.toISOString().slice(0, 10) }))
+  }
+  await svc.saveDumpster(db, ids.co2, page({ published: true }))
+  assert.equal(await q('needa', -1), 'NO_ERROR')
+  assert.equal(await q('needb', -2), 'bad_date')
+})

@@ -20,9 +20,17 @@ test('the email consent wording shown on the website is exactly what the server 
   const site = read('../src/lib/legal.ts').match(/export const EMAIL_CONSENT =\s*'([^']+)'/)![1]
   const { ALERT_CONSENT_TEXT } = await import('../api/_lib/localauth.js')
   assert.equal(ALERT_CONSENT_TEXT, site)
-  assert.match(site, /Junk Junkies \(.+\d{5}\)/, 'names the sender and gives the postal address')
+  assert.match(site, /Junk Junkies \(.+\d{5}, junkjunkiesmarket\.online\)/, 'names the sender and gives the postal address')
   const signin = read('../src/pages/SignIn.tsx')
   assert.match(signin, /const \[alerts, setAlerts\] = useState\(false\)/)
   const address = read('../src/lib/legal.ts').match(/address: '([^']+)'/)![1]
   assert.match(read('../server/index.ts'), new RegExp(address.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), 'alert emails always carry the postal address')
+})
+
+test('audit 23: the consent sentence and every alert email carry the website address (CASL asks for a mailing address plus a phone, email or web address)', () => {
+  const consent = read('../src/lib/legal.ts').match(/EMAIL_CONSENT =\s*'([^']+)'/)![1]
+  assert.match(consent, /6516 Tampa Lane/)
+  assert.match(consent, /junkjunkiesmarket\.online/)
+  assert.match(read('../api/_lib/mail.ts'), /env\.address \? `\\n\$\{env\.name\}, \$\{clean\(env\.address, 200\)\}` : ''\}\$\{env\.site \? `\\n\$\{env\.site\}` : ''\}/)
+  assert.match(read('../server/index.ts'), /delete-account/)
 })

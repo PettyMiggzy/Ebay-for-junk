@@ -37,7 +37,8 @@ export function CustomerDashboard() {
     if (l.adjustment?.status === 'pending' && (l.winner!.status ?? 'hired') === 'hired') attention.push({ key: 'a' + l.id, to: `/my/${l.id}`, icon: 'tag', text: `${l.winner!.haulerName} asked to change the price on "${l.title}" to ${money(l.adjustment.amount)}` })
     const d = scheduledFor(l)
     const t = new Date(now); t.setHours(0, 0, 0, 0)
-    if (d !== null && (d === t.getTime() || d === t.getTime() + 86400000)) attention.push({ key: 'p' + l.id, to: `/my/${l.id}`, icon: 'truck', text: `${l.winner!.haulerName} picks up "${l.title}" ${pickupLabel(l.pickupOn).toLowerCase()}` })
+    const t1 = new Date(t); t1.setDate(t1.getDate() + 1)
+    if (d !== null && (d === t.getTime() || d === t1.getTime())) attention.push({ key: 'p' + l.id, to: `/my/${l.id}`, icon: 'truck', text: `${l.winner!.haulerName} picks up "${l.title}" ${pickupLabel(l.pickupOn).toLowerCase()}` })
   }
 
   const list = tab === 'open' ? open : tab === 'hired' ? hired : past

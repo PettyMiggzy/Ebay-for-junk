@@ -91,7 +91,7 @@ export function render(kind: string, p: Record<string, any>, env: RenderEnv): { 
     case 'adjustment_answer': subject = p.accepted ? `Price change accepted: ${t}` : `Price change declined: ${t}`; body = p.accepted ? `The customer accepted ${money(p.amount_cents)} for "${t}".\n\n${job}` : `The customer declined the new price on "${t}". You can still do the job at the hired price, or drop it with no strike.\n\n${job}`; break
     default: return null
   }
-  const foot = `\n\n--\nYou get this because you turned on email alerts at ${env.name}. ${env.unsub ? `Stop these emails with one tap: ${env.unsub}` : `Turn them off any time: ${env.site}/account`}${env.address ? `\n${env.name}, ${clean(env.address, 200)}` : ''}`
+  const foot = `\n\n--\nYou get this because you turned on email alerts at ${env.name}. ${env.unsub ? `Stop these emails with one tap: ${env.unsub}` : `Turn them off any time: ${env.site}/account`}${env.address ? `\n${env.name}, ${clean(env.address, 200)}` : ''}${env.site ? `\n${env.site}` : ''}`
   return { subject: clean(subject, 150), text: body + foot }
 }
 

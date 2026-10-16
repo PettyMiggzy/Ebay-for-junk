@@ -132,8 +132,11 @@ that disagreed with other sources, so check DigitalOcean's pricing page.
 - **Email.** Fill in `SMTP_HOST`, `SMTP_USER`, `SMTP_PASS` and `MAIL_FROM` in `.env` with any email account that offers SMTP,
   then `docker compose up -d`. Until then, alerts wait in a queue and nothing is sent. The server sends queued mail every 15 seconds,
   retries failures three times, and never emails an address whose alerts were switched off.
-  `MAIL_FOOTER_ADDRESS` puts your mailing address at the bottom of emails. Email-marketing rules differ by country (CAN-SPAM in
-  the US, CASL in Canada) and I did not research them; check what applies before sending anything promotional.
+  `MAIL_FOOTER_ADDRESS` puts your mailing address at the bottom of emails. Alert emails are sent only to people who ticked the unticked consent box, and every one carries the postal address,
+  the website address and a one-tap unsubscribe link (CAN-SPAM in the US; CASL in Canada asks for express consent, the sender's
+  mailing address plus a phone, email or web address, and an unsubscribe that works within 10 business days; per laws-lois.justice.gc.ca,
+  Act E-1.6 s.6, s.10, s.11 and regulation SOR/2012-36). Factual notices about an account (like "paid plans start on <date>") are treated differently from promotions,
+  but I could not confirm the exact exemption wording, so ask a Canadian lawyer before sending anything promotional. `scripts/export-emails.mjs` lists every non-deleted account regardless of consent: use it for account notices only, never for promotions.
 - **Who signed up and where jobs are waiting:** `docker compose exec app node scripts/report.mjs` shows sign-ups with phone
   numbers, haulers and open jobs by state or province, and jobs with no bids after 24 hours, so you can phone the right
   people. `docker compose exec app node scripts/export-emails.mjs --role hauler > haulers.csv` gives you the list for the

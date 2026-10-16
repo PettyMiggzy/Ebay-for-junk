@@ -1175,7 +1175,7 @@ begin
   if digits = '' and em is null then raise exception 'contact_required'; end if;
   if p_metro is null or not (p_metro = any(c.metro_ids)) then raise exception 'unknown_city'; end if;
   if p_yards is not null and not exists (select 1 from jj.dumpster_sizes where account_id = p_company and yards = p_yards) then raise exception 'bad_dumpster'; end if;
-  if p_needed is not null and (p_needed < current_date or p_needed > current_date + 365) then raise exception 'bad_date'; end if;
+  if p_needed is not null and (p_needed < current_date - 1 or p_needed > current_date + 365) then raise exception 'bad_date'; end if;
   if exists (select 1 from jj.dumpster_leads where company_id = p_company and lower(name) = lower(trim(p_name)) and coalesce(phone, '') = digits and coalesce(email, '') = coalesce(em, '') and created_at > now() - interval '24 hours') then raise exception 'duplicate_request'; end if;
   -- limits are per account, not per typed name: 5 requests a day in all, 2 to the same company, and a company gets at most 40 a day
   if (select count(*) from jj.dumpster_leads x where x.account_id = p_account and x.created_at > now() - interval '24 hours') >= 5 then raise exception 'too_many_requests'; end if;
