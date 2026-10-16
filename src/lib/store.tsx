@@ -255,7 +255,7 @@ interface Ctx {
   saveChannel: (ch: 'email' | 'sms', on: boolean, value: string) => void
   logout: () => void
   setRole: (r: Role) => void
-  focusJob: (id: string | null) => void
+  focusJob: (id: string | null) => Promise<void>
   setTier: (t: Tier) => void
   setMetro: (id: string) => void
   setRadius: (mi: number) => void
@@ -268,7 +268,7 @@ interface Ctx {
   reportListing: (id: string, reason: string, note: string) => Res
   completeJob: (id: string, rating: number, review: string) => Res
   reportNoShow: (id: string) => { ok: boolean; error?: string }
-  contestNoShow: (id: string, note: string) => { ok: boolean; error?: string }
+  contestNoShow: (id: string, note: string) => Res
   haulerCancel: (id: string) => { ok: boolean; error?: string }
   requestAdjustment: (id: string, amount: number, note: string) => Res
   answerAdjustment: (id: string, accept: boolean) => { ok: boolean; error?: string }
@@ -344,7 +344,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const sync = useCallback(async () => {
     if (!REMOTE) return
     try {
-      const v = await market.view(jobRef.current)
+      const want = jobRef.current
+      const v = await market.view(want)
+      if (want !== jobRef.current) return   // the person moved to another job page meanwhile: a newer answer is coming, this one lacks the job
       if (!Array.isArray(v.listings)) throw new Error('bad answer')   // a half-received answer must never wipe what is on screen
       dispatch({ t: 'sync', listings: v.listings as Listing[], profile: v.signedIn && v.me ? profileFromServer(v.me, sref.current.profile) : null })
     } catch {
@@ -363,7 +365,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
       /* try again next time */
     }
   }, [])
-  const focusJob = useCallback((id: string | null) => { if (jobRef.current === id) return; jobRef.current = id; if (REMOTE && id) void sync() }, [sync])   // stable, so the page effect that calls it does not re-run every render
+  // one request at a time per action: a second tap while the first is still on its way gets the same answer instead of a second request and a contradicting message
+  const inflight = useRef(new Map<string, Promise<boolean>>())
+  const once = (key: string, make: () => Promise<boolean>): Promise<boolean> => {
+    const have = inflight.current.get(key)
+    if (have) return have
+    const p = make().finally(() => inflight.current.delete(key))
+    inflight.current.set(key, p)
+    return p
+  }
+  const focusJob = useCallback((id: string | null): Promise<void> => { if (jobRef.current === id) return Promise.resolve(); jobRef.current = id; return REMOTE && id ? sync() : Promise.resolve() }, [sync])   // stable, so the page effect that calls it does not re-run every render
   const run = useCallback(
     (p: Promise<unknown>, done?: string): Promise<boolean> =>
       p.then(async () => {
@@ -629,7 +640,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if ((p.reported ?? []).length >= 10) return { ok: false, error: 'You have sent a lot of reports. Try again tomorrow' }
         const mark = () => dispatch({ t: 'profile', patch: { reported: [...new Set([...(p.reported ?? []), id])] } })
         // connected: only counts as reported (and thanks the person) once the server has it, and the form stays open if it did not
-        if (REMOTE) return { ok: true, done: run(market.report(id, reason, note).then(() => mark()), 'Thanks. We will review this listing.') }
+        if (REMOTE) return { ok: true, done: once('report:' + id, () => run(market.report(id, reason, note).then(() => mark()), 'Thanks. We will review this listing.')) }
         mark()
         toast('Thanks. We will review this listing.', 'ok')
         return { ok: true }
@@ -647,7 +658,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (!l.winner || (l.winner.status ?? 'hired') !== 'hired') return { ok: false, error: 'This job is not in the hired state' }
         if (!Number.isInteger(rating) || rating < 1 || rating > 5) return { ok: false, error: 'Rating must be 1 to 5' }
         optimistic({ t: 'complete', id, rating, review: review.trim().slice(0, 500) })
-        if (REMOTE) return { ok: true, done: run(market.outcome(id, { action: 'complete', rating, review: review.trim().slice(0, 500) }), 'Thanks! Your rating was saved') }
+        if (REMOTE) return { ok: true, done: once('rate:' + id, () => run(market.outcome(id, { action: 'complete', rating, review: review.trim().slice(0, 500) }), 'Thanks! Your rating was saved')) }
         toast('Thanks! Your rating was saved', 'ok')
         return { ok: true }
       },
@@ -682,7 +693,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (note.trim().length < 10) return { ok: false, error: 'Explain what changed, in at least 10 characters' }
         if (!Number.isFinite(amount) || amount !== Math.floor(amount) || amount < l.winner.amount + OFFER_MIN_OVER || amount > l.winner.amount * 2) return { ok: false, error: `A price change must be at least ${'$' + OFFER_MIN_OVER} more and at most double the hired price` }
         optimistic({ t: 'adjustReq', id, amount, note: note.trim().slice(0, 500), at: Date.now() })
-        if (REMOTE) return { ok: true, done: run(market.outcome(id, { action: 'adjust_request', amount_cents: Math.round(amount * 100), note: note.trim().slice(0, 500) }), 'Sent. The price only changes if the customer says yes') }
+        if (REMOTE) return { ok: true, done: once('adj:' + id, () => run(market.outcome(id, { action: 'adjust_request', amount_cents: Math.round(amount * 100), note: note.trim().slice(0, 500) }), 'Sent. The price only changes if the customer says yes')) }
         toast('Sent. The price only changes if the customer says yes', 'ok')
         return { ok: true }
       },
@@ -697,8 +708,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       },
       contestNoShow: (id, note) => {
         if (!REMOTE) return { ok: false, error: 'Disputes are sent to the Junk Junkies team once the site is live.' }
-        run(market.outcome(id, { action: 'contest_no_show', note: note.trim().slice(0, 500) }), 'Sent. The Junk Junkies team will look at it')
-        return { ok: true }
+        return { ok: true, done: once('contest:' + id, () => run(market.outcome(id, { action: 'contest_no_show', note: note.trim().slice(0, 500) }), 'Sent. The Junk Junkies team will look at it')) }
       },
       reportCustomerNoShow: (id) => {
         const l = byId(id)
@@ -733,7 +743,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         const prev = l.offers?.find((o) => o.haulerId === p.id)
         if (prev?.status === 'declined' && amount <= prev.amount) return { ok: false, error: 'The customer declined that offer. Offer a higher amount' }
         optimistic({ t: 'offer', id, offer: { id: uid(), haulerId: p.id, haulerName: p.name, rating: 4.7, tier: p.tier, amount, note: note.trim().slice(0, 280), at: Date.now(), status: 'pending' } })
-        if (REMOTE) return { ok: true, done: run(market.offer(id, amount, note.trim().slice(0, 280)), `Offer sent: ${'$' + amount}. The customer will be alerted.`) }   // say it worked only after the server said so
+        if (REMOTE) return { ok: true, done: once('offer:' + id, () => run(market.offer(id, amount, note.trim().slice(0, 280)), `Offer sent: ${'$' + amount}. The customer will be alerted.`)) }   // say it worked only after the server said so
         toast(`Offer sent: ${'$' + amount}. The customer will be alerted.`, 'ok')
         return { ok: true }
       },
@@ -752,7 +762,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (price > l.getItNow * RAISE_MAX_MULT) return { ok: false, error: `The new price cannot be more than ${RAISE_MAX_MULT} times the old one` }
         optimistic({ t: 'raise', id, price, now: Date.now() })
         const msg = `Price raised to ${'$' + price}. Haulers have at least 24 more hours.`
-        if (REMOTE) return { ok: true, done: run(market.raise(id, price), msg) }
+        if (REMOTE) return { ok: true, done: once('raise:' + id, () => run(market.raise(id, price), msg)) }
         toast(msg, 'ok')
         return { ok: true }
       },

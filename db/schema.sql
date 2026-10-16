@@ -366,6 +366,14 @@ create or replace function jj.in_service_area(h jj.accounts, p_lat double precis
 $$;
 
 -- ---------- auction functions (errors are raised as short codes the API maps to messages) ----------
+-- Nobody sits on a pile of hired jobs (a hauler could otherwise claim and release jobs to read customers' contact details): 10 at once, 30 for Crew (the team plan).
+-- Only jobs still ahead count: the pickup day was at most 2 days ago (14 days after hiring for an any-day job). Customers often never tap "done", and that must not lock a hauler out.
+create or replace function jj._hauler_full(p_hauler uuid) returns boolean language sql stable as $$
+  select (select count(*) from jj.awards x join jj.listings lx on lx.id = x.listing_id
+           where x.hauler_id = p_hauler and x.status = 'hired' and coalesce(lx.pickup_on + 2, (x.at + interval '14 days')::date) >= current_date)
+         >= (case when (select tier from jj.accounts where id = p_hauler) = 'crew' then 30 else 10 end)
+$$;
+
 create or replace function jj._bid_gate(l jj.listings, h jj.accounts) returns void language plpgsql as $$
 declare m jj.metros; lm jj.metros;
 begin
@@ -374,9 +382,7 @@ begin
   if l.owner_id = h.id then raise exception 'own_listing'; end if;
   if h.deleted_at is not null then raise exception 'account_not_found'; end if;
   if h.strikes >= 3 then raise exception 'suspended'; end if;
-  -- nobody sits on a pile of hired jobs (a hauler could otherwise claim and release jobs to read customers' contact details): 10 at once, 30 for Crew (the team plan).
-  -- Only jobs still ahead count: the pickup day was at most 2 days ago (14 days after hiring for an any-day job). Customers often never tap "done", and that must not lock a hauler out.
-  if (select count(*) from jj.awards x join jj.listings lx on lx.id = x.listing_id where x.hauler_id = h.id and x.status = 'hired' and coalesce(lx.pickup_on + 2, (x.at + interval '14 days')::date) >= current_date) >= (case when h.tier = 'crew' then 30 else 10 end) then raise exception 'too_many_jobs'; end if;
+  if jj._hauler_full(h.id) then raise exception 'too_many_jobs'; end if;   -- (also checked when a customer accepts a bid or offer, and when a bid wins by default)
   if exists (select 1 from jj.listing_blocks where listing_id = l.id and account_id = h.id) then raise exception 'blocked_from_job'; end if;
   if exists (select 1 from jj.user_blocks where (blocker_id = l.owner_id and blocked_id = h.id) or (blocker_id = h.id and blocked_id = l.owner_id)) then raise exception 'user_blocked'; end if;
   if jj.tier_rank(jj.effective_tier(h.tier)) < 1 then raise exception 'subscription_required'; end if;
@@ -504,6 +510,7 @@ begin
   if not found then raise exception 'bid_not_found'; end if;
   if exists (select 1 from jj.user_blocks where blocker_id = b.hauler_id and blocked_id = l.owner_id) then raise exception 'user_blocked'; end if;   -- a hauler who blocked this customer cannot be handed their details
   if exists (select 1 from jj.accounts where id = b.hauler_id and (strikes >= 3 or deleted_at is not null)) then raise exception 'suspended'; end if;   -- suspended after bidding: cannot win
+  if jj._hauler_full(b.hauler_id) then raise exception 'hauler_busy'; end if;   -- bids placed before the limit was reached cannot get around it
   insert into jj.awards (listing_id, hauler_id, amount_cents, via) values (l.id, b.hauler_id, b.amount_cents, 'accepted')
     returning * into a;
   update jj.listings set status = 'awarded' where id = l.id;
@@ -540,6 +547,7 @@ begin
     -- a hauler the customer blocked, or who blocked the customer, cannot win by default (the customer can still choose any bid themselves)
     select * into w from jj.bids b where b.listing_id = r.id and not r.hidden
        and not exists (select 1 from jj.accounts ac where ac.id = b.hauler_id and (ac.strikes >= 3 or ac.deleted_at is not null))
+       and not jj._hauler_full(b.hauler_id)
        and not exists (select 1 from jj.user_blocks ub where (ub.blocker_id = r.owner_id and ub.blocked_id = b.hauler_id) or (ub.blocker_id = b.hauler_id and ub.blocked_id = r.owner_id))
      order by b.amount_cents asc, b.created_at asc limit 1;
     if found then
@@ -599,6 +607,7 @@ begin
   if not found then raise exception 'offer_not_found'; end if;
   if exists (select 1 from jj.user_blocks where blocker_id = o.hauler_id and blocked_id = l.owner_id) then raise exception 'user_blocked'; end if;
   if exists (select 1 from jj.accounts where id = o.hauler_id and (strikes >= 3 or deleted_at is not null)) then raise exception 'suspended'; end if;
+  if jj._hauler_full(o.hauler_id) then raise exception 'hauler_busy'; end if;
   insert into jj.awards (listing_id, hauler_id, amount_cents, via) values (l.id, o.hauler_id, o.amount_cents, 'offer') returning * into a;
   update jj.listings set status = 'awarded' where id = l.id;
   update jj.offers set status = case when id = o.id then 'accepted' else 'lapsed' end where listing_id = l.id and status = 'pending';

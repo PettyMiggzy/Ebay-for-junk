@@ -13,7 +13,7 @@ const useConfig = (c: any) => setLaunch(c.launchFree === true, c.subscriptionsSt
 
 async function start() {
   if (REMOTE) {
-    const asking = fetch('/api/config').then((r) => r.json())
+    const asking = fetch('/api/config').then(async (r) => { const c = await r.json(); if (!r.ok || typeof c?.launchFree !== 'boolean') throw new Error('bad config'); return c })   // an error page or empty answer is not the setting
     try {
       useConfig(await Promise.race([asking, new Promise<never>((_, no) => setTimeout(() => no(new Error('slow')), 1500))]))
     } catch {

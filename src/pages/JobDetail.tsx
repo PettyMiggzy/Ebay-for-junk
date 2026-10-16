@@ -19,7 +19,13 @@ export default function JobDetail() {
   const [sp, setSp] = useSearchParams()
   const { state, profile, now, distance, gate, placeBid, buyNow, makeOffer, setRole, reportListing, focusJob } = useApp()
   const l = state.listings.find((x) => x.id === id)
-  useEffect(() => { focusJob(id ?? null); return () => focusJob(null) }, [id, focusJob])   // ask the server for this job even if the open list is long
+  const [asked, setAsked] = useState(!REMOTE)
+  useEffect(() => {   // ask the server for this job even if the open list is long, and say "loading" (not "not open") until it has answered
+    setAsked(!REMOTE)
+    let live = true
+    void focusJob(id ?? null).then(() => { if (live) setAsked(true) })
+    return () => { live = false; void focusJob(null) }
+  }, [id, focusJob])
   const [amt, setAmt] = useState('')
   const [err, setErr] = useState('')
   const [buy, setBuy] = useState(false)
@@ -41,6 +47,7 @@ export default function JobDetail() {
     }
   }, [sp, setSp])
 
+  if (!l && !asked) return <div className="card empty"><p className="dim">Loading…</p></div>
   if (!l) return <div className="card empty"><h3 className="stencil">This job is not open for bids</h3><p className="dim">It may have ended, been hired, or been taken down.</p><Link to="/jobs" className="btn">Back to browse</Link></div>
   const g = gate(l, now)
   const price = currentPrice(l)

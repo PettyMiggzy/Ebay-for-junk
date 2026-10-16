@@ -104,7 +104,7 @@ export function CustomerHiredPanel({ l }: { l: Listing }) {
         <p>This goes to the Junk Junkies team. Nothing changes until a person has looked at it, and we may email you.</p>
         <label className="stack"><span className="dim sm">What happened (optional)</span><textarea value={contestNote} maxLength={500} rows={4} onChange={(e) => setContestNote(e.target.value)} /></label>
         {err && <div className="err" role="alert">{err}</div>}
-        <div className="row gap"><button className="btn" onClick={() => { const r = contestNoShow(l.id, contestNote); if (r.ok) setContest(false); else setErr(r.error ?? '') }}>Send</button><button className="btn ghost" onClick={() => setContest(false)}>Close</button></div>
+        <div className="row gap"><button className="btn" onClick={() => { const r = contestNoShow(l.id, contestNote); if (!r.ok) setErr(r.error ?? ''); else if (r.done) { setErr(''); void r.done.then((ok) => { if (ok) setContest(false) }) } else setContest(false) }}>Send</button><button className="btn ghost" onClick={() => setContest(false)}>Close</button></div>
       </Modal>
       <Modal open={rate} onClose={() => setRate(false)} title="Rate your hauler"><Rate l={l} onDone={() => setRate(false)} /></Modal>
       <Modal open={noShow} onClose={() => setNoShow(false)} title="Report a no-show?">

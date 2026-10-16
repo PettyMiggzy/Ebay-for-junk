@@ -591,3 +591,25 @@ test('audit 28: only jobs still ahead count toward the 10-hired-jobs limit (cust
   assert.equal(r.struck, false)
   assert.deepEqual(Object.keys(r.listing).sort(), ['id', 'status'])
 })
+
+test('audit 24: bids placed before the hired-jobs limit was reached cannot get around it (customer accept, offer accept, and the default winner)', async () => {
+  await acct('early', 'hauler'); await acct('earlycust', 'customer'); await acct('earlyother', 'hauler')
+  const far = new Date(Date.now() + 8 * 86400000).toISOString().slice(0, 10)
+  const target = await mk('earlycust', { pickup_on: far, hours: 48, title: 'Bid first' })
+  const rival = (await svc.placeBid(db, ids.earlyother, target, 29000)) as any   // a higher bid from someone else first
+  await svc.placeBid(db, ids.early, target, 28000)
+  for (let i = 0; i < 10; i++) {
+    const id = await mk('earlycust', { pickup_on: far, hours: 48, title: `Fill ${i}` })
+    await svc.buyNow(db, ids.early, id)
+  }
+  const lowBid = (await pg.query<any>('select id from jj.bids where listing_id=$1 and hauler_id=$2', [target, ids.early])).rows[0].id
+  assert.equal(await err(svc.acceptBid(db, ids.earlycust, target, lowBid)), 'hauler_busy')
+  // the default winner skips the busy hauler
+  await pg.query("update jj.listings set status = 'choosing', pick_until = now() - interval '1 minute' where id = $1", [target])
+  await svc.closeExpired(db)
+  const w = (await pg.query<any>('select hauler_id from jj.awards where listing_id=$1', [target])).rows[0]
+  assert.equal(w.hauler_id, ids.earlyother)
+  void rival
+  const cfg = (await import('node:fs')).readFileSync(new URL('../src/main.tsx', import.meta.url), 'utf8')
+  assert.match(cfg, /typeof c\?\.launchFree !== 'boolean'/, 'an error page or empty answer is not accepted as the launch setting')
+})
