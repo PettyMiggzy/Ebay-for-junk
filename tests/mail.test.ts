@@ -179,3 +179,10 @@ test('a daily email limit keeps room for sign-up emails: job alerts stop first, 
     assert.equal((await row(old)).status, 'failed', 'a job alert that old is dropped')
   } finally { delete process.env.MAIL_DAILY_LIMIT }
 })
+
+test('replies to every email go to the owner\'s support inbox (SUPPORT_EMAIL), and a bad value is ignored', () => {
+  const base = { SMTP_HOST: 'smtp.example.com', MAIL_FROM: 'Junk Junkies <alerts@example.com>' }
+  assert.equal(mailConfig({ ...base, SUPPORT_EMAIL: 'support@example.com' } as any)?.replyTo, 'support@example.com')
+  for (const bad of ['', 'not an email', 'a@b.com, c@d.com', 'x@y.com\r\nBcc: evil@z.com', '<a@b.com>']) assert.equal(mailConfig({ ...base, SUPPORT_EMAIL: bad } as any)?.replyTo, undefined, JSON.stringify(bad))
+  assert.equal(mailConfig(base as any)?.replyTo, undefined)
+})

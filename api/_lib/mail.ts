@@ -10,20 +10,20 @@
 import nodemailer from 'nodemailer'
 import type { Db } from './db.js'
 
-export interface MailConfig { host: string; port: number; secure: boolean; user?: string; pass?: string; from: string }
+export interface MailConfig { host: string; port: number; secure: boolean; user?: string; pass?: string; from: string; /** where replies go: the owner's support inbox, so people only ever write to one address */ replyTo?: string }
 export interface Outgoing { to: string; subject: string; text: string; html?: string; headers?: Record<string, string> }
 
 export function mailConfig(env: NodeJS.ProcessEnv = process.env): MailConfig | null {
   if (!env.SMTP_HOST || !env.MAIL_FROM) return null
   const port = Number(env.SMTP_PORT ?? 587)
   // 465 and 2465 start encrypted; 587, 2525 and 2587 start plain and upgrade with STARTTLS
-  return { host: env.SMTP_HOST, port, secure: env.SMTP_SECURE === '1' || port === 465 || port === 2465, user: env.SMTP_USER || undefined, pass: env.SMTP_PASS || undefined, from: env.MAIL_FROM }
+  return { host: env.SMTP_HOST, port, secure: env.SMTP_SECURE === '1' || port === 465 || port === 2465, user: env.SMTP_USER || undefined, pass: env.SMTP_PASS || undefined, from: env.MAIL_FROM, replyTo: /^[^\s@<>",;]+@[^\s@<>",;]+\.[^\s@<>",;]+$/.test(env.SUPPORT_EMAIL ?? '') ? env.SUPPORT_EMAIL : undefined }
 }
 
 export function makeSender(c: MailConfig): (m: Outgoing) => Promise<void> {
   const t = nodemailer.createTransport({ host: c.host, port: c.port, secure: c.secure, auth: c.user ? { user: c.user, pass: c.pass } : undefined, connectionTimeout: 15000, socketTimeout: 30000 })
   return async (m) => {
-    await t.sendMail({ from: c.from, to: m.to, subject: m.subject, text: m.text, html: m.html, headers: m.headers })
+    await t.sendMail({ from: c.from, replyTo: c.replyTo, to: m.to, subject: m.subject, text: m.text, html: m.html, headers: m.headers })
   }
 }
 
