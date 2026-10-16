@@ -52,6 +52,9 @@ try {
 
   line('Email queue')
   console.table(await q("select status, count(*)::int as n from jj.notification_queue where channel='email' group by status order by status"))
+  line('Account emails (confirm your email, password reset). If "failed" is not zero, sign-up emails are not arriving: check the mail settings.')
+  console.table(await q("select status, count(*)::int as n from jj.system_mail group by status order by status"))
+  console.table(await q("select left(coalesce(last_error, ''), 120) as latest_error, count(*)::int as n from jj.system_mail where last_error is not null group by 1 order by n desc limit 5"))
 } finally {
   await c.end()
 }

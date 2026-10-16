@@ -14,9 +14,15 @@ export async function clientView(db: Db, me: string | null) {
   await closeExpired(db)
   const ids = (
     await db.query<{ id: string }>(
-      `(select l0.id from jj.listings l0 where l0.status = 'open' and not l0.hidden
-          and ($1::uuid is null or not exists (select 1 from jj.user_blocks ub where (ub.blocker_id = $1 and ub.blocked_id = l0.owner_id) or (ub.blocker_id = l0.owner_id and ub.blocked_id = $1)))
-          order by l0.ends_at limit 150)
+      `with ok as (
+          select l0.id, l0.created_at, l0.ends_at, m0.region, m0.country from jj.listings l0 join jj.metros m0 on m0.id = l0.metro_id
+           where l0.status = 'open' and not l0.hidden
+             and ($1::uuid is null or not exists (select 1 from jj.user_blocks ub where (ub.blocker_id = $1 and ub.blocked_id = l0.owner_id) or (ub.blocker_id = l0.owner_id and ub.blocked_id = $1)))),
+        home as (select hm.region, hm.country from jj.accounts ha join jj.metros hm on hm.id = ha.metro_id where ha.id = $1::uuid)
+       -- the viewer's own state or province first (a hauler works in one), plus the newest jobs anywhere, plus the ones ending soonest: so a busy country never hides the newest jobs
+       (select id from ok where (region, country) in (select region, country from home) order by ends_at limit 300)
+       union (select id from ok order by created_at desc limit 150)
+       union (select id from ok order by ends_at limit 150)
        union
        (select l.id from jj.listings l where $1::uuid is not null and (
           l.owner_id = $1

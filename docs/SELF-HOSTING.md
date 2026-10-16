@@ -79,7 +79,7 @@ Brevo's own docs list 587 and 2525 for plain SMTP and say 2525 is the usual fall
    (`_dmarc` TXT `v=DMARC1; p=none`). Create an **SMTP key** (not an API key).
 2. In `/opt/junkjunkies/.env` set: `SMTP_HOST=smtp-relay.brevo.com`, `SMTP_PORT=2525`, `SMTP_USER=` (the login Brevo shows),
    `SMTP_PASS=` (the SMTP key), `MAIL_FROM="Junk Junkies <alerts@your-domain>"`, `MAIL_FOOTER_ADDRESS=` (your mailing address; alert emails must carry one).
-3. `docker compose up -d`, then `docker compose logs --tail 20 app` should say `email sending is on`.
+3. `docker compose up -d`, then `docker compose logs --tail 20 app` should say `email sending is on`. That line only means the settings were read, not that they work: sign up with your own email address and check the confirm-your-email message arrives within a minute. If it does not, run `docker compose logs --tail 50 app | grep failed` (it names the reason, for example a wrong mail password) and `docker compose exec app node scripts/report.mjs` (the Account emails section counts failures). Until it works, new people cannot post or bid.
 4. From then on, new accounts must confirm their email before posting or bidding. Accounts made before this was on see a banner with "Send it again".
 Free option, Resend (https://resend.com/docs/send-with-smtp): `SMTP_HOST=smtp.resend.com`, `SMTP_PORT=2587`, `SMTP_USER=resend`, `SMTP_PASS=` your Resend API key, and
 `MAIL_FROM` on a domain you verified in Resend (it gives you DNS records to add). Resend's SMTP ports include 2465 and 2587, which are not on DigitalOcean's blocked list.

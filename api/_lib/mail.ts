@@ -142,6 +142,7 @@ export async function drainOnce(db: Db, send: (m: Outgoing) => Promise<void>, en
       r.sent++
     } catch (e) {
       const reason = (e instanceof Error ? e.message : String(e)).slice(0, 300)
+      console.error('alert email failed:', reason)   // no address or body is logged, so a wrong mail password shows up in the logs
       const giveUp = row.attempts >= 3
       await db.query("update jj.notification_queue set status = $2, last_error = $3, next_try = now() + make_interval(mins => $4) where id = $1", [row.id, giveUp ? 'failed' : 'pending', reason, row.attempts * 2])
       giveUp ? r.failed++ : r.retry++
@@ -167,6 +168,7 @@ export async function drainSystemMail(db: Db, send: (m: Outgoing) => Promise<voi
       r.sent++
     } catch (e) {
       const reason = (e instanceof Error ? e.message : String(e)).slice(0, 300)
+      console.error('account email failed:', reason)
       const giveUp = row.attempts >= 3
       await db.query("update jj.system_mail set status = $2, last_error = $3, next_try = now() + make_interval(mins => $4), body = case when $2 = 'failed' then null else body end where id = $1", [row.id, giveUp ? 'failed' : 'pending', reason, row.attempts * 5])
       giveUp ? r.failed++ : r.retry++

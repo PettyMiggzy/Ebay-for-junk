@@ -468,3 +468,20 @@ test('audit 21: the phone-app plugin object is never returned or awaited bare (i
   const store = readFileSync(new URL('../src/lib/store.tsx', import.meta.url), 'utf8')
   assert.match(store, /withLimit\(disablePush\(\), \d+\)\.catch\(\(\) => undefined\)[^\n]*\.then\(\(\) => auth\.logout\(\)\)/, 'logout happens even if the phone never answers')
 })
+
+test('audit 24: with more than 150 jobs open across the country, the newest jobs and the hauler\'s own state are still in the view', async () => {
+  await pg.query("update jj.listings set status = 'expired' where status = 'open'")
+  await acct('vhaul', 'hauler', 'free', 'ind')
+  // 160 jobs in Texas that end early, then one fresh Indiana job that ends last
+  for (let i = 0; i < 160; i++) {
+    await acct(`txc${i}`, 'customer', 'free', 'dal')
+    const l = (await svc.createListing(db, ids[`txc${i}`], { ...base, title: `Texas job ${i}`, metro_id: 'dal', hours: 2 })) as any
+    void l
+  }
+  await acct('incust', 'customer', 'free', 'ind')
+  const fresh = (await svc.createListing(db, ids.incust, { ...base, title: 'Fresh Indiana job', metro_id: 'ind', hours: 48 })) as any
+  const seen = async (me: string | null) => ((await clientView(db, me)) as any).listings.some((x: any) => x.id === fresh.id)
+  assert.equal(await seen(ids.vhaul), true, 'the hauler in that state sees it')
+  assert.equal(await seen(null), true, 'a visitor sees the newest jobs too')
+  assert.equal(((await clientView(db, null)) as any).listings.length <= 300, true, 'the answer stays bounded')
+})
