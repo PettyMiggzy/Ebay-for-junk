@@ -458,3 +458,13 @@ test('audit 22: the screen computes the same lowest-bid floor as the database fo
   const rows = (await pg.query<any>("select p, greatest(2500, round(p * 100 * 0.35 / 500.0)::int * 500) / 100 as f from generate_series(50, 3000) p")).rows
   for (const r of rows) assert.equal(floorFor(Number(r.p)), Number(r.f), `$${r.p}`)
 })
+
+test('audit 21: the phone-app plugin object is never returned or awaited bare (it answers "then", so the promise would hang and freeze sign-out), and sign-out never waits long for it', async () => {
+  const { readFileSync } = await import('node:fs')
+  const push = readFileSync(new URL('../src/lib/push.ts', import.meta.url), 'utf8')
+  const fn = push.match(/const plugin = async \(\) => \{[\s\S]*?\n\}\n/)![0]
+  assert.match(fn, /return \{\s*checkPermissions:/, 'only a plain wrapper object leaves the function')
+  assert.doesNotMatch(push, /=> \(await import\('@capacitor-firebase\/messaging'\)\)\.FirebaseMessaging\s*$/m)
+  const store = readFileSync(new URL('../src/lib/store.tsx', import.meta.url), 'utf8')
+  assert.match(store, /withLimit\(disablePush\(\), \d+\)\.catch\(\(\) => undefined\)[^\n]*\.then\(\(\) => auth\.logout\(\)\)/, 'logout happens even if the phone never answers')
+})

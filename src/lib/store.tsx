@@ -7,7 +7,7 @@ import { miles, uid } from './util'
 import { LEGAL_VERSION } from './legal'
 import { haulerFromServer, setRemoteHaulers } from './directory'
 import { IS_NATIVE_APP, LAUNCH_FREE } from './launch'
-import { disablePush, pushAvailable } from './push'
+import { disablePush, pushAvailable, withLimit } from './push'
 
 const KEY = 'jj_state_v2'
 
@@ -551,7 +551,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       logout: () => {
         dispatch({ t: 'logout' })
         // stop this phone getting the next person's alerts, then sign out
-        if (REMOTE) run((pushAvailable() ? disablePush().catch(() => undefined) : Promise.resolve()).then(() => auth.logout()))
+        if (REMOTE) run((pushAvailable() ? withLimit(disablePush(), 6000).catch(() => undefined) : Promise.resolve()).then(() => auth.logout()))
       },
       setRole: (role) => {
         const p = sref.current.profile!

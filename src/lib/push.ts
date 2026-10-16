@@ -1,4 +1,5 @@
 import { Capacitor } from '@capacitor/core'
+import type { NotificationActionPerformedListener } from '@capacitor-firebase/messaging'
 import { REMOTE } from './api'
 import { IS_NATIVE_APP } from './launch'
 
@@ -10,13 +11,30 @@ const api = async (method: 'POST' | 'DELETE', body: unknown) => {
   const res = await fetch('/api/me/push', { method, credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
   if (!res.ok) throw new Error('Could not turn notifications on. Try again.')
 }
-const plugin = async () => (await import('@capacitor-firebase/messaging')).FirebaseMessaging
+/**
+ * The plugin object Capacitor hands out answers EVERY property, including `then`, so returning it from an async function (or awaiting it)
+ * makes JavaScript call plugin.then() as if it were a native method, and the promise never settles. That would freeze sign-out and the
+ * notification card inside the phone apps. So only a plain wrapper with named methods leaves this function.
+ */
+const plugin = async () => {
+  const fm = (await import('@capacitor-firebase/messaging')).FirebaseMessaging
+  return {
+    checkPermissions: () => fm.checkPermissions(),
+    requestPermissions: () => fm.requestPermissions(),
+    getToken: () => fm.getToken(),
+    deleteToken: () => fm.deleteToken(),
+    addListener: (event: 'notificationActionPerformed', cb: NotificationActionPerformedListener) => fm.addListener(event, cb),
+  }
+}
+
+/** Never wait longer than this for the phone's notification system: signing out must always work. */
+export const withLimit = <T,>(p: Promise<T>, ms = 4000): Promise<T> => new Promise<T>((resolve, reject) => { const t = setTimeout(() => reject(new Error('timed out')), ms); p.then((v) => { clearTimeout(t); resolve(v) }, (e) => { clearTimeout(t); reject(e) }) })
 
 export const pushAvailable = () => IS_NATIVE_APP && REMOTE
 
 export async function pushStatus(): Promise<'on' | 'off' | 'denied'> {
   if (!pushAvailable()) return 'off'
-  const { receive } = await (await plugin()).checkPermissions()
+  const { receive } = await withLimit((await plugin()).checkPermissions())
   return receive === 'granted' ? 'on' : receive === 'denied' ? 'denied' : 'off'
 }
 

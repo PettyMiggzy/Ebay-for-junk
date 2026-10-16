@@ -81,7 +81,7 @@ function VerifyBanner() {
       setBusy(false)
     }
   }
-  return <div className="pbar" role="status"><span>Confirm your email to post or bid. We sent you a link.</span> <button className="linkish" onClick={send} disabled={busy}>Send it again</button></div>
+  return <div className="pbar" role="status"><div className="wrap-in"><span>Confirm your email to post or bid. We sent you a link.</span> <button className="linkish" onClick={send} disabled={busy} style={{ minHeight: 44 }}>Send it again</button></div></div>
 }
 
 function PreviewBar() {
