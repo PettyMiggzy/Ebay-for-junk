@@ -24,6 +24,8 @@ let subStatus = 'ACTIVE'
 let existingSubs: any[] = []   // what Square would list for the customer (a subscription whose creation answer was lost)
 let invoices: any[] = []
 let hang = false
+let cancelFails = false
+const subLookup: Record<string, any> = {}   // what Square would say about one subscription
 
 before(async () => {
   ;({ pg, db } = await freshDb())
@@ -49,7 +51,8 @@ before(async () => {
     if (u.endsWith('/v2/invoices/search')) return ok({ invoices })
     if (hang && u.endsWith('/v2/subscriptions')) { assert.ok(init.signal instanceof AbortSignal, 'every Square call has a time limit'); return new Promise((_, rej) => setTimeout(() => rej(new DOMException('timed out', 'TimeoutError')), 20)) }
     if (u.endsWith('/v2/subscriptions')) return ok({ subscription: { id: `SUB_${++n}`, status: subStatus } })
-    if (/\/v2\/subscriptions\/[^/]+\/cancel$/.test(u)) return ok({ subscription: { status: 'ACTIVE' } })
+    if (/\/v2\/subscriptions\/[^/]+\/cancel$/.test(u)) return cancelFails ? new Response('{}', { status: 500 }) : ok({ subscription: { status: 'ACTIVE' } })
+    if (/\/v2\/subscriptions\/[^/]+$/.test(u) && init?.method === 'GET') return subLookup[u.split('/').pop()!] ? ok({ subscription: subLookup[u.split('/').pop()!] }) : new Response('{}', { status: 404 })
     if (/\/v2\/subscriptions\/[^/]+$/.test(u) && init?.method === 'PUT') return ok({ subscription: {} })
     return new Response('{}', { status: 404 })
   }) as any)
@@ -290,4 +293,31 @@ test('a subscription already being cancelled is never taken over, and a deleted 
     const row = (await pg.query<any>('select stripe_subscription_id s, stripe_customer_id c from jj.subscriptions where account_id=$1', [ids.again])).rows[0]
     assert.match(await handleSquareEvent(db, ev('subscription.updated', { id: row.s, customer_id: row.c, status: 'ACTIVE' })), /account deleted/)
   } finally { existingSubs = []; invoices = []; await open(false) }
+})
+
+test('if Square cannot be told to stop billing, the plan is NOT marked ended (the next sweep tries again); already-cancelling is fine', async () => {
+  await open(true)
+  try {
+    await acct('stuck', 'hauler')
+    await pg.query('update jj.accounts set email_verified_at = now() where id = $1', [ids.stuck])
+    await subscribe(db, ids.stuck, 'hauler', 'cnon:stuck-card-nonce')
+    const { s } = (await pg.query<any>('select stripe_subscription_id s from jj.subscriptions where account_id=$1', [ids.stuck])).rows[0]
+    invoices = [{ id: 'I', subscription_id: s, status: 'UNPAID', payment_requests: [{ due_date: new Date(Date.now() - 10 * 86_400_000).toISOString().slice(0, 10) }] }]
+    cancelFails = true
+    assert.equal((await endUnpaidPlans(db)).ended, 0, 'cancel failed: not ended')
+    assert.equal(await tier('stuck'), 'hauler')
+    assert.equal((await pg.query<any>('select status from jj.subscriptions where account_id=$1', [ids.stuck])).rows[0].status, 'active')
+    assert.match(await err(cancelSubscription(db, ids.stuck)), /payment service had a problem/, 'a failed cancel is shown to the person, not hidden')
+    cancelFails = false
+    assert.equal((await endUnpaidPlans(db)).ended, 1, 'Square back: the next sweep ends it')
+    assert.equal(await tier('stuck'), 'free')
+    // a subscription that is already being cancelled needs no second cancel (so deleting an account after pressing Cancel works)
+    await acct('twice', 'hauler')
+    await pg.query('update jj.accounts set email_verified_at = now() where id = $1', [ids.twice])
+    await subscribe(db, ids.twice, 'hauler', 'cnon:twice-card-nonce')
+    const t = (await pg.query<any>('select stripe_subscription_id s from jj.subscriptions where account_id=$1', [ids.twice])).rows[0].s
+    subLookup[t] = { id: t, status: 'ACTIVE', canceled_date: '2030-02-01' }
+    cancelFails = true   // a second cancel would fail
+    assert.deepEqual(await cancelSubscription(db, ids.twice), { ok: true })
+  } finally { cancelFails = false; invoices = []; await open(false) }
 })

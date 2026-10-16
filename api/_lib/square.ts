@@ -162,10 +162,18 @@ export async function subscribe(db: Db, accountId: string, plan: unknown, source
   await db.query("update jj.subscriptions set provider = 'square' where account_id = $1", [accountId])
   if (typeof r === 'string' && r.startsWith('ignored')) {
     // a second sign-up raced the first (two taps, two tabs): the account already has a plan, so stop the extra subscription instead of billing it
-    await square(`/v2/subscriptions/${encodeURIComponent(s.subscription.id)}/cancel`, 'POST', {}).catch(() => undefined)
+    await stopSubscription(s.subscription.id).catch((e) => console.error('SQUARE EXTRA SUBSCRIPTION NOT CANCELLED, cancel it by hand in the Square dashboard:', s.subscription!.id, e instanceof Error ? e.message : e))
     throw new ApiError(409, 'already_subscribed', 'You already have a plan. Cancel it first to pick another.')
   }
   return { plan, status }
+}
+
+/** Make sure Square will stop billing a subscription. Already cancelling (canceled_date set) or no longer running counts as done; a failure to cancel is thrown, never swallowed. */
+async function stopSubscription(id: string): Promise<void> {
+  const cur = await square<{ subscription?: { status?: string; canceled_date?: string } }>(`/v2/subscriptions/${encodeURIComponent(id)}`, 'GET').catch(() => null)
+  const sub = cur?.subscription
+  if (sub && (sub.canceled_date || (sub.status && !['ACTIVE', 'PENDING', 'PAUSED'].includes(sub.status)))) return
+  await square(`/v2/subscriptions/${encodeURIComponent(id)}/cancel`, 'POST', {})
 }
 
 async function mySub(db: Db, accountId: string) {
@@ -177,7 +185,7 @@ async function mySub(db: Db, accountId: string) {
 /** Cancel at the end of the paid month. The plan stays until Square reports the subscription has ended. */
 export async function cancelSubscription(db: Db, accountId: string): Promise<{ ok: true }> {
   const s = await mySub(db, accountId)
-  await square(`/v2/subscriptions/${encodeURIComponent(s.stripe_subscription_id)}/cancel`, 'POST', {})
+  await stopSubscription(s.stripe_subscription_id)
   return { ok: true }
 }
 
@@ -264,7 +272,7 @@ export async function endUnpaidPlans(db: Db, now = new Date()): Promise<{ checke
         if (!cursor) break
       }
       if (!overdue) continue
-      await square(`/v2/subscriptions/${encodeURIComponent(r.stripe_subscription_id)}/cancel`, 'POST', {}).catch(() => undefined)
+      await stopSubscription(r.stripe_subscription_id)   // if Square cannot be told, the plan is left as it is and the next sweep tries again: never "ended" here while Square keeps billing
       await db.query('select jj.apply_subscription($1,$2,$3,$4,$5,$6,$7)', [r.account_id, r.tier, 'unpaid', r.stripe_customer_id, r.stripe_subscription_id, null, 0])
       await db.query("update jj.subscriptions set provider = 'square' where account_id = $1", [r.account_id])
       ended++
