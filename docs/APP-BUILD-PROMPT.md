@@ -54,6 +54,16 @@ Make 3 or 4 options, show them to the owner, let the owner pick. Then replace th
 ## Step 4: screenshots
 Use the live site (or the owner's test accounts) on a phone-size screen with a few real-looking jobs. Show: browse jobs, a job with bids, post a job, a hauler bidding. No personal data. No other company's logos or trademarks. No payment screens. Keep it honest: do not show features that do not exist.
 
+## Step 5: phone-only features (the owner likes the idea; build after the base apps work, and tell the owner each one in plain words before you start)
+These make the app more than "the website in a frame" (Apple guideline 4.2). Do them one at a time, only for the native apps (`IS_NATIVE_APP`), using official `@capacitor/*` plugins, and add a test in `tests/redteam.test.ts` for each rule you add. The app loads the live website, so web code changes reach everybody the moment the owner deploys (`bash deploy/update.sh`): gate them behind `IS_NATIVE_APP` so website visitors see no change. A new native plugin needs an app rebuild.
+1. **Share a job** with the phone's own share sheet (`@capacitor/share`) from the job page.
+2. **Take a photo or pick from the library** when posting a job (`@capacitor/camera`), feeding the existing photo upload.
+3. Notification taps already open the right page (built). Check it works from a cold start.
+Never add anything about prices or paying (see Rule 2).
+
+## About paying for plans (do not change this without the owner's yes)
+The owner's rule: nobody pays inside the apps (the stores take a cut). Plans are bought on the website. Do **not** add "go to our website to pay" text, buttons or links inside the apps yet. Reasons, from the official pages: Apple's guideline 3.1.1(a) says apps in storefronts other than the United States may not include buttons, external links or calls to action that direct customers to other purchase methods (the United States storefront is the exception), and the app serves Canada too; Google has a US-only external links program with a fee situation that was still unsettled in 2026 (check Google's page). The flag `VITE_NATIVE_PAY_LINK` in `src/lib/launch.ts` exists but is OFF. Billing is closed during the free launch, so none of this is needed today. Re-check both stores' current rules when the owner opens billing.
+
 ## When something fails
 Say plainly what failed, what you tried, and what you need from the owner. Never work around a rule above. Never say something is done unless you saw it work. At the end give the owner a short list: **verified on a real device**, **verified only in an emulator**, **not verified**.
 
