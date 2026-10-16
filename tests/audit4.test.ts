@@ -636,7 +636,7 @@ test('audit 29: banned words are refused on public text (whole words only, owner
   assert.equal((await pg.query<any>('select jj.delete_blocked_by_jobs($1) b', [ids.stale])).rows[0].b, false, 'a job 60 days past does not')
   assert.equal((await pg.query<any>('select jj.delete_blocked_by_jobs($1) b', [ids.stalecust])).rows[0].b, false)
   const schema = readFileSync(new URL('../db/schema.sql', import.meta.url), 'utf8')
-  assert.match(schema.slice(schema.indexOf('function jj._hauler_full')), /^[\s\S]{0,200}language plpgsql[\s\S]{0,120}pg_advisory_xact_lock\(hashtext\('hauler-jobs:'/, 'many parallel requests are counted one after another')
+  assert.match(schema.slice(schema.indexOf('function jj._hauler_full')), /^[\s\S]{0,200}language plpgsql[\s\S]{0,120}pg_advisory_xact_lock\(hashtext\('hauler-jobs'\)\)/, 'many parallel requests are counted one after another, under ONE shared lock (per-hauler locks deadlocked)')
   const chat = readFileSync(new URL('../src/components/ChatWidget.tsx', import.meta.url), 'utf8')
   assert.match(chat, /I agree, start chat/)
   assert.match(chat, /\{!agreed \? \(/, 'the message box only appears after the person agreed')

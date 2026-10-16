@@ -1,5 +1,5 @@
 import type { Db } from './db.js'
-import { closeExpired } from './service.js'
+import { sweepQuietly } from './service.js'
 
 /**
  * Everything the website screens need in ONE call, already in the shape the React app uses (dollars, milliseconds).
@@ -11,7 +11,7 @@ const ms = (d: Date | string | null) => (d ? new Date(d).getTime() : undefined)
 const dollars = (cents: number | null) => (cents === null || cents === undefined ? undefined : cents / 100)
 
 export async function clientView(db: Db, me: string | null, wantJob: string | null = null) {
-  await closeExpired(db)
+  await sweepQuietly(db)
   const ids = (
     await db.query<{ id: string }>(
       `with bl as (select ub.blocked_id as x from jj.user_blocks ub where ub.blocker_id = $1::uuid union select ub.blocker_id from jj.user_blocks ub where ub.blocked_id = $1::uuid),

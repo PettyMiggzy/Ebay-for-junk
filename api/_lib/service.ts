@@ -13,6 +13,9 @@ const pick = (v: unknown, name: string, list: string[]) => {
   return v
 }
 
+/** The same sweep for page loads: if it fails (say two sweeps collided), the page still loads and the next one catches up. */
+export const sweepQuietly = (db: Db) => closeExpired(db).catch((e) => { console.error('close sweep failed', e instanceof Error ? e.message : e); return 0 })
+
 export async function closeExpired(db: Db) {
   const r = await db.query<{ n: number }>('select jj.close_expired() as n')
   return r[0]?.n ?? 0
@@ -26,7 +29,7 @@ export const UPLOAD_URL = /^\/uploads\/[a-f0-9]{32}\.(jpg|png|webp)$/
 const likeEscape = (v: string) => v.replace(/[\\%_]/g, '\\$&')
 
 export async function listListings(db: Db, q: ListQuery) {
-  await closeExpired(db)
+  await sweepQuietly(db)
   const limit = Math.min(Math.max(Math.floor(q.limit ?? 24), 1), 100)
   const offset = Math.min(Math.max(Math.floor(q.offset ?? 0), 0), 10000)
   const term = (q.q ?? '').trim().slice(0, 80)
@@ -63,7 +66,7 @@ export async function listListings(db: Db, q: ListQuery) {
 }
 
 export async function getListing(db: Db, id: string) {
-  await closeExpired(db)
+  await sweepQuietly(db)
   // explicit columns: owner id, digest and nudge settings are private
   const rows = await db.query(
     `select id, title, description, category, size, access, metro_id, lat, lng, get_it_now_cents, floor_cents, created_at, ends_at, early_until,

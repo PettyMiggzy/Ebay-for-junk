@@ -368,12 +368,13 @@ $$;
 -- ---------- auction functions (errors are raised as short codes the API maps to messages) ----------
 -- Nobody sits on a pile of hired jobs (a hauler could otherwise claim and release jobs to read customers' contact details): 10 at once, 30 for Crew (the team plan).
 -- Only jobs still ahead count: the pickup day was at most 2 days ago (14 days after hiring for an any-day job). Customers often never tap "done", and that must not lock a hauler out.
--- It takes a lock for this hauler first, so many requests at the same moment (one per job) are counted one after another and cannot all slip under the limit.
+-- It takes ONE shared lock first, so many requests at the same moment (one per job) are counted one after another and cannot all slip under the limit.
+-- (One lock for everyone, not one per hauler: a transaction can check several haulers, and per-hauler locks taken in different orders deadlocked on a real database.)
 create index if not exists awards_hauler_idx on jj.awards (hauler_id, status);
 drop function if exists jj._hauler_full(uuid);
 create or replace function jj._hauler_full(p_hauler uuid) returns boolean language plpgsql as $$
 begin
-  perform pg_advisory_xact_lock(hashtext('hauler-jobs:' || p_hauler::text));
+  perform pg_advisory_xact_lock(hashtext('hauler-jobs'));
   return (select count(*) from jj.awards x join jj.listings lx on lx.id = x.listing_id
            where x.hauler_id = p_hauler and x.status = 'hired' and coalesce(lx.pickup_on + 2, (x.at + interval '14 days')::date) >= current_date)
          >= (case when (select tier from jj.accounts where id = p_hauler) = 'crew' then 30 else 10 end);

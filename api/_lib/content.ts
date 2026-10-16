@@ -7,7 +7,7 @@
 import { ApiError } from './errors.js'
 
 const DEFAULT_TERMS = [
-  'porn', 'pornography', 'xxx', 'nudes', 'nude photos', 'escort service', 'hookup', 'sex for sale',
+  'porn', 'pornography', 'xxx', 'nudes', 'nude photos', 'sex for sale',
   'cocaine', 'heroin', 'fentanyl', 'methamphetamine', 'crack cocaine', 'guns for sale', 'firearms for sale', 'ammo for sale', 'human trafficking',
 ]
 
