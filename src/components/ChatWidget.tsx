@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import Icon from './Icon'
 import { IS_NATIVE_APP } from '../lib/launch'
+import { timeLimit } from '../lib/api'
 
 interface Msg { role: 'user' | 'assistant'; content: string }
 const KEY = 'jj_chat_v1'
@@ -58,16 +59,18 @@ export default function ChatWidget() {
     setErr('')
     setBusy(true)
     try {
+      const tm = timeLimit(45000)
       const r = await fetch('/api/chat', {
+        signal: tm.signal,
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ messages: next.filter((m) => m !== GREETING).slice(-10), in_app: IS_NATIVE_APP }),
       })
-      const j = await r.json().catch(() => ({}))
+      const j = await r.json().catch(() => ({})).finally(() => tm.clear())
       if (!r.ok) throw new Error(r.status === 429 ? j.message || 'Please slow down a moment.' : r.status === 503 ? 'Chat is not available right now. Please try again later.' : 'Something went wrong. Please try again.')
       setMsgs([...next, { role: 'assistant', content: String(j.reply ?? '') }])
     } catch (e) {
-      setErr(e instanceof TypeError ? 'Could not reach chat. Check your connection and try again.' : (e as Error).message)
+      setErr(e instanceof TypeError || (e as Error)?.name === 'AbortError' ? 'Could not reach chat. Check your connection and try again.' : (e as Error).message)
     } finally {
       setBusy(false)
     }

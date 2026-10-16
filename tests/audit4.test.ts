@@ -485,3 +485,20 @@ test('audit 24: with more than 150 jobs open across the country, the newest jobs
   assert.equal(await seen(null), true, 'a visitor sees the newest jobs too')
   assert.equal(((await clientView(db, null)) as any).listings.length <= 300, true, 'the answer stays bounded')
 })
+
+test('audit 25: by default a job can only show pictures uploaded to this site, never an address on someone else\'s server (tracking pixel)', async () => {
+  await acct('pixcust', 'customer')
+  process.env.ALLOW_REMOTE_PHOTOS = ''
+  try {
+    await assert.rejects(svc.createListing(db, ids.pixcust, { ...base, photos: ['https://tracker.example/p.gif?x=1'] }), /photo|required/i)
+  } finally { process.env.ALLOW_REMOTE_PHOTOS = '1' }
+})
+
+test('audit 22: every request from the website has a time limit that also works on iOS 15 (no AbortSignal.timeout), so no button can wait forever', async () => {
+  const { readFileSync } = await import('node:fs')
+  const api = readFileSync(new URL('../src/lib/api.ts', import.meta.url), 'utf8')
+  assert.doesNotMatch(api, /AbortSignal\.timeout/)
+  assert.match(api, /export function timeLimit/)
+  assert.equal((api.match(/signal: tm\.signal/g) ?? []).length, 2, 'normal calls and photo uploads')
+  assert.match(readFileSync(new URL('../src/components/ChatWidget.tsx', import.meta.url), 'utf8'), /signal: tm\.signal/)
+})

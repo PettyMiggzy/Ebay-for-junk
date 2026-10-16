@@ -16,8 +16,20 @@ export class ApiFail extends Error {
   }
 }
 
+/**
+ * A time limit that works on every phone: the browser's built-in timeout shortcut only exists from iOS 16 / Safari 16, and the iPhone app supports iOS 15.
+ * Call clear() once the whole answer has been read, so a slow body is cut off too.
+ */
+export function timeLimit(ms: number): { signal: AbortSignal; clear: () => void } {
+  const c = new AbortController()
+  const t = setTimeout(() => c.abort(), ms)
+  return { signal: c.signal, clear: () => clearTimeout(t) }
+}
+
 /** Call the server. Sends the sign-in cookie, and turns the server's error JSON into an ApiFail with its plain-English message. */
 async function call<T>(path: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE', payload?: unknown): Promise<T> {
+  const tm = timeLimit(20000)   // a stalled connection ends with a plain message instead of waiting forever
+  try {
   let res: Response
   try {
     res = await fetch('/api' + path, {
@@ -25,7 +37,7 @@ async function call<T>(path: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE', 
       credentials: 'same-origin',
       headers: payload === undefined ? undefined : { 'content-type': 'application/json' },
       body: payload === undefined ? undefined : JSON.stringify(payload),
-      ...(typeof AbortSignal !== 'undefined' && 'timeout' in AbortSignal ? { signal: AbortSignal.timeout(20000) } : {}),   // a stalled connection ends with a plain message instead of waiting forever
+      signal: tm.signal,
     })
   } catch {
     throw new ApiFail(0, 'offline', 'Could not reach the server. Check your connection and try again.')
@@ -36,6 +48,7 @@ async function call<T>(path: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE', 
   if (res.ok && !parsed) throw new ApiFail(0, 'offline', 'Could not reach the server. Check your connection and try again.')
   if (!res.ok) throw new ApiFail(res.status, typeof data?.error === 'string' ? data.error : 'error', data?.message ?? 'Something went wrong. Try again.')
   return data as T
+  } finally { tm.clear() }
 }
 
 export const auth = {
@@ -105,13 +118,16 @@ export const market = {
 /** Send one shrunk photo to the server and get back the address to store on the job. */
 export async function uploadPhoto(dataUrl: string): Promise<string> {
   const blob = await (await fetch(dataUrl)).blob()
-  let res: Response
+  const tm = timeLimit(45000)   // a stalled upload ends with a message; the form and photos stay
   try {
-    res = await fetch('/api/uploads', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': blob.type || 'image/jpeg' }, body: blob })
-  } catch {
-    throw new ApiFail(0, 'offline', 'Could not reach the server. Check your connection and try again.')
-  }
-  const data = await res.json().catch(() => ({}))
-  if (!res.ok || typeof data.url !== 'string') throw new ApiFail(res.status, 'upload_failed', data?.message ?? 'The photo could not be uploaded. Try a smaller one.')
-  return data.url
+    let res: Response
+    try {
+      res = await fetch('/api/uploads', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': blob.type || 'image/jpeg' }, body: blob, signal: tm.signal })
+    } catch {
+      throw new ApiFail(0, 'offline', 'Could not reach the server. Check your connection and try again.')
+    }
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok || typeof data.url !== 'string') throw new ApiFail(res.status, 'upload_failed', data?.message ?? 'The photo could not be uploaded. Try a smaller one.')
+    return data.url
+  } finally { tm.clear() }
 }
