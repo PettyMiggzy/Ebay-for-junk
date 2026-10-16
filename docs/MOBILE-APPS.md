@@ -7,6 +7,7 @@ The apps are a native shell around the live website (Capacitor 8). They open `ht
 - **App name:** Junk Junkies.
 - **Colors:** black `#000000`, neon green `#39FF14`.
 - Icons and splash were generated from `public/img/favicon-512.png` and `public/img/logo.png`. The 512px icon was enlarged to 1024px, so a 1024px original would look sharper. Replace `assets/icon-only.png` and run `npx @capacitor/assets generate --android --ios --iconBackgroundColor '#000000' --splashBackgroundColor '#000000'`.
+- **App icon (changed):** the owner chose the box truck and trailer picture (`brand/hero/box-truck-v1/hero-neon-primary.png`, cropped square, no brand badges). It is installed as the iPhone icon (`ios/.../AppIcon-512@2x.png`, 1024px, no transparency) and in the Android `mipmap-*` folders (the picture sits inside Android's safe zone on a black background). The source files are in `assets/`. Not yet seen on a real phone. The website icons and link-preview picture were NOT changed; the link-preview picture (`public/img/og.jpg`) still shows a RAM badge and should be replaced with new Venice art (ask the owner before spending credits).
 
 ## Facts for the store listings (all from the site itself)
 - **Short description:** Post junk for removal, let local haulers bid it down. Free for homeowners; free for haulers during our launch.
