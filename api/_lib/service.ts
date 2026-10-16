@@ -83,6 +83,8 @@ export async function getListing(db: Db, id: string) {
   return { ...rows[0], photos: photos.map((p) => p.url), bids, award: award[0] ?? null }
 }
 
+/** A photo address longer than this is refused: addresses are sent to every visitor, so a huge one would slow the site for everybody. */
+const MAX_PHOTO_URL = 500
 export async function createListing(db: Db, ownerId: string, b: Record<string, unknown>) {
   await requireVerified(db, ownerId)
   const token = typeof b.client_token === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(b.client_token) ? b.client_token : null
@@ -91,7 +93,7 @@ export async function createListing(db: Db, ownerId: string, b: Record<string, u
     const again = (await db.query("select l.* from jj.post_tokens t join jj.listings l on l.id = t.listing_id where t.owner_id = $1 and t.token = $2 and l.status not in ('cancelled', 'expired')", [ownerId, token]))[0]
     if (again) return again
   }
-  const wanted = Array.isArray(b.photos) ? (b.photos as unknown[]).filter((u): u is string => typeof u === 'string' && (/^https:\/\//.test(u) || UPLOAD_URL.test(u))).slice(0, 6) : []
+  const wanted = Array.isArray(b.photos) ? (b.photos as unknown[]).filter((u): u is string => typeof u === 'string' && u.length <= MAX_PHOTO_URL && (/^https:\/\//.test(u) || UPLOAD_URL.test(u))).slice(0, 6) : []
   // a picture on this site must be one this person uploaded (nobody can attach somebody else's upload)
   const mine = wanted.some((u) => UPLOAD_URL.test(u)) ? new Set((await db.query<{ name: string }>('select name from jj.uploads where account_id = $1 and name = any($2::text[])', [ownerId, wanted.filter((u) => UPLOAD_URL.test(u)).map((u) => u.slice('/uploads/'.length))])).map((r) => '/uploads/' + r.name)) : new Set<string>()
   const photos = wanted.filter((u) => !UPLOAD_URL.test(u) || mine.has(u))

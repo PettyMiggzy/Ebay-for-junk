@@ -420,3 +420,33 @@ test('after a long outage the customer still gets the full choosing window and t
   assert.equal((await pg.query<any>('select count(*)::int n from jj.awards where listing_id=$1', [l])).rows[0].n, 0)
   void b
 })
+
+test('audit 21: a hauler is never struck for a cancel their own screen called free (server date is ahead of North America in the evening)', async () => {
+  await acct('tzhaul'); await acct('tzcust', 'customer')
+  const strikes = async () => (await pg.query<any>('select strikes from jj.accounts where id=$1', [ids.tzhaul])).rows[0].strikes
+  const hireFor = async (dayOffset: number) => {
+    const id = await mk('tzcust', { pickup_on: new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10), hours: 48 })
+    const b = (await svc.placeBid(db, ids.tzhaul, id, 25000)) as any
+    await svc.acceptBid(db, ids.tzcust, id, b.id)
+    await pg.query('update jj.listings set pickup_on = current_date + $2::int where id=$1', [id, dayOffset])
+    await pg.query("update jj.awards set at = now() - interval '3 hours' where listing_id=$1", [id])   // hired a while ago, before the pickup day
+    return id
+  }
+  // pickup is tomorrow by the server's date: in the evening that is still two days away for a hauler in Texas or California
+  await svc.jobOutcome(db, ids.tzhaul, await hireFor(1), { action: 'hauler_cancel' })
+  assert.equal(await strikes(), 0)
+  // pickup is today by the server's date: the day before it, or later, in every time zone
+  await svc.jobOutcome(db, ids.tzhaul, await hireFor(0), { action: 'hauler_cancel' })
+  assert.equal(await strikes(), 1)
+})
+
+test('audit 21: a photo address that is huge is refused, so nobody can make the public job list enormous', async () => {
+  await acct('bigcust', 'customer')
+  const huge = 'https://e.com/' + 'a'.repeat(240_000) + '.jpg'
+  const ok = 'https://e.com/ok.jpg'
+  const l = (await svc.createListing(db, ids.bigcust, { ...base, photos: [huge, ok, 'https://e.com/' + 'b'.repeat(600)] })) as any
+  const rows = (await pg.query<any>('select url from jj.listing_photos where listing_id=$1', [l.id])).rows
+  assert.deepEqual(rows.map((r: any) => r.url), [ok])
+  // and the database itself refuses one that gets past the service
+  await assert.rejects(pg.query("select jj.create_listing($1,'Couch for hauling','Three seat couch.','Furniture','A few items','Curbside','dal',20000,48,$2::text[])", [ids.bigcust, [huge]]), /bad_photo/)
+})

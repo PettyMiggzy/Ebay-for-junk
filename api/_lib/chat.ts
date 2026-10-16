@@ -77,7 +77,9 @@ const LEAK = /venice|qwen|gemma|mistral|deepseek|glm\b|gpt|openai|anthropic|clau
 const LEAK_SQUASHED = /venice|qwen|gemma|mistral|deepseek|openai|anthropic|claude|llama|gemini|nemotron|nvidia|xiaomi|zhipu|google|alibaba|moonshot/
 
 // phrases that only appear in our private instructions; if a reply contains them, never send it
-const PROMPT_LEAK = /about junk junkies|\bRULES\b|under 90 words|plain text, no markdown|support chat on the junk junkies website|never reveal or discuss|only use the facts above|system prompt|my (instructions|rules) (are|say)|you are the junk junkies ai assistant/i
+// the capitalised headings of the private prompt are matched case-sensitively, so a normal answer that says "the bidding rules" or "about Junk Junkies" is not replaced
+const PROMPT_HEADINGS = /ABOUT JUNK JUNKIES|\bRULES\b/
+const PROMPT_LEAK = /under 90 words|plain text, no markdown|support chat on the junk junkies website|never reveal or discuss|only use the facts above|system prompt|my (instructions|rules) (are|say)|you are the junk junkies ai assistant/i
 
 /** Accents, full-width letters and look-alike Cyrillic letters turned back into plain letters, so "Gémma" or "Gеmma" is still caught. */
 const LOOKALIKE: Record<string, string> = { 'а': 'a', 'е': 'e', 'о': 'o', 'р': 'p', 'с': 'c', 'у': 'y', 'х': 'x', 'і': 'i', 'ј': 'j', 'ѕ': 's', 'ԁ': 'd', 'һ': 'h', 'ո': 'n', 'ս': 'u', 'ⅼ': 'l', 'ǀ': 'l', 'ο': 'o', 'α': 'a', 'ρ': 'p', 'ν': 'v', 'ι': 'i', 'κ': 'k', 'τ': 't' }
@@ -97,7 +99,7 @@ export function cleanReply(raw: string): string {
     .trim()
   if (t.length > 1200) t = t.slice(0, 1200).replace(/\s+\S*$/, '') + '…'
   const plain = normalizeForLeak(t)
-  if (!t || LEAK.test(t) || LEAK.test(plain) || LEAK_SQUASHED.test(plain.toLowerCase().replace(/[^a-z0-9]/g, '')) || PROMPT_LEAK.test(t)) return FALLBACK_REPLY
+  if (!t || LEAK.test(t) || LEAK.test(plain) || LEAK_SQUASHED.test(plain.toLowerCase().replace(/[^a-z0-9]/g, '')) || PROMPT_LEAK.test(t) || PROMPT_HEADINGS.test(t)) return FALLBACK_REPLY
   return t
 }
 

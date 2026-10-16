@@ -343,9 +343,12 @@ test('hauler cancel: free when early, a strike when late, only the hired hauler,
   assert.equal(await strikes('h1'), s0)                                                                      // days ahead: no strike
   assert.equal(await status(early), 'open')
   assert.equal(await err(svc.placeBid(db, ids.h1, early, 10000)), 'blocked_from_job')
-  const late = await hire({ pickup_on: day(1), hours: 24 }, 'h1', 14000)
+  const tomorrow = await hire({ pickup_on: day(1), hours: 24 }, 'h1', 14000)
+  await svc.jobOutcome(db, ids.h1, tomorrow, { action: 'hauler_cancel' })
+  assert.equal(await strikes('h1'), s0)                                                                      // tomorrow by the server's date may still be two days away for a hauler in the evening: never struck for it
+  const late = await hire({ pickup_on: day(0), hours: 24 }, 'h1', 14000)
   await svc.jobOutcome(db, ids.h1, late, { action: 'hauler_cancel' })
-  assert.equal(await strikes('h1'), s0 + 1)                                                                  // the day before: strike
+  assert.equal(await strikes('h1'), s0 + 1)                                                                  // the pickup day (server date) or earlier: strike
 })
 
 test("customer no-show: only the hired hauler can report it, only after the day, and it strikes the customer", async () => {

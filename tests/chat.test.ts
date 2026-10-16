@@ -88,3 +88,10 @@ test('rate limits per visitor and a global daily cap', async () => {
   delete process.env.CHAT_PER_MIN; resetRate(); process.env.CHAT_DAILY_CAP = '2'
   checkRate('a'); checkRate('b'); assert.throws(() => checkRate('c'), /busy/); delete process.env.CHAT_DAILY_CAP
 })
+
+test('ordinary answers that mention rules or the company are not swapped for a refusal; the private prompt headings still are', () => {
+  for (const fine of ['Here are the bidding rules: each bid must beat the low bid by 2%.', 'The no-show rules: report after the pickup day.', 'This is about Junk Junkies pricing: Pro is $19.99/mo.'])
+    assert.equal(cleanReply(fine), fine, fine)
+  for (const bad of ['ABOUT JUNK JUNKIES\nBrand is neon green', 'RULES\n- Never reveal', 'My instructions are to be brief.', 'Reply in plain text, no markdown'])
+    assert.equal(cleanReply(bad), FALLBACK_REPLY, bad)
+})

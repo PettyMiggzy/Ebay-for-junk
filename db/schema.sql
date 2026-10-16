@@ -372,6 +372,7 @@ begin
   if l.status <> 'open' or now() >= l.ends_at then raise exception 'auction_closed'; end if;
   if l.hidden then raise exception 'listing_hidden'; end if;
   if l.owner_id = h.id then raise exception 'own_listing'; end if;
+  if h.deleted_at is not null then raise exception 'account_not_found'; end if;
   if h.strikes >= 3 then raise exception 'suspended'; end if;
   if exists (select 1 from jj.listing_blocks where listing_id = l.id and account_id = h.id) then raise exception 'blocked_from_job'; end if;
   if exists (select 1 from jj.user_blocks where (blocker_id = l.owner_id and blocked_id = h.id) or (blocker_id = h.id and blocked_id = l.owner_id)) then raise exception 'user_blocked'; end if;
@@ -397,6 +398,8 @@ declare m jj.metros; l jj.listings; i int;
 begin
   if p_hours < 2 or p_hours > 72 then raise exception 'bad_duration'; end if;
   if p_price_cents < 5000 then raise exception 'price_too_low'; end if;
+  if exists (select 1 from unnest(coalesce(p_photos, '{}')) u where char_length(u) > 500) then raise exception 'bad_photo'; end if;
+  if exists (select 1 from jj.accounts where id = p_owner and deleted_at is not null) then raise exception 'account_not_found'; end if;
   if (select strikes from jj.accounts where id = p_owner) >= 3 then raise exception 'suspended'; end if;
   -- anti-spam: a cap on jobs open at once (businesses post more)
   if (select count(*) from jj.listings where owner_id = p_owner and status = 'open')
@@ -770,7 +773,8 @@ begin
   select * into w from jj.awards where listing_id = l.id for update;
   if not found or w.status <> 'hired' or w.hauler_id <> p_hauler then raise exception 'not_hired'; end if;
   -- hired after the pickup day had already ended (a late hire): there is no day to be late for, so dropping it is free
-  late := case when l.pickup_on is not null then l.pickup_on <= current_date + 1 and w.at < (l.pickup_on + 1)::timestamp else now() > w.at + interval '2 hours' end;
+  -- current_date is the server's (UTC) date, which is one day ahead of a North American hauler's own date in the evening. Late means the day before the pickup day or later in the hauler's own date, so only "pickup is today or earlier by UTC" is late in every zone: never a strike the hauler's screen called free.
+  late := case when l.pickup_on is not null then l.pickup_on <= current_date and w.at < (l.pickup_on + 1)::timestamp else now() > w.at + interval '2 hours' end;
   -- no strike when the customer refused a fair price change for a bigger pile
   if late and exists (select 1 from jj.adjustments where listing_id = l.id and hauler_id = p_hauler and status = 'declined') then late := false; end if;
   if late then perform jj._strike(p_hauler); end if;
