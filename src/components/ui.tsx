@@ -220,7 +220,7 @@ export { EARLY_MS }
 
 /** Shown to haulers during the free launch so nobody is surprised when paid plans begin. */
 export function LaunchNote() {
-  if (!LAUNCH_FREE) return null
+  if (!LAUNCH_FREE || IS_NATIVE_APP) return null   // nothing about plans or prices inside the phone apps (the app stores sell on their own terms)
   return (
     <div className="card launchnote" role="note">
       <b>Free while we launch.</b> Bidding and email alerts cost nothing right now. Paid plans start on {subsStartLabel()}. We will email you before anything changes.

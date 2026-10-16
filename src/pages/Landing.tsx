@@ -27,7 +27,7 @@ export default function Landing() {
           <div className="card"><b className="stencil">Businesses</b><p className="dim">Post-construction cleanup and recurring cleanouts, plus a directory of <Link to="/haulers">recommended haulers</Link> by state.</p></div>
           <div className="card"><b className="stencil">Dumpster companies</b><p className="dim">Get your own page with sizes, prices and quote requests. <Link to="/dumpsters">Dumpster rentals</Link></p></div>
           <div className="card"><b className="stencil">USA and Canada</b><p className="dim">Serving major metros on both sides of the border, and growing.</p></div>
-          <div className="card"><b className="stencil">No middleman fees</b><p className="dim">Haulers keep the price they win. Our plans are flat and simple.</p></div>
+          <div className="card"><b className="stencil">No middleman fees</b><p className="dim">Haulers keep the price they win.{!IS_NATIVE_APP && ' Our plans are flat and simple.'}</p></div>
         </div>
       </section>
       <section>
