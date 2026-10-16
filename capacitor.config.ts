@@ -13,6 +13,7 @@ const config: CapacitorConfig = {
     url: 'https://junkjunkiesmarket.online',
     cleartext: false,
     allowNavigation: ['junkjunkiesmarket.online'],
+    errorPath: 'offline.html',   // shown inside the app when the site cannot be reached (no signal): a plain page with a retry button, shipped inside the app
   },
   backgroundColor: '#000000',
   android: { allowMixedContent: false },

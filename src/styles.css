@@ -18,7 +18,7 @@ h1,h2,h3{margin:.4em 0}
 :focus-visible{outline:3px solid #fff;outline-offset:2px}
 .stripe{height:12px;margin:14px 0;background:repeating-linear-gradient(135deg,var(--g) 0 12px,#000 12px 24px)}
 header.top .stripe{margin:0;height:8px}
-header.top{position:sticky;top:0;z-index:20;background:rgba(0,0,0,.92);backdrop-filter:blur(8px)}
+header.top{position:sticky;top:0;z-index:20;background:rgba(0,0,0,.92);backdrop-filter:blur(8px);padding-top:env(safe-area-inset-top)}   /* phones: keep the logo clear of the clock and battery */
 header.top .wrap-in{height:64px}
 .brand img{height:48px;width:auto}
 .dnav{display:none;gap:22px}
