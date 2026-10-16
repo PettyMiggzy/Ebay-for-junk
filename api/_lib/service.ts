@@ -354,6 +354,7 @@ export async function addDumpsterLead(db: Db, accountId: string, companyId: stri
 }
 
 export async function updateMe(db: Db, id: string, b: Record<string, unknown>) {
+  screenBody(b)
   // tier is never accepted from the client; only the billing webhook can change a plan
   const s = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : null)
   const rows = await db.query('select * from jj.update_profile($1,$2,$3,$4,$5,$6,$7,$8,$9)', [

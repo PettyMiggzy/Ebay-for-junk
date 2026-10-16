@@ -15,6 +15,7 @@ import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
 import type { Db } from './db.js'
 import { ApiError, fromDbError } from './errors.js'
 import { plainText } from './http.js'
+import { screenBody } from './content.js'
 
 export const COOKIE = 'jj_session'
 /** The exact wording a person agrees to when they tick the email box at sign-up. It is stored with the consent record. */
@@ -112,6 +113,7 @@ async function newSession(db: Db, accountId: string): Promise<string> {
 }
 
 export async function signup(db: Db, req: Request, b: Record<string, unknown>) {
+  screenBody(b)   // display names are public (on bids and in the directory)
   const ip = clientIp(req)
   if ((await attempts(db, `signup-ip:${ip}`, 3600)) >= 10) throw tooMany()
   await note(db, `signup-ip:${ip}`)

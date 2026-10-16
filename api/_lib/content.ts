@@ -21,13 +21,14 @@ export function hasBlockedTerm(text: string): boolean {
   return blockedTerms().some((t) => hay.includes(` ${t} `))
 }
 
-const TEXT_KEYS = ['title', 'description', 'commercial_company', 'bio', 'fleet', 'tagline', 'about', 'company', 'review', 'note', 'message']
+const TEXT_KEYS = ['title', 'description', 'commercial_company', 'bio', 'fleet', 'tagline', 'about', 'company', 'review', 'note', 'message', 'name', 'services']
 
 /** Refuse a request whose public text fields contain a blocked term. */
 export function screenBody(b: Record<string, unknown> | null | undefined): void {
   if (!b || typeof b !== 'object') return
   for (const k of TEXT_KEYS) {
     const v = b[k]
-    if (typeof v === 'string' && hasBlockedTerm(v)) throw new ApiError(400, 'content_not_allowed', 'That text includes words that are not allowed on Junk Junkies. Please reword it.')
+    const texts = typeof v === 'string' ? [v] : Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []
+    if (texts.some(hasBlockedTerm)) throw new ApiError(400, 'content_not_allowed', 'That text includes words that are not allowed on Junk Junkies. Please reword it.')
   }
 }

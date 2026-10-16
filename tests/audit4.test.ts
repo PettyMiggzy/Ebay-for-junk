@@ -655,3 +655,11 @@ test('final audit: every path takes locks in the same order (job row, then the s
   assert.ok(del.indexOf('order by id for update') > -1 && del.indexOf('order by id for update') < del.indexOf(lock) && del.indexOf(lock) < del.indexOf('from jj.accounts where id = p_id and deleted_at is null for update'), 'delete_account: job rows in id order, then the shared lock, then its own account row')
   assert.match(del, /for update skip locked;[^\n]*\n\s*if found then perform jj\._run_autobids\(x\); end if;/, 'it never waits for a job row while holding the shared lock')
 })
+
+test('final audit: public display names and service lists are screened too', async () => {
+  const NOPE = 'That text includes words that are not allowed on Junk Junkies. Please reword it.'
+  await acct('namer', 'hauler')
+  assert.equal(await err(svc.updateMe(db, ids.namer, { name: 'Cocaine Express' })), NOPE)
+  assert.equal(await err(svc.updateHaulerProfile(db, ids.namer, { bio: 'Fast and fair', services: ['Furniture', 'porn'] })), NOPE)
+  assert.notEqual(await err(svc.updateMe(db, ids.namer, { name: 'Pat Q. Hauler' })), NOPE)
+})
