@@ -384,3 +384,13 @@ test('a taken-down job cannot be hired out or auto-awarded, and a hauler suspend
   const win = (await pg.query<any>('select hauler_id from jj.awards where listing_id=$1', [l2])).rows[0]
   assert.ok(!win || win.hauler_id !== ids.hidh1, 'the suspended hauler does not win by default')
 })
+
+test('a repeated post token does not hand back a job that was cancelled', async () => {
+  await acct('tokcust', 'customer')
+  const a = (await svc.createListing(db, ids.tokcust, { ...base, client_token: 'tok-cancel-test-1' })) as any
+  await svc.cancelListing(db, ids.tokcust, a.id)
+  const b = (await svc.createListing(db, ids.tokcust, { ...base, client_token: 'tok-cancel-test-1' })) as any
+  assert.notEqual(b.id, a.id)
+  const c = (await svc.createListing(db, ids.tokcust, { ...base, client_token: 'tok-cancel-test-1' })) as any
+  assert.equal(c.id, b.id, 'and the new job is what a further retry finds')
+})

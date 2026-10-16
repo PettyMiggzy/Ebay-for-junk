@@ -88,7 +88,7 @@ export async function createListing(db: Db, ownerId: string, b: Record<string, u
   const token = typeof b.client_token === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(b.client_token) ? b.client_token : null
   if (token) {
     // the same form sent again (the first answer was lost): hand back the job that was already created
-    const again = (await db.query('select l.* from jj.post_tokens t join jj.listings l on l.id = t.listing_id where t.owner_id = $1 and t.token = $2', [ownerId, token]))[0]
+    const again = (await db.query("select l.* from jj.post_tokens t join jj.listings l on l.id = t.listing_id where t.owner_id = $1 and t.token = $2 and l.status not in ('cancelled', 'expired')", [ownerId, token]))[0]
     if (again) return again
   }
   const wanted = Array.isArray(b.photos) ? (b.photos as unknown[]).filter((u): u is string => typeof u === 'string' && (/^https:\/\//.test(u) || UPLOAD_URL.test(u))).slice(0, 6) : []
@@ -109,7 +109,7 @@ export async function createListing(db: Db, ownerId: string, b: Record<string, u
       b.digest === true,
     ],
   )
-  if (token) await db.query('insert into jj.post_tokens (owner_id, token, listing_id) values ($1,$2,$3) on conflict do nothing', [ownerId, token, (rows[0] as { id: string }).id]).catch(() => undefined)
+  if (token) await db.query('insert into jj.post_tokens (owner_id, token, listing_id) values ($1,$2,$3) on conflict (owner_id, token) do update set listing_id = excluded.listing_id', [ownerId, token, (rows[0] as { id: string }).id]).catch(() => undefined)
   return rows[0]
 }
 
