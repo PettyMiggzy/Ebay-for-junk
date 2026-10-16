@@ -160,6 +160,7 @@ label{display:grid;gap:6px;font-size:.9rem}
 .picks{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .logo-anim{aspect-ratio:3/2;object-fit:cover}
 @media(max-width:380px){.seg button{padding:6px 7px;font-size:.7rem}}
+@media(max-width:340px){.seg button{padding:6px 4px;font-size:.64rem;letter-spacing:.03em}}
 .welcome.wide{max-width:980px}.welcome.wide>form{max-width:560px;margin:14px auto}
 .home-h1{font:400 1.7rem/1.1 Anton,sans-serif;letter-spacing:.04em;text-transform:uppercase;margin:10px 0 4px}
 @media(min-width:900px){.home-h1{font-size:2.6rem}}

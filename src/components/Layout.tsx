@@ -161,7 +161,7 @@ export default function Layout() {
                 <button className={profile.role === 'commercial' ? 'on' : ''} onClick={() => setRole('commercial')}>Business</button>
               </div>}
               <span className="hide-s">{!dump && <TierBadge tier={profile.tier} />}</span>
-              <NavLink to="/account" className="icon-btn acct-btn" aria-label="Account"><Icon n="user" s={18} /></NavLink>
+              {!profile.guest && <NavLink to="/account" className="icon-btn acct-btn" aria-label="Account"><Icon n="user" s={18} /></NavLink>}   {/* a visitor who is not signed in has no account yet: the room goes to the mode switch and the Sign in button */}
             </div>
           ) : null}
           {profile?.guest && <Link to="/join" className="btn sm-btn">{REMOTE ? 'Sign in' : 'Join'}</Link>}

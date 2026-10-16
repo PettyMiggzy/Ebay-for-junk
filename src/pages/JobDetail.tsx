@@ -73,7 +73,8 @@ export default function JobDetail() {
 
   return (
     <div className="detail">
-      <button className="link" onClick={() => nav(-1)}><Icon n="back" s={16} /> Back</button>
+      {/* opened from an email or shared link there is nothing behind it: go to the job list instead of leaving the site */}
+      <button className="link" onClick={() => (window.history.state?.idx > 0 ? nav(-1) : nav('/jobs'))}><Icon n="back" s={16} /> Back</button>
       <div className="d-grid">
         <section>
           <div className="gallery">
