@@ -771,6 +771,7 @@ declare l jj.listings; w jj.awards;
 begin
   select * into l from jj.listings where id = p_listing for update;
   if not found then raise exception 'listing_not_found'; end if;
+  perform pg_advisory_xact_lock(hashtext('hauler-jobs'));   -- same order as a bid (job row, then this lock, then the accounts): the strike and the reopening below touch accounts first otherwise, which deadlocked with an account being deleted
   if l.owner_id <> p_owner then raise exception 'not_owner'; end if;
   select * into w from jj.awards where listing_id = l.id for update;
   if not found or w.status <> 'hired' then raise exception 'not_hired'; end if;
@@ -788,6 +789,7 @@ declare l jj.listings; w jj.awards; late boolean;
 begin
   select * into l from jj.listings where id = p_listing for update;
   if not found then raise exception 'listing_not_found'; end if;
+  perform pg_advisory_xact_lock(hashtext('hauler-jobs'));   -- same order as a bid (job row, then this lock, then the accounts): the strike and the reopening below touch accounts first otherwise, which deadlocked with an account being deleted
   select * into w from jj.awards where listing_id = l.id for update;
   if not found or w.status <> 'hired' or w.hauler_id <> p_hauler then raise exception 'not_hired'; end if;
   -- hired after the pickup day had already ended (a late hire): there is no day to be late for, so dropping it is free
@@ -1389,6 +1391,11 @@ $$;
 create or replace function jj.delete_account(p_id uuid) returns void language plpgsql as $$
 declare aff uuid[]; x uuid; old_email text; lead_ids uuid[];
 begin
+  -- Lock order, the same as every bid (listing row, then the shared hired-jobs lock, then the account row), so no other request can wait on us while we wait on it:
+  -- 1. every job row we are about to change or re-run auto-bids on, in id order  2. the shared lock  3. our account row.
+  perform 1 from jj.listings where id in (select id from jj.listings where owner_id = p_id
+                                          union select b.listing_id from jj.bids b join jj.listings lo on lo.id = b.listing_id where b.hauler_id = p_id and lo.status = 'open') order by id for update;
+  perform pg_advisory_xact_lock(hashtext('hauler-jobs'));
   perform 1 from jj.accounts where id = p_id and deleted_at is null for update;
   if not found then raise exception 'account_not_found'; end if;
   if exists (select 1 from jj.subscriptions where account_id = p_id and status in ('active','trialing','past_due')) then raise exception 'subscription_active'; end if;
@@ -1429,8 +1436,8 @@ begin
     auth_id = null, tier = 'free', job_alerts = false, deleted_at = now() where id = p_id;
   -- their bids are gone from open jobs: other haulers' waiting auto-bids may answer now
   foreach x in array aff loop
-    perform 1 from jj.listings where id = x for update;
-    perform jj._run_autobids(x);
+    perform 1 from jj.listings where id = x for update skip locked;   -- never wait for a job row while holding the shared lock (a job that is busy is answered by whoever holds it)
+    if found then perform jj._run_autobids(x); end if;
   end loop;
 end $$;
 

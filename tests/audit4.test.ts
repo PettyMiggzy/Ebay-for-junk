@@ -641,3 +641,17 @@ test('audit 29: banned words are refused on public text (whole words only, owner
   assert.match(chat, /I agree, start chat/)
   assert.match(chat, /\{!agreed \? \(/, 'the message box only appears after the person agreed')
 })
+
+test('final audit: every path takes locks in the same order (job row, then the shared hired-jobs lock, then account rows), so deleting an account cannot deadlock with bids', async () => {
+  const { readFileSync } = await import('node:fs')
+  const schema = readFileSync(new URL('../db/schema.sql', import.meta.url), 'utf8')
+  const fn = (name: string) => { const i = schema.indexOf(`function jj.${name}(`); return schema.slice(i, schema.indexOf('end $$;', i)) }
+  const lock = "pg_advisory_xact_lock(hashtext('hauler-jobs'))"
+  for (const name of ['hauler_cancel', 'report_no_show']) {
+    const f = fn(name)
+    assert.ok(f.indexOf(lock) > f.indexOf('for update') && f.indexOf(lock) < f.indexOf('_strike'), `${name}: the shared lock comes right after the job row and before any account is touched`)
+  }
+  const del = fn('delete_account')
+  assert.ok(del.indexOf('order by id for update') > -1 && del.indexOf('order by id for update') < del.indexOf(lock) && del.indexOf(lock) < del.indexOf('from jj.accounts where id = p_id and deleted_at is null for update'), 'delete_account: job rows in id order, then the shared lock, then its own account row')
+  assert.match(del, /for update skip locked;[^\n]*\n\s*if found then perform jj\._run_autobids\(x\); end if;/, 'it never waits for a job row while holding the shared lock')
+})
