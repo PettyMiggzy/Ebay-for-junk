@@ -493,9 +493,11 @@ begin
   if not found then raise exception 'listing_not_found'; end if;
   if l.owner_id <> p_owner then raise exception 'not_owner'; end if;
   if l.status not in ('open','choosing') then raise exception 'auction_closed'; end if;
+  if l.hidden then raise exception 'listing_hidden'; end if;                       -- a job that was taken down cannot be hired out
   select * into b from jj.bids where id = p_bid and listing_id = l.id;
   if not found then raise exception 'bid_not_found'; end if;
   if exists (select 1 from jj.user_blocks where blocker_id = b.hauler_id and blocked_id = l.owner_id) then raise exception 'user_blocked'; end if;   -- a hauler who blocked this customer cannot be handed their details
+  if exists (select 1 from jj.accounts where id = b.hauler_id and (strikes >= 3 or deleted_at is not null)) then raise exception 'suspended'; end if;   -- suspended after bidding: cannot win
   insert into jj.awards (listing_id, hauler_id, amount_cents, via) values (l.id, b.hauler_id, b.amount_cents, 'accepted')
     returning * into a;
   update jj.listings set status = 'awarded' where id = l.id;
@@ -509,6 +511,12 @@ begin
   -- 1. An auction that ended with bids does not award by itself right away. The customer gets a window to choose
   --    (a quarter of the auction length, at least 30 minutes, at most 24 hours), then the lowest bid wins.
   for r in select * from jj.listings where status = 'open' and ends_at <= now() order by ends_at for update skip locked loop
+    if r.hidden then
+      update jj.listings set status = 'cancelled' where id = r.id;                      -- taken down: it ends without a winner
+      update jj.offers set status = 'lapsed' where listing_id = r.id and status = 'pending';
+      n := n + 1;
+      continue;
+    end if;
     if exists (select 1 from jj.bids where listing_id = r.id) then
       update jj.listings set status = 'choosing',
              pick_until = r.ends_at + least(interval '24 hours', greatest(interval '30 minutes', (r.ends_at - r.created_at) / 4))
@@ -523,7 +531,9 @@ begin
   -- 2. A customer who did not choose in time gets the lowest bid (the earliest one if tied).
   for r in select * from jj.listings where status = 'choosing' and pick_until <= now() order by pick_until for update skip locked loop
     -- a hauler the customer blocked, or who blocked the customer, cannot win by default (the customer can still choose any bid themselves)
-    select * into w from jj.bids b where b.listing_id = r.id and not exists (select 1 from jj.user_blocks ub where (ub.blocker_id = r.owner_id and ub.blocked_id = b.hauler_id) or (ub.blocker_id = b.hauler_id and ub.blocked_id = r.owner_id))
+    select * into w from jj.bids b where b.listing_id = r.id and not r.hidden
+       and not exists (select 1 from jj.accounts ac where ac.id = b.hauler_id and (ac.strikes >= 3 or ac.deleted_at is not null))
+       and not exists (select 1 from jj.user_blocks ub where (ub.blocker_id = r.owner_id and ub.blocked_id = b.hauler_id) or (ub.blocker_id = b.hauler_id and ub.blocked_id = r.owner_id))
      order by b.amount_cents asc, b.created_at asc limit 1;
     if found then
       insert into jj.awards (listing_id, hauler_id, amount_cents, via, at) values (r.id, w.hauler_id, w.amount_cents, 'bid', r.pick_until);
@@ -576,10 +586,12 @@ begin
   if not found then raise exception 'listing_not_found'; end if;
   if l.owner_id <> p_owner then raise exception 'not_owner'; end if;
   if l.status <> 'open' then raise exception 'auction_closed'; end if;
+  if l.hidden then raise exception 'listing_hidden'; end if;
   if exists (select 1 from jj.bids where listing_id = l.id) then raise exception 'offer_unavailable'; end if;
   select * into o from jj.offers where id = p_offer and listing_id = l.id and status = 'pending';
   if not found then raise exception 'offer_not_found'; end if;
   if exists (select 1 from jj.user_blocks where blocker_id = o.hauler_id and blocked_id = l.owner_id) then raise exception 'user_blocked'; end if;
+  if exists (select 1 from jj.accounts where id = o.hauler_id and (strikes >= 3 or deleted_at is not null)) then raise exception 'suspended'; end if;
   insert into jj.awards (listing_id, hauler_id, amount_cents, via) values (l.id, o.hauler_id, o.amount_cents, 'offer') returning * into a;
   update jj.listings set status = 'awarded' where id = l.id;
   update jj.offers set status = case when id = o.id then 'accepted' else 'lapsed' end where listing_id = l.id and status = 'pending';
@@ -1432,6 +1444,15 @@ end $$;
 
 create index if not exists notification_queue_acct_kind_idx on jj.notification_queue (account_id, kind, created_at);
 create index if not exists listings_owner_idx on jj.listings (owner_id);
+-- a retry of the same post (after a lost answer) finds the job it already made instead of making a second one.
+-- (A separate table on purpose: adding a column to jj.listings would break the listing_summary view, which is select l.*.)
+create table if not exists jj.post_tokens (
+  owner_id uuid not null references jj.accounts(id) on delete cascade,
+  token text not null,
+  listing_id uuid not null references jj.listings(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (owner_id, token)
+);
 create index if not exists saved_searches_account_idx on jj.saved_searches (account_id);
 
 create or replace function jj.add_search(p_account uuid, p_label text, p_q text, p_cat text, p_metro text, p_radius int)

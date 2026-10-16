@@ -59,7 +59,8 @@ export default function SignIn() {
       if (mode === 'in') await auth.login(email, password)
       else await auth.signup({ email, password, name: name.trim(), role, metro_id: metro, ...(role === 'hauler' ? { radius_mi: radius } : {}), alerts, terms_version: LEGAL_VERSION })
       await refresh()
-      nav('/dashboard')
+      const next = sp.get('next') ?? ''
+      nav(/^\/[A-Za-z0-9_\-/]*$/.test(next) && !next.startsWith('//') ? next : '/dashboard')   // back to the page they came from (only a plain path on this site)
     } catch (x) {
       setErr(x instanceof ApiFail ? x.message : 'Something went wrong. Try again.')
     } finally {

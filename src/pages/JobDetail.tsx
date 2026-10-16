@@ -173,7 +173,7 @@ export default function JobDetail() {
                 <div className="gate">
                   <Icon n="lock" s={26} />
                   <b>{g.reason}</b>
-                  {g.reason === 'Sign in to bid' && <Link className="btn lg" to="/signin">Sign in or create an account</Link>}
+                  {g.reason === 'Sign in to bid' && <Link className="btn lg" to={`/join?next=/job/${l.id}`}>Sign in or create an account</Link>}
                   {g.cta === 'phone' && <PhonePrompt who="customer" />}
                   {g.cta === 'pricing' && !IS_NATIVE_APP && <Link className="btn lg" to="/pricing">See plans</Link>}
                   {g.cta === 'haulermode' && <button className="btn lg" onClick={() => setRole('hauler')}>Switch to Hauling</button>}

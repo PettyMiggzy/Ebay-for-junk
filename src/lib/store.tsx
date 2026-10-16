@@ -12,6 +12,7 @@ import { disablePush, pushAvailable } from './push'
 const KEY = 'jj_state_v2'
 
 // A visitor's browsing city and radius live here (not on the server) and survive the periodic refresh.
+const postDraft: { key: string; token: string } = { key: '', token: '' }
 const guestPick: { metroId?: string; radius?: number } = {}
 // Visitors are dropped into the app as a preview guest so nothing is gated behind sign-up yet.
 const guestProfile = (): Profile => ({
@@ -748,12 +749,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
               if (d.phone) await market.profile({ phone: d.phone })
               const photos = await Promise.all(d.photos.map((u) => (u.startsWith('data:') ? uploadPhoto(u) : Promise.resolve(u))))
               const hours = Math.min(72, Math.max(2, Math.ceil((d.endsAt - Date.now()) / 3600000)))
+              const draftKey = JSON.stringify([d.title, d.desc, d.metroId, d.getItNow, d.category, d.size, d.access])
+              if (postDraft.key !== draftKey) { postDraft.key = draftKey; postDraft.token = uid() + uid() }   // the same form sent again keeps its token, so a retry cannot post twice
               const out = await market.post({
+                client_token: postDraft.token,
                 title: d.title, description: d.desc, category: d.category, size: d.size, access: d.access, metro_id: d.metroId,
                 get_it_now_cents: Math.round(d.getItNow * 100), hours, photos, special: d.special ?? [],
                 pickup_on: d.pickupOn ?? null, auto_accept_cents: d.autoAccept === undefined ? null : Math.round(d.autoAccept * 100), digest: d.digest === true,
                 commercial_company: d.commercial?.company ?? null, recurrence: d.commercial?.recurring ?? null,
               })
+              postDraft.key = ''
               await sync()
               return out.listing.id
             } catch (e) {

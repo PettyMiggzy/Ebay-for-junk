@@ -343,3 +343,44 @@ test('an unconfirmed hauler cannot publish a public profile (when email confirma
     assert.equal(await err(svc.updateHaulerProfile(db, ids.unconf, { bio: 'Call 555-0100 http://scam.example' })), 'Confirm your email address first. We sent you a link when you signed up.')
   } finally { delete process.env.SMTP_HOST; delete process.env.MAIL_FROM }
 })
+
+test('sending the same post twice (the first answer was lost) makes one job, not two', async () => {
+  await acct('dupcust', 'customer')
+  const a = (await svc.createListing(db, ids.dupcust, { ...base, client_token: 'tok-abc12345-def' })) as any
+  const b = (await svc.createListing(db, ids.dupcust, { ...base, client_token: 'tok-abc12345-def' })) as any
+  assert.equal(a.id, b.id)
+  assert.equal((await pg.query<any>('select count(*)::int n from jj.listings where owner_id=$1', [ids.dupcust])).rows[0].n, 1)
+  const c = (await svc.createListing(db, ids.dupcust, { ...base, client_token: 'tok-different-1' })) as any
+  assert.notEqual(c.id, a.id, 'a new form is a new job')
+  await acct('dupother', 'customer')
+  const d = (await svc.createListing(db, ids.dupother, { ...base, client_token: 'tok-abc12345-def' })) as any
+  assert.notEqual(d.id, a.id, 'tokens are per person')
+  const e1 = (await svc.createListing(db, ids.dupcust, { ...base, client_token: 'x' })) as any
+  const e2 = (await svc.createListing(db, ids.dupcust, { ...base, client_token: 'x' })) as any
+  assert.notEqual(e1.id, e2.id, 'a token that is too short is ignored')
+})
+
+test('a taken-down job cannot be hired out or auto-awarded, and a hauler suspended after bidding cannot win', async () => {
+  await acct('hidcust', 'customer'); await acct('hidh1'); await acct('hidh2')
+  // hidden job with bids
+  const l = await mk('hidcust')
+  const b = (await svc.placeBid(db, ids.hidh1, l, 25000)) as any
+  await pg.query('update jj.listings set hidden = true where id=$1', [l])
+  assert.equal(await err(svc.acceptBid(db, ids.hidcust, l, b.id)), 'listing_hidden')
+  await pg.query("update jj.listings set ends_at = now() - interval '1 minute' where id=$1", [l])
+  await svc.closeExpired(db)
+  assert.equal((await pg.query<any>('select status from jj.listings where id=$1', [l])).rows[0].status, 'cancelled')
+  assert.equal((await pg.query<any>('select count(*)::int n from jj.awards where listing_id=$1', [l])).rows[0].n, 0)
+  // suspended after bidding
+  const l2 = await mk('hidcust')
+  const b2 = (await svc.placeBid(db, ids.hidh1, l2, 25000)) as any
+  await pg.query('update jj.accounts set strikes = 3 where id=$1', [ids.hidh1])
+  assert.equal(await err(svc.acceptBid(db, ids.hidcust, l2, b2.id)), 'suspended')
+  await svc.placeBid(db, ids.hidh2, l2, 24000).catch(() => undefined)
+  await pg.query("update jj.listings set ends_at = now() - interval '1 minute' where id=$1", [l2])
+  await svc.closeExpired(db)
+  await pg.query("update jj.listings set pick_until = now() - interval '1 minute' where id=$1", [l2])
+  await svc.closeExpired(db)
+  const win = (await pg.query<any>('select hauler_id from jj.awards where listing_id=$1', [l2])).rows[0]
+  assert.ok(!win || win.hauler_id !== ids.hidh1, 'the suspended hauler does not win by default')
+})
