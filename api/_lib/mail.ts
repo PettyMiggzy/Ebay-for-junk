@@ -34,6 +34,8 @@ const money = (cents: unknown) => {
 }
 const day = (iso: unknown) => (iso ? ` Pickup: ${clean(iso, 10)}.` : '')
 
+/** The company that sends these emails (the legal name, as the sender must be identified); set LEGAL_NAME in .env to change it. */
+const LEGAL_NAME = process.env.LEGAL_NAME || 'Junk Junkies Marketplace LLC'
 export interface RenderEnv { site: string; name: string; address?: string; /** this person's one-click unsubscribe link */ unsub?: string }
 
 const esc = (v: string) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
@@ -91,7 +93,7 @@ export function render(kind: string, p: Record<string, any>, env: RenderEnv): { 
     case 'adjustment_answer': subject = p.accepted ? `Price change accepted: ${t}` : `Price change declined: ${t}`; body = p.accepted ? `The customer accepted ${money(p.amount_cents)} for "${t}".\n\n${job}` : `The customer declined the new price on "${t}". You can still do the job at the hired price, or drop it with no strike.\n\n${job}`; break
     default: return null
   }
-  const foot = `\n\n--\nYou get this because you turned on email alerts at ${env.name}. ${env.unsub ? `Stop these emails with one tap: ${env.unsub}` : `Turn them off any time: ${env.site}/account`}${env.address ? `\n${env.name}, ${clean(env.address, 200)}` : ''}${env.site ? `\n${env.site}` : ''}`
+  const foot = `\n\n--\nYou get this because you turned on email alerts at ${env.name}. ${env.unsub ? `Stop these emails with one tap: ${env.unsub}` : `Turn them off any time: ${env.site}/account`}${env.address ? `\n${LEGAL_NAME}, doing business as ${env.name}, ${clean(env.address, 200)}` : ''}${env.site ? `\n${env.site}` : ''}`
   return { subject: clean(subject, 150), text: body + foot }
 }
 

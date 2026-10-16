@@ -36,6 +36,16 @@ Why: when someone signs up, the site emails them a link to confirm. If email is 
 - **New keys:** the Venice and Resend keys were shown in older chats. Make new ones on their websites, paste the new ones into `.env`, and delete the old ones on their websites.
 - **A lawyer:** have one read the Terms of Service and the email sign-up wording, especially for Canada. Claude is not a lawyer.
 
+## Part 3b. Your company name (do before the phone apps)
+
+Your company is **Junk Junkies Marketplace LLC**, doing business as **Junk Junkies**. The site's Terms, Privacy page, sign-up wording and email footer now say that.
+
+1. **Make sure the LLC is registered with the state of Indiana.** Search your company name on the Indiana Secretary of State's INBiz website. A tax ID alone does not make an LLC.
+2. **Register the name "Junk Junkies" as a business name** for the LLC (an assumed business name filing). It is a different name from the LLC's legal name. Check INBiz for the exact steps and fee; I could not confirm them.
+3. **Fix the typo on the IRS letter.** It says "INDIANPOLIS". Write to the IRS at the address at the top of the letter and ask them to correct it.
+4. **Search the name "Junk Junkies"** in the US trademark database (USPTO) and on Google. Having an LLC does not protect the name.
+5. **Get a free D-U-N-S number** from Dun & Bradstreet using Apple's page: https://developer.apple.com/support/D-U-N-S/index.html (allow up to 5 business days). Apple shows your company's legal name as the seller on the App Store.
+
 ## Part 4. The phone apps (do later, it is a bigger job)
 
 Read `docs/MOBILE-APPS.md`. In short:

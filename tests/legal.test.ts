@@ -20,7 +20,7 @@ test('the email consent wording shown on the website is exactly what the server 
   const site = read('../src/lib/legal.ts').match(/export const EMAIL_CONSENT =\s*'([^']+)'/)![1]
   const { ALERT_CONSENT_TEXT } = await import('../api/_lib/localauth.js')
   assert.equal(ALERT_CONSENT_TEXT, site)
-  assert.match(site, /Junk Junkies \(.+\d{5}, junkjunkiesmarket\.online\)/, 'names the sender and gives the postal address')
+  assert.match(site, /Junk Junkies Marketplace LLC, doing business as Junk Junkies \(.+\d{5}, junkjunkiesmarket\.online\)/, 'names the sender and gives the postal address')
   const signin = read('../src/pages/SignIn.tsx')
   assert.match(signin, /const \[alerts, setAlerts\] = useState\(false\)/)
   const address = read('../src/lib/legal.ts').match(/address: '([^']+)'/)![1]
@@ -31,7 +31,9 @@ test('audit 23: the consent sentence and every alert email carry the website add
   const consent = read('../src/lib/legal.ts').match(/EMAIL_CONSENT =\s*'([^']+)'/)![1]
   assert.match(consent, /6516 Tampa Lane/)
   assert.match(consent, /junkjunkiesmarket\.online/)
-  assert.match(read('../api/_lib/mail.ts'), /env\.address \? `\\n\$\{env\.name\}, \$\{clean\(env\.address, 200\)\}` : ''\}\$\{env\.site \? `\\n\$\{env\.site\}` : ''\}/)
+  const mail = read('../api/_lib/mail.ts')
+  assert.match(mail, /doing business as \$\{env\.name\}, \$\{clean\(env\.address, 200\)\}/, 'the footer has the postal address')
+  assert.match(mail, /env\.site \? `\\n\$\{env\.site\}`/, 'and the website address')
   assert.match(read('../server/index.ts'), /delete-account/)
 })
 
@@ -50,4 +52,12 @@ test('no personal email address is written anywhere in the code the public can l
 test('the mailing address is not printed on the public Terms and Privacy pages (the law asks for it in the emails and the sign-up consent, which keep it)', () => {
   assert.doesNotMatch(read('../src/pages/Legal.tsx'), /CONTACT\.address|Tampa Lane/)
   assert.match(read('../src/lib/legal.ts'), /EMAIL_CONSENT =\s*'[^']*6516 Tampa Lane/)
+})
+
+test('the company is named as who runs the site: Terms, Privacy, the sign-up wording and the email footer say Junk Junkies Marketplace LLC, doing business as Junk Junkies', () => {
+  const legal = read('../src/pages/Legal.tsx')
+  assert.match(legal, /Junk Junkies Marketplace LLC, doing business as Junk Junkies \("we", "us"\), runs an online marketplace/)
+  assert.match(legal, /run by Junk Junkies Marketplace LLC, doing business as Junk Junkies/)
+  assert.match(read('../api/_lib/mail.ts'), /\$\{LEGAL_NAME\}, doing business as \$\{env\.name\}/)
+  assert.match(read('../src/lib/legal.ts'), /LEGAL_NAME = 'Junk Junkies Marketplace LLC'/)
 })

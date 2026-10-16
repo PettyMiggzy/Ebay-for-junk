@@ -48,6 +48,7 @@ services:
       VENICE_API_KEY: ${VENICE_API_KEY:-}
       SUPPORT_EMAIL: ${SUPPORT_EMAIL:-}
       BLOCKED_TERMS: ${BLOCKED_TERMS:-}
+      LEGAL_NAME: ${LEGAL_NAME:-}
       SITE_URL: ${SITE_URL:-}
       SITE_NAME: ${SITE_NAME:-Junk Junkies}
       SMTP_HOST: ${SMTP_HOST:-}

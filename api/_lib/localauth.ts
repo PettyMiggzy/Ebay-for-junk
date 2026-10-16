@@ -19,7 +19,7 @@ import { screenBody } from './content.js'
 
 export const COOKIE = 'jj_session'
 /** The exact wording a person agrees to when they tick the email box at sign-up. It is stored with the consent record. */
-export const ALERT_CONSENT_TEXT = 'I agree to receive email alerts from Junk Junkies (6516 Tampa Lane, Indianapolis, IN 46241, junkjunkiesmarket.online) about new jobs and my bids. I can unsubscribe at any time with the link in any email or in my account settings.'   // identical to EMAIL_CONSENT in src/lib/legal.ts (tests/legal.test.ts checks)
+export const ALERT_CONSENT_TEXT = 'I agree to receive email alerts from Junk Junkies Marketplace LLC, doing business as Junk Junkies (6516 Tampa Lane, Indianapolis, IN 46241, junkjunkiesmarket.online) about new jobs and my bids. I can unsubscribe at any time with the link in any email or in my account settings.'   // identical to EMAIL_CONSENT in src/lib/legal.ts (tests/legal.test.ts checks)
 const SESSION_DAYS = 30
 const MAX_SESSIONS = 10
 const SCRYPT = { N: 32768, r: 8, p: 1, keylen: 32, maxmem: 96 * 1024 * 1024 }
@@ -121,7 +121,7 @@ export async function signup(db: Db, req: Request, b: Record<string, unknown>) {
   const password = checkPassword(b.password, email)
   if (typeof b.name !== 'string') throw new ApiError(400, 'bad_name', 'Enter your name.')
   if (b.terms !== true) throw new ApiError(400, 'terms_required', 'Agree to the Terms of Service and Privacy Policy to continue.')
-  const terms = typeof b.terms_version === 'string' && b.terms_version.length <= 40 ? b.terms_version : 'v3-2026-10'
+  const terms = typeof b.terms_version === 'string' && b.terms_version.length <= 40 ? b.terms_version : 'v4-2026-10'
   const role = b.role === undefined ? 'customer' : b.role
   if (typeof role !== 'string' || !['customer', 'hauler', 'commercial', 'dumpster'].includes(role)) throw new ApiError(400, 'bad_role', 'Choose a valid account type.')
   // the home city decides which jobs a hauler can bid on, so it is checked before anything is created

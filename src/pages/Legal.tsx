@@ -22,7 +22,7 @@ export function Terms() {
   return (
     <Doc title="Terms of Service">
       <h2 className="stencil">1. What Junk Junkies is</h2>
-      <p>Junk Junkies ("we", "us") runs an online marketplace in the United States and Canada where customers post junk, hauling or pickup jobs and independent haulers bid to do them. We provide the platform only. We do not haul, we do not employ haulers, and we are not a party to any agreement between a customer and a hauler.</p>
+      <p>Junk Junkies Marketplace LLC, doing business as Junk Junkies ("we", "us"), runs an online marketplace in the United States and Canada where customers post junk, hauling or pickup jobs and independent haulers bid to do them. We provide the platform only. We do not haul, we do not employ haulers, and we are not a party to any agreement between a customer and a hauler.</p>
       <h2 className="stencil">2. Accounts</h2>
       <p>You must be 18 or older and able to form a binding contract. You are responsible for your account and for everything done under it. Give accurate information and keep it current.</p>
       <h2 className="stencil">3. How auctions work</h2>
@@ -87,6 +87,7 @@ export function Privacy() {
   useSeo('Privacy Policy', 'How Junk Junkies collects, uses and protects your information, including text and email alert consent.')
   return (
     <Doc title="Privacy Policy">
+      <p>This policy covers the Junk Junkies website and apps, run by Junk Junkies Marketplace LLC, doing business as Junk Junkies ("we", "us").</p>
       <h2 className="stencil">1. What we collect</h2>
       <p><b>You give us:</b> your name or company name, email address, mobile number (if you provide it), city, the photos, videos and descriptions you post (including photos of your work and company), your bids, ratings and messages, and your notification choices. If you turn on phone notifications in our app, we also store a token that identifies your phone to the notification service. <b>We collect automatically:</b> device and browser information, approximate location from the city you choose, and how you use the service. Payment details for subscriptions are handled by our payment processor, and we do not store full card numbers.</p>
       <h2 className="stencil">2. How we use it</h2>
