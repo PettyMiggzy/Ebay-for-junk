@@ -140,7 +140,7 @@ export async function subscribe(db: Db, accountId: string, plan: unknown, source
   // An earlier attempt may have created the subscription at Square but the answer never reached us (timeout, restart). Take that one over instead of billing a second time.
   const found = await square<{ subscriptions?: any[] }>('/v2/subscriptions/search', 'POST', { query: { filter: { customer_ids: [customer], location_ids: [process.env.SQUARE_LOCATION_ID] } } })
   for (const old of found.subscriptions ?? []) {
-    if (!old || typeof old.id !== 'string' || !['ACTIVE', 'PENDING', 'PAUSED'].includes(old.status)) continue
+    if (!old || typeof old.id !== 'string' || !['ACTIVE', 'PENDING', 'PAUSED'].includes(old.status) || old.canceled_date) continue   // one that is already being cancelled (for example ended for non-payment) is not a plan to take over
     const oldPlan = await planForVariation(old.plan_variation_id)
     if (!oldPlan || !SQUARE_PLANS[oldPlan].role.includes(a.role)) continue
     const st = mapStatus(old.status)
@@ -199,6 +199,8 @@ export function verifySquareSignature(raw: string, header: string | null, signat
 
 export const squareWebhookUrl = () => process.env.SQUARE_WEBHOOK_URL || (process.env.SITE_URL ? `${process.env.SITE_URL}/api/billing/webhook` : undefined)
 
+async function deletedAccount(db: Db, id: string) { return !!(await db.query('select 1 from jj.accounts where id = $1 and deleted_at is not null', [id])).length }
+
 /** One verified Square event. Remembered only after it worked, so a failure is retried. */
 export async function handleSquareEvent(db: Db, ev: { event_id?: string; type?: string; created_at?: string; data?: { object?: { subscription?: any } } }): Promise<string> {
   if (typeof ev.event_id !== 'string' || typeof ev.type !== 'string') return 'ignored'
@@ -212,8 +214,8 @@ export async function handleSquareEvent(db: Db, ev: { event_id?: string; type?: 
       // a subscription we created at Square whose answer never reached us: the customer id is one of ours, the plan is one of ours
       const owner = typeof sub.customer_id === 'string' ? (await db.query<{ account_id: string }>("select account_id from jj.billing_customers where stripe_customer_id = $1 and provider = 'square'", [sub.customer_id]))[0] : undefined
       const plan = owner ? await planForVariation(sub.plan_variation_id) : null
-      const acc = owner ? (await db.query<{ role: string }>('select role from jj.accounts where id = $1', [owner.account_id]))[0] : undefined
-      if (!owner || !plan || !acc || !SQUARE_PLANS[plan].role.includes(acc.role)) result = 'ignored: unknown subscription'
+      const acc = owner ? (await db.query<{ role: string; deleted_at: string | null }>('select role, deleted_at from jj.accounts where id = $1', [owner.account_id]))[0] : undefined
+      if (!owner || !plan || !acc || acc.deleted_at || sub.canceled_date || !SQUARE_PLANS[plan].role.includes(acc.role)) result = 'ignored: unknown subscription'
       else {
         const at = Date.parse(String(ev.created_at))
         const r = (await db.query<{ r: string }>('select jj.apply_subscription($1,$2,$3,$4,$5,$6,$7) as r', [owner.account_id, plan, mapStatus(sub.status), sub.customer_id, sub.id, null, Number.isFinite(at) ? Math.floor(at / 1000) : 0]))[0].r
@@ -222,6 +224,7 @@ export async function handleSquareEvent(db: Db, ev: { event_id?: string; type?: 
       }
     }
     else if (sub.customer_id !== mine.stripe_customer_id) result = 'ignored: customer mismatch'
+    else if (await deletedAccount(db, mine.account_id)) result = 'ignored: account deleted'
     else if (mine.status === 'unpaid') result = 'ignored: ended for non-payment'   // Square keeps such a subscription ACTIVE until the cancel date; it must not give the plan back
     else {
       const at = Date.parse(String(ev.created_at))

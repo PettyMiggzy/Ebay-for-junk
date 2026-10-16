@@ -262,3 +262,32 @@ test('a card that keeps failing ends the plan after the grace days; Square keepi
     assert.equal(await tier('lost2'), 'hauler')
   } finally { invoices = []; await open(false) }
 })
+
+test('a subscription already being cancelled is never taken over, and a deleted account is never brought back by Square', async () => {
+  await open(true)
+  try {
+    await acct('again', 'hauler')
+    await pg.query('update jj.accounts set email_verified_at = now() where id = $1', [ids.again])
+    assert.equal((await subscribe(db, ids.again, 'hauler', 'cnon:first-card-nonce')).status, 'active')
+    const { s, c } = (await pg.query<any>('select stripe_subscription_id s, stripe_customer_id c from jj.subscriptions where account_id=$1', [ids.again])).rows[0]
+    invoices = [{ id: 'I', subscription_id: s, status: 'UNPAID', payment_requests: [{ due_date: new Date(Date.now() - 10 * 86_400_000).toISOString().slice(0, 10) }] }]
+    assert.equal((await endUnpaidPlans(db)).ended, 1)
+    invoices = []
+    // Square still lists it as ACTIVE until the cancel date: signing up again must make a NEW subscription with the NEW card
+    existingSubs = [{ id: s, status: 'ACTIVE', customer_id: c, plan_variation_id: 'VAR_H', canceled_date: '2030-02-01' }]
+    const cards = () => calls.filter((x) => x.url.endsWith('/v2/cards')).length
+    const before = cards()
+    assert.deepEqual(await subscribe(db, ids.again, 'crew', 'cnon:second-card-nonce'), { plan: 'crew', status: 'active' })
+    assert.equal(cards(), before + 1, 'the new card was saved')
+    assert.equal(await tier('again'), 'crew')
+    // the webhook does not link a cancel-pending subscription to an account that has no row for it
+    await acct('again2', 'hauler')
+    await pg.query("insert into jj.billing_customers (account_id, stripe_customer_id, provider) values ($1,'CUST_AGAIN2','square')", [ids.again2])
+    assert.match(await handleSquareEvent(db, ev('subscription.updated', { id: 'SUB_CP', customer_id: 'CUST_AGAIN2', status: 'ACTIVE', plan_variation_id: 'VAR_H', canceled_date: '2030-02-01' })), /unknown subscription/)
+    assert.equal(await tier('again2'), 'free')
+    // a deleted account stays deleted: a late ACTIVE from Square changes nothing
+    await pg.query("update jj.accounts set deleted_at = now() where id = $1", [ids.again])
+    const row = (await pg.query<any>('select stripe_subscription_id s, stripe_customer_id c from jj.subscriptions where account_id=$1', [ids.again])).rows[0]
+    assert.match(await handleSquareEvent(db, ev('subscription.updated', { id: row.s, customer_id: row.c, status: 'ACTIVE' })), /account deleted/)
+  } finally { existingSubs = []; invoices = []; await open(false) }
+})

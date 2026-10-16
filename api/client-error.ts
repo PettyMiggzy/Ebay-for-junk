@@ -11,7 +11,7 @@ export const POST = (req: Request) =>
     if (recent.length >= 20) return json({ ok: true })       // quietly drop the flood, the person gets no error
     seen.set(ip, [...recent, now])
     let b: Record<string, unknown> = {}
-    try { b = JSON.parse((await req.text()).slice(0, 8000)) } catch { /* not JSON: log nothing useful */ }
+    try { const j = JSON.parse((await req.text()).slice(0, 8000)); if (j && typeof j === 'object') b = j } catch { /* not JSON: log nothing useful */ }
     const t = (v: unknown, n: number) => String(typeof v === 'string' ? v : '').replace(new RegExp('[\\u0000-\\u001f\\u007f\\u2028\\u2029]+', 'g'), ' ').slice(0, n)
     console.error('website error:', JSON.stringify({ message: t(b.message, 300), path: t(b.path, 120), stack: t(b.stack, 1500), ua: t(req.headers.get('user-agent'), 160) }))
     return json({ ok: true })

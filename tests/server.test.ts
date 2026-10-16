@@ -142,6 +142,7 @@ test('the site has a favicon, and crash reports are accepted quietly and cannot 
     assert.equal(r.status, 200)
   }
   assert.equal((await fetch(base + '/api/client-error', { method: 'POST', body: 'not json at all' })).status, 200)
+  for (const odd of ['null', '5', '"s"', '[1]']) assert.equal((await fetch(base + '/api/client-error', { method: 'POST', body: odd })).status, 200, odd)
   assert.equal((await fetch(base + '/api/client-error')).status, 405)
 })
 
