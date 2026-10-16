@@ -394,3 +394,29 @@ test('a repeated post token does not hand back a job that was cancelled', async 
   const c = (await svc.createListing(db, ids.tokcust, { ...base, client_token: 'tok-cancel-test-1' })) as any
   assert.equal(c.id, b.id, 'and the new job is what a further retry finds')
 })
+
+test('.env.example has no value followed by a comment on the same line (compose would read the comment as the value)', async () => {
+  const { readFileSync } = await import('node:fs')
+  const lines = readFileSync(new URL('../.env.example', import.meta.url), 'utf8').split('\n')
+  for (const l of lines) assert.ok(!/^[A-Z][A-Z0-9_]*=.*\s#/.test(l), `inline comment: ${l}`)
+})
+
+test('billing cannot be switched on with Square sandbox keys, and the script says so plainly', async () => {
+  const { readFileSync } = await import('node:fs')
+  const src = readFileSync(new URL('../scripts/billing.mjs', import.meta.url), 'utf8')
+  assert.match(src, /SQUARE_ENV === 'sandbox'/)
+  assert.match(src, /process\.exit\(1\)/)
+})
+
+test('after a long outage the customer still gets the full choosing window and the hauler is not struck for time that passed while the server was down', async () => {
+  await acct('downcust', 'customer'); await acct('downhaul')
+  const l = await mk('downcust', { hours: 24 })
+  const b = (await svc.placeBid(db, ids.downhaul, l, 25000)) as any
+  await pg.query("update jj.listings set created_at = now() - interval '5 days', ends_at = now() - interval '4 days' where id=$1", [l])
+  await svc.closeExpired(db)
+  const r = (await pg.query<any>('select status, pick_until > now() + interval \'30 minutes\' as full from jj.listings where id=$1', [l])).rows[0]
+  assert.equal(r.status, 'choosing', 'not awarded behind the customer\'s back')
+  assert.equal(r.full, true, 'the window counts from when the server caught up')
+  assert.equal((await pg.query<any>('select count(*)::int n from jj.awards where listing_id=$1', [l])).rows[0].n, 0)
+  void b
+})

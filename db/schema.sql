@@ -519,7 +519,8 @@ begin
     end if;
     if exists (select 1 from jj.bids where listing_id = r.id) then
       update jj.listings set status = 'choosing',
-             pick_until = r.ends_at + least(interval '24 hours', greatest(interval '30 minutes', (r.ends_at - r.created_at) / 4))
+             -- the choosing window counts from now if the server was late closing the auction (after downtime), so the customer always gets the full window
+             pick_until = greatest(r.ends_at, now()) + least(interval '24 hours', greatest(interval '30 minutes', (r.ends_at - r.created_at) / 4))
        where id = r.id;
       update jj.offers set status = 'lapsed' where listing_id = r.id and status = 'pending';
       perform jj._enqueue(r.owner_id, 'choose', jsonb_build_object('listing_id', r.id, 'title', r.title));

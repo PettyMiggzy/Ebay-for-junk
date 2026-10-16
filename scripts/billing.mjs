@@ -25,9 +25,15 @@ try {
     console.error(`Paid plans use ${provider}, and ${missing.join(', ')} ${missing.length > 1 ? 'are' : 'is'} not set on this server, so checkout would fail. Add them to .env first.`)
     process.exit(1)
   }
+  if (cmd === 'on' && process.env.SQUARE_ENV === 'sandbox' && provider === 'square') {
+    console.error('SQUARE_ENV is set to sandbox, which is Square\'s play-money mode: anyone with Square\'s public test card number would get a paid plan, and real cards would be declined. Put your real (production) Square keys in .env, remove SQUARE_ENV=sandbox, restart the app, then run this again.')
+    process.exit(1)
+  }
   if (cmd !== 'status') await c.query("insert into jj.settings (key, value) values ('billing_open', $1) on conflict (key) do update set value = excluded.value, updated_at = now()", [cmd === 'on' ? '1' : '0'])
   const r = await c.query("select key, value from jj.settings where key in ('billing_open','launch_free','subscriptions_start') order by key")
-  console.log(Object.fromEntries(r.rows.map((x) => [x.key, x.value])))
+  const out = Object.fromEntries(r.rows.map((x) => [x.key, x.value]))
+  console.log(out)
+  if (cmd === 'on' && out.launch_free === '1') console.log('Note: the free launch is still ON, so the Pricing page still says "Free during launch" and hauler plans are not offered yet. Turn it off when the announced date arrives: node scripts/launch.mjs off')
 } finally {
   await c.end()
 }
