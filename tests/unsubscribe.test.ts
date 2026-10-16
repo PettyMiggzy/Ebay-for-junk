@@ -56,3 +56,12 @@ test('every alert email carries the link, the list-unsubscribe headers and the p
   assert.equal(sent[0].headers['List-Unsubscribe-Post'], 'List-Unsubscribe=One-Click')
   assert.match(sent[0].headers['List-Unsubscribe'], /^<https:\/\/site\.test\/api\/unsubscribe\?a=/)
 })
+
+test('no script prints the whole settings table (it holds the unsubscribe secret)', async () => {
+  const { readdirSync, readFileSync } = await import('node:fs')
+  for (const f of readdirSync(new URL('../scripts/', import.meta.url)).filter((n) => n.endsWith('.mjs') || n.endsWith('.ts'))) {
+    const src = readFileSync(new URL(`../scripts/${f}`, import.meta.url), 'utf8')
+    for (const m of src.matchAll(/from jj\.settings([^'"`]*)/g)) assert.ok(/where/.test(m[1]), `${f} reads every setting: ${m[0]}`)
+    assert.ok(!/unsub_secret/.test(src) || /<>\s*'unsub_secret'/.test(src), `${f} must not print unsub_secret`)
+  }
+})

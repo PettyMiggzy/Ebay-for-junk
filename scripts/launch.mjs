@@ -29,7 +29,7 @@ try {
     // the date is only changed when you give one, so turning free launch on again keeps the date you already set
     if (cmd === 'on' && date) await c.query("insert into jj.settings (key, value) values ('subscriptions_start', $1) on conflict (key) do update set value = excluded.value, updated_at = now()", [date])
   }
-  const { rows } = await c.query('select key, value from jj.settings order by key')
+  const { rows } = await c.query("select key, value from jj.settings where key <> 'unsub_secret' order by key")   // never print the unsubscribe secret: terminal output gets pasted into chats
   console.log(Object.fromEntries(rows.map((r) => [r.key, r.value || '(none)'])))
 } finally {
   await c.end()
