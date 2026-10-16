@@ -7,9 +7,10 @@ import { AppProvider } from './lib/store'
 import './styles.css'
 import { REMOTE } from './lib/api'
 import { BILLING_OPEN, LAUNCH_FREE, SUBS_START, setLaunch } from './lib/launch'
+import { setContactEmail } from './lib/legal'
 
 const sameLaunch = (c: any) => c.launchFree === LAUNCH_FREE && (c.subscriptionsStart ?? '') === SUBS_START && (c.billingOpen === true) === BILLING_OPEN
-const useConfig = (c: any) => setLaunch(c.launchFree === true, c.subscriptionsStart ?? null, c.billingOpen === true, c.billingProvider === 'stripe' ? 'stripe' : 'square')
+const useConfig = (c: any) => { setContactEmail(c.contactEmail); setLaunch(c.launchFree === true, c.subscriptionsStart ?? null, c.billingOpen === true, c.billingProvider === 'stripe' ? 'stripe' : 'square') }
 
 async function start() {
   if (REMOTE) {
@@ -20,6 +21,7 @@ async function start() {
       // The server was slow to answer: show the site at once with the build-time setting, but keep waiting for the real answer.
       // If it differs (for example bidding is free right now), reload once so no screen says "subscribe to bid" for the whole visit.
       asking.then((c) => {
+        setContactEmail(c.contactEmail)
         if (sameLaunch(c)) return
         let again = false
         try { again = Date.now() - Number(sessionStorage.getItem('jj_cfg_reload') ?? 0) < 60_000; sessionStorage.setItem('jj_cfg_reload', String(Date.now())) } catch { /* storage blocked */ }

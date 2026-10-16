@@ -34,3 +34,15 @@ test('audit 23: the consent sentence and every alert email carry the website add
   assert.match(read('../api/_lib/mail.ts'), /env\.address \? `\\n\$\{env\.name\}, \$\{clean\(env\.address, 200\)\}` : ''\}\$\{env\.site \? `\\n\$\{env\.site\}` : ''\}/)
   assert.match(read('../server/index.ts'), /delete-account/)
 })
+
+test('no personal email address is written anywhere in the code the public can load: the contact email is the owner\'s SUPPORT_EMAIL, delivered by /api/config', async () => {
+  const { readdirSync, statSync } = await import('node:fs')
+  const walk = (dir: string): string[] => readdirSync(new URL(dir, import.meta.url)).flatMap((f) => {
+    const p = `${dir}${f}`
+    return statSync(new URL(p, import.meta.url)).isDirectory() ? walk(p + '/') : [p]
+  })
+  const files = [...walk('../src/'), ...walk('../api/'), ...walk('../server/'), ...walk('../public/'), '../index.html'].filter((f) => /\.(tsx?|html|json|txt|xml|webmanifest)$/.test(f))
+  for (const f of files) assert.doesNotMatch(read(f), /[A-Za-z0-9._%+-]+@(gmail|yahoo|hotmail|outlook|icloud)\.com/i, f)
+  assert.match(read('../src/lib/legal.ts'), /CONTACT = \{ email: ''/)
+  assert.match(read('../api/config.ts'), /contactEmail: process\.env\.SUPPORT_EMAIL/)
+})

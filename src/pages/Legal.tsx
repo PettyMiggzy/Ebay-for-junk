@@ -2,6 +2,11 @@ import type { ReactNode } from 'react'
 import { useSeo } from '../lib/seo'
 import { CONTACT, DISCLAIMER, DUMPSTER_DISCLAIMER, LEGAL_VERSION, SMS_FINE_PRINT } from '../lib/legal'
 
+/** The support email the owner set on the server, or the Help button when none is set. */
+function Contact() {
+  return CONTACT.email ? <a href={`mailto:${CONTACT.email}`}>{CONTACT.email}</a> : <>the Help button on this site</>
+}
+
 function Doc({ title, children }: { title: string; children: ReactNode }) {
   return (
     <article className="legal">
@@ -42,7 +47,7 @@ export function Terms() {
       <h2 className="stencil">7. Hauler and partner subscriptions</h2>
       <p>Haulers can choose a paid plan (Hauler, Pro or Crew), and dumpster rental companies can buy a partner listing, for a flat recurring monthly fee shown on the Pricing page. Plans renew automatically until cancelled. Fees are charged in advance for each billing period. You can cancel at any time and keep access until the end of the period you paid for. We may change prices with advance notice before your next renewal.</p>
       <h2 className="stencil">7B. Refunds</h2>
-      <p>While the launch is free there is nothing to pay and nothing to refund. After paid plans start, you can ask for a full refund of your first payment within 7 days of paying, as long as you have not used the plan. Not used means your account has not placed a bid and has not published a dumpster partner listing. After you bid or publish a listing, or after the 7 days, the fee for that billing period is not refunded, but you can still cancel to stop future charges. To ask for a refund, email {CONTACT.email}.</p>
+      <p>While the launch is free there is nothing to pay and nothing to refund. After paid plans start, you can ask for a full refund of your first payment within 7 days of paying, as long as you have not used the plan. Not used means your account has not placed a bid and has not published a dumpster partner listing. After you bid or publish a listing, or after the 7 days, the fee for that billing period is not refunded, but you can still cancel to stop future charges. To ask for a refund, contact us: <Contact />.</p>
       <h2 className="stencil">7A. Free launch</h2>
       <p>While we are launching, haulers may bid for free and email alerts are free. Paid plans will start on a date we announce on the site and by email to signed-up haulers before it takes effect. After that date, bidding will need an active paid plan. Anything you won before then is yours to complete.</p>
       <h2 className="stencil">8. Notifications</h2>
@@ -60,7 +65,7 @@ export function Terms() {
       <h2 className="stencil">13. Governing law</h2>
       <p>These terms are governed by the laws of {CONTACT.state}, without regard to conflict-of-law rules, and subject to any mandatory consumer rights where you live, including in Canada.</p>
       <h2 className="stencil">14. Changes and contact</h2>
-      <p>We may update these terms. If a change is material we will tell you in the app or by email, and continued use after the change means you accept it. Questions: {CONTACT.email}, {CONTACT.address}.</p>
+      <p>We may update these terms. If a change is material we will tell you in the app or by email, and continued use after the change means you accept it. Questions: <Contact />, {CONTACT.address}.</p>
     </Doc>
   )
 }
@@ -71,7 +76,7 @@ export function DeleteAccountHelp() {
   return (
     <Doc title="Delete your account">
       <p><b>In the app or on the website:</b> sign in, open <b>Account</b>, scroll to <b>Delete my account</b>, type DELETE and your password. It takes effect at once.</p>
-      <p><b>Cannot sign in?</b> Email <a href={`mailto:${CONTACT.email}`}>{CONTACT.email}</a> from the address on the account, with "Delete my account" in the subject. We reply when we have confirmed it is you.</p>
+      <p><b>Cannot sign in?</b> Contact us (<Contact />) from the address on the account, with "Delete my account" in the subject. We reply when we have confirmed it is you.</p>
       <h2 className="stencil">What happens</h2>
       <p>Your name, email, phone, sign-in, saved searches, alerts, phone notification tokens, blocks and company page are removed. Jobs, bids and ratings other people rely on stay, shown as "Deleted user", with your photos and description text removed. A job in progress or a paid plan must be finished or cancelled first. See the <a href="/privacy">Privacy Policy</a> for how long other records are kept.</p>
     </Doc>
@@ -110,7 +115,7 @@ export function Privacy() {
       <h2 className="stencil">9. Children</h2>
       <p>Junk Junkies is for adults 18 and over. We do not knowingly collect information from children.</p>
       <h2 className="stencil">10. Changes and contact</h2>
-      <p>We may update this policy and will post the new version here with its date. Contact us: {CONTACT.email}, {CONTACT.address}.</p>
+      <p>We may update this policy and will post the new version here with its date. Contact us: <Contact />, {CONTACT.address}.</p>
     </Doc>
   )
 }

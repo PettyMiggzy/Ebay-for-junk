@@ -3,7 +3,12 @@ export const LEGAL_VERSION = 'v3-2026-10'
 
 // Bracketed fields are placeholders the business must fill in before launch.
 export const FACEBOOK = 'https://www.facebook.com/junkjunkiesmarket'
-export const CONTACT = { email: 'bahmed3170@gmail.com', address: '6516 Tampa Lane, Indianapolis, IN 46241', state: 'Indiana' }
+/**
+ * The public contact email is NOT written in the code: it is the SUPPORT_EMAIL the owner sets on the server, delivered by /api/config.
+ * Until it arrives (or if none is set) the pages say to use the Help button instead of showing an address.
+ */
+export const CONTACT = { email: '', address: '6516 Tampa Lane, Indianapolis, IN 46241', state: 'Indiana' }
+export const setContactEmail = (e: unknown) => { if (typeof e === 'string' && /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(e) && e.length <= 120) CONTACT.email = e }
 
 export const SMS_CONSENT =
   'I agree to receive recurring automated text messages from Junk Junkies at the mobile number above, such as new-job alerts, outbid notices and win notifications. Consent is not a condition of purchase or of using Junk Junkies. Message frequency varies. Message and data rates may apply. Reply STOP to cancel at any time, or HELP for help.'
