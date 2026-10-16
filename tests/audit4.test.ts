@@ -571,3 +571,23 @@ test('audit 23: a link to a job that fell outside the capped list still opens, b
   await pg.query("update jj.listings set status = 'cancelled' where id = $1", [target.id])
   assert.equal(await has(null, target.id), false, 'a closed job is not served')
 })
+
+test('audit 28: only jobs still ahead count toward the 10-hired-jobs limit (customers who never tap "done" cannot lock a hauler out), and the hauler is told the real strike answer', async () => {
+  await acct('busy', 'hauler'); await acct('busycust', 'customer')
+  const ids10: string[] = []
+  const far = new Date(Date.now() + 8 * 86400000).toISOString().slice(0, 10)
+  for (let i = 0; i < 10; i++) {
+    const id = await mk('busycust', { pickup_on: far, hours: 48, title: `Busy job ${i}` })
+    await svc.buyNow(db, ids.busy, id)
+    ids10.push(id)
+  }
+  const next = await mk('busycust', { pickup_on: far, hours: 48, title: 'Busy next' })
+  assert.equal(await err(svc.buyNow(db, ids.busy, next)), 'too_many_jobs')
+  // five of them are long past (pickup 5 days ago, never rated): they no longer hold a slot
+  await pg.query("update jj.listings set pickup_on = current_date - 5 where id = any($1::uuid[])", [ids10.slice(0, 5)])
+  await svc.buyNow(db, ids.busy, next)
+  // the answer to a drop says whether it was a strike
+  const r = (await svc.jobOutcome(db, ids.busy, ids10[9], { action: 'hauler_cancel' })) as any
+  assert.equal(r.struck, false)
+  assert.deepEqual(Object.keys(r.listing).sort(), ['id', 'status'])
+})

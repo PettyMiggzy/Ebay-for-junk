@@ -374,8 +374,9 @@ begin
   if l.owner_id = h.id then raise exception 'own_listing'; end if;
   if h.deleted_at is not null then raise exception 'account_not_found'; end if;
   if h.strikes >= 3 then raise exception 'suspended'; end if;
-  -- nobody sits on a pile of hired jobs (a hauler could otherwise claim and release jobs to read customers' contact details): 10 at once, 30 for Crew (the team plan)
-  if (select count(*) from jj.awards x where x.hauler_id = h.id and x.status = 'hired') >= (case when h.tier = 'crew' then 30 else 10 end) then raise exception 'too_many_jobs'; end if;
+  -- nobody sits on a pile of hired jobs (a hauler could otherwise claim and release jobs to read customers' contact details): 10 at once, 30 for Crew (the team plan).
+  -- Only jobs still ahead count: the pickup day was at most 2 days ago (14 days after hiring for an any-day job). Customers often never tap "done", and that must not lock a hauler out.
+  if (select count(*) from jj.awards x join jj.listings lx on lx.id = x.listing_id where x.hauler_id = h.id and x.status = 'hired' and coalesce(lx.pickup_on + 2, (x.at + interval '14 days')::date) >= current_date) >= (case when h.tier = 'crew' then 30 else 10 end) then raise exception 'too_many_jobs'; end if;
   if exists (select 1 from jj.listing_blocks where listing_id = l.id and account_id = h.id) then raise exception 'blocked_from_job'; end if;
   if exists (select 1 from jj.user_blocks where (blocker_id = l.owner_id and blocked_id = h.id) or (blocker_id = h.id and blocked_id = l.owner_id)) then raise exception 'user_blocked'; end if;
   if jj.tier_rank(jj.effective_tier(h.tier)) < 1 then raise exception 'subscription_required'; end if;

@@ -139,7 +139,12 @@ export async function jobOutcome(db: Db, accountId: string, listingId: string, b
   switch (b.action) {
     case 'complete': return { award: (await db.query('select * from jj.complete_job($1,$2,$3,$4)', [listingId, accountId, int(b.rating, 'Rating', 1, 5), typeof b.review === 'string' ? b.review.slice(0, 500) : null]))[0] }
     case 'no_show': return { listing: (await db.query('select * from jj.report_no_show($1,$2)', [listingId, accountId]))[0] }
-    case 'hauler_cancel': { const l = (await db.query<any>('select * from jj.hauler_cancel($1,$2)', [listingId, accountId]))[0]; return { listing: { id: l.id, status: l.status } } }   // nothing else about the customer's job is handed back
+    case 'hauler_cancel': {
+      const before = (await db.query<{ strikes: number }>('select strikes from jj.accounts where id = $1', [accountId]))[0]?.strikes ?? 0
+      const l = (await db.query<any>('select * from jj.hauler_cancel($1,$2)', [listingId, accountId]))[0]
+      const after = (await db.query<{ strikes: number }>('select strikes from jj.accounts where id = $1', [accountId]))[0]?.strikes ?? before
+      return { listing: { id: l.id, status: l.status }, struck: after > before }   // the real answer, so the screen never calls a strike free
+    }   // nothing else about the customer's job is handed back
     case 'contest_no_show': {
       const note = typeof b.note === 'string' ? b.note.trim().slice(0, 500) : ''
       const already = (await db.query('select 1 from jj.no_show_disputes where listing_id = $1', [listingId])).length > 0

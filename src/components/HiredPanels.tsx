@@ -165,7 +165,7 @@ export function HaulerHiredPanel({ l }: { l: Listing }) {
       {st === 'completed' && <div className="status ok">Completed. The customer rated you {w.rating} of 5{w.review ? `: “${w.review}”` : ''}</div>}
       {st === 'customer_no_show' && <div className="status bad">You reported that the customer was not there.</div>}
       <Modal open={cancel} onClose={() => setCancel(false)} title="Drop this job?">
-        <p>The job opens again for other haulers and you cannot bid on it again. Dropping it the day before the pickup day or later counts as a strike (for a job with no set day, more than 2 hours after you were hired). Three strikes suspend your account.</p>
+        <p>The job opens again for other haulers and you cannot bid on it again. Dropping it the day before the pickup day or later counts as a strike (for a job with no set day, more than 2 hours after you were hired). Your fourth free drop within 30 days also counts as a strike. Three strikes suspend your account.</p>
         <div className="row gap"><button className="btn" onClick={() => { const r = haulerCancel(l.id); if (r.ok) setCancel(false); else setErr(r.error ?? '') }}>Drop job</button><button className="btn ghost" onClick={() => setCancel(false)}>Keep it</button></div>
       </Modal>
     </div>

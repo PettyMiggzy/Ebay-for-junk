@@ -668,8 +668,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         // no strike when the customer refused a price change for a bigger pile
         const late = lateCancel(l.pickupOn, l.winner.at, Date.now()) && l.adjustment?.status !== 'declined'
         optimistic({ t: 'reopen', id, now: Date.now() })
-        if (REMOTE) run(market.outcome(id, { action: 'hauler_cancel' }), late ? 'Cancelled. That was late, so it counts as a strike' : 'Cancelled with no strike. The job is open again')
-        if (late) dispatch({ t: 'profile', patch: { strikes: (p.strikes ?? 0) + 1 } })
+        // connected: the server says whether it was a strike (late, or the fourth drop in 30 days), so the message is never wrong
+        if (REMOTE) run(market.outcome(id, { action: 'hauler_cancel' }).then((r: any) => { toast(r?.struck ? 'Cancelled. That counts as a strike' : 'Cancelled with no strike. The job is open again', r?.struck ? 'warn' : 'ok') }))
+        if (late && !REMOTE) dispatch({ t: 'profile', patch: { strikes: (p.strikes ?? 0) + 1 } })
         if (!REMOTE) toast(late ? 'Cancelled. That was late, so it counts as a strike' : 'Cancelled with no strike. The job is open again', late ? 'warn' : 'ok')
         return { ok: true }
       },

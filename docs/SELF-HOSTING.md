@@ -146,6 +146,7 @@ that disagreed with other sources, so check DigitalOcean's pricing page.
 Reported listings: `docker compose exec app node scripts/moderate.mjs list` shows them, `hide <listing-id> [why]` takes one down,
 `restore <listing-id>` puts it back, `dismiss <listing-id>` closes the reports. A listing with three reports (prohibited or scam,
 from accounts at least a day old) hides itself until you review it. Keep checking this list; the platform has no staff review step yet.
+Disputed no-show strikes: when a customer says a hauler's "customer was not there" report is wrong, you get an email. `moderate.mjs disputes` lists them, `clear-strike <job-id>` takes the strike back from the customer, `uphold <job-id>` closes the dispute and leaves the strike.
 
 Password help without email: `docker compose exec app node scripts/reset-link.mjs someone@example.com` prints a one-time reset link (60 minutes) for you to send to them yourself. Check it is really them first.
 

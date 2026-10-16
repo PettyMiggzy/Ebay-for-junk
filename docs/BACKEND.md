@@ -36,7 +36,7 @@ All money is integer cents. Errors are `{error, message}` with proper status cod
 | `GET /api/me`, `PUT /api/me` | yes | profile (name, role, metro, radius, terms). Plan/tier and email can never be set here |
 | `PUT/DELETE /api/watch/:id` | yes | watchlist |
 | `POST /api/me/searches`, `DELETE /api/me/searches/:id` | yes | saved searches (max 10) |
-| `POST /api/listings` | yes | create listing (photos must be https URLs) |
+| `POST /api/listings` | yes | create listing (photos must be files uploaded to this site through `/api/uploads`; the server drops any other address) |
 | `GET /api/listings/:id` | no | detail, photos, bid history, award |
 | `POST /api/listings/:id/bids` `{amount_cents}` | yes | place bid |
 | `POST /api/listings/:id/buy` | yes | Get It Now |
@@ -49,7 +49,7 @@ All money is integer cents. Errors are `{error, message}` with proper status cod
 | `PUT /api/listings/:id/price` `{price_cents}` | yes (owner) | raise the Get It Now price while no bids; extends the auction to at least 24h |
 | `POST /api/listings/:id/cancel` | yes (owner) | cancel a job that has no bids |
 | `GET /api/listings/:id/contact` | yes (customer or hired hauler) | the other side's name and phone, only while a job is hired or done |
-| `POST /api/listings/:id/outcome` `{action: complete\|no_show\|hauler_cancel\|customer_no_show, rating?, review?}` | yes | after the award: customer confirms and rates, either side reports a no-show, hauler drops the job |
+| `POST /api/listings/:id/outcome` `{action: complete\|no_show\|hauler_cancel\|customer_no_show\|contest_no_show\|adjust_request\|adjust_answer, rating?, review?, note?}` | yes | after the award: customer confirms and rates, either side reports a no-show, hauler drops the job (free only now and then: the 4th drop in 30 days is a strike; `hauler_cancel` also answers `struck: true/false`), a customer can dispute a hauler's no-show report with `contest_no_show` (a note for the owner; see `scripts/moderate.mjs disputes`). A hauler can hold at most 10 hired jobs whose pickup day is not more than 2 days past (30 on Crew): `too_many_jobs` |
 | `POST /api/auth/signup` `{email, password, name, terms}`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/status`, `POST /api/auth/password` | no / cookie | built-in sign-in (see `api/_lib/localauth.ts` for what it protects against and what it does not do yet) |
 | `POST /api/listings/:id/report` `{reason, note?}` | yes | report a listing; three reports from different accounts (a day old or more) as prohibited or scam hide it until reviewed |
 | `GET /api/cron/close` | `CRON_SECRET` | close finished auctions |
