@@ -26,6 +26,9 @@ export default function ChatWidget() {
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
+  // one-time permission before anything typed here is sent to the AI service (Apple App Review Guideline 5.1.2(i): disclose and ask before sharing personal data with third-party AI)
+  const [agreed, setAgreed] = useState(() => { try { return localStorage.getItem('jj_chat_ok') === '1' } catch { return false } })
+  const agree = () => { setAgreed(true); try { localStorage.setItem('jj_chat_ok', '1') } catch { /* private mode: asked again next visit */ } }
   const end = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLInputElement>(null)
 
@@ -94,13 +97,20 @@ export default function ChatWidget() {
             {msgs.map((m, i) => <div key={i} className={`bub ${m.role}`}>{m.content}</div>)}
             {busy && <div className="bub assistant typing" aria-label="Assistant is typing"><i /><i /><i /></div>}
             {err && <div className="err" role="alert">{err}</div>}
-            {msgs.length <= 1 && !busy && <div className="row wrap gap">{QUICK.map((q) => <button key={q} className="chip" onClick={() => send(q)}>{q}</button>)}</div>}
+            {agreed && msgs.length <= 1 && !busy && <div className="row wrap gap">{QUICK.map((q) => <button key={q} className="chip" onClick={() => send(q)}>{q}</button>)}</div>}
             <div ref={end} />
           </div>
+          {!agreed ? (
+            <div className="chat-f stack">
+              <p className="dim sm">What you type here is sent to an AI service provider so it can write a reply. Please do not type card numbers, passwords or other private details. Tap Agree to start.</p>
+              <button type="button" className="btn" onClick={agree}>I agree, start chat</button>
+            </div>
+          ) : (
           <form className="chat-f" onSubmit={(e) => { e.preventDefault(); send(text) }}>
             <input ref={input} value={text} onChange={(e) => setText(e.target.value)} placeholder="Ask a question…" maxLength={600} aria-label="Your message" />
             <button className="btn" type="submit" disabled={busy || !text.trim()}>Send</button>
           </form>
+          )}
           {email && (
             <a className="chat-mail" href={`mailto:${email}?subject=${encodeURIComponent('Junk Junkies question')}&body=${encodeURIComponent('Hi Junk Junkies team,\n\n' + (msgs.filter((m) => m.role === 'user').slice(-1)[0]?.content ?? '') + '\n')}`}>Email the team</a>
           )}

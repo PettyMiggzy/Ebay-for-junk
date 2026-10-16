@@ -47,6 +47,7 @@ services:
       AUTH_AUDIENCE: ${AUTH_AUDIENCE:-}
       VENICE_API_KEY: ${VENICE_API_KEY:-}
       SUPPORT_EMAIL: ${SUPPORT_EMAIL:-}
+      BLOCKED_TERMS: ${BLOCKED_TERMS:-}
       SITE_URL: ${SITE_URL:-}
       SITE_NAME: ${SITE_NAME:-Junk Junkies}
       SMTP_HOST: ${SMTP_HOST:-}

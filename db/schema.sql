@@ -368,11 +368,16 @@ $$;
 -- ---------- auction functions (errors are raised as short codes the API maps to messages) ----------
 -- Nobody sits on a pile of hired jobs (a hauler could otherwise claim and release jobs to read customers' contact details): 10 at once, 30 for Crew (the team plan).
 -- Only jobs still ahead count: the pickup day was at most 2 days ago (14 days after hiring for an any-day job). Customers often never tap "done", and that must not lock a hauler out.
-create or replace function jj._hauler_full(p_hauler uuid) returns boolean language sql stable as $$
-  select (select count(*) from jj.awards x join jj.listings lx on lx.id = x.listing_id
+-- It takes a lock for this hauler first, so many requests at the same moment (one per job) are counted one after another and cannot all slip under the limit.
+create index if not exists awards_hauler_idx on jj.awards (hauler_id, status);
+drop function if exists jj._hauler_full(uuid);
+create or replace function jj._hauler_full(p_hauler uuid) returns boolean language plpgsql as $$
+begin
+  perform pg_advisory_xact_lock(hashtext('hauler-jobs:' || p_hauler::text));
+  return (select count(*) from jj.awards x join jj.listings lx on lx.id = x.listing_id
            where x.hauler_id = p_hauler and x.status = 'hired' and coalesce(lx.pickup_on + 2, (x.at + interval '14 days')::date) >= current_date)
-         >= (case when (select tier from jj.accounts where id = p_hauler) = 'crew' then 30 else 10 end)
-$$;
+         >= (case when (select tier from jj.accounts where id = p_hauler) = 'crew' then 30 else 10 end);
+end $$;
 
 create or replace function jj._bid_gate(l jj.listings, h jj.accounts) returns void language plpgsql as $$
 declare m jj.metros; lm jj.metros;
@@ -1374,7 +1379,8 @@ end $$;
 alter table jj.accounts add column if not exists deleted_at timestamptz;
 -- Jobs in progress that stop an account from being deleted (the plan is cancelled first by the caller, so check this before that).
 create or replace function jj.delete_blocked_by_jobs(p_id uuid) returns boolean language sql stable as $$
-  select exists (select 1 from jj.awards w join jj.listings l on l.id = w.listing_id where w.status = 'hired' and (w.hauler_id = p_id or l.owner_id = p_id))
+  -- (a hired job only counts while it is still ahead: pickup day at most 2 days ago, or 14 days after hiring for an any-day job; customers often never tap "done")
+  select exists (select 1 from jj.awards w join jj.listings l on l.id = w.listing_id where w.status = 'hired' and (w.hauler_id = p_id or l.owner_id = p_id) and coalesce(l.pickup_on + 2, (w.at + interval '14 days')::date) >= current_date)
       or exists (select 1 from jj.listings l where l.owner_id = p_id and l.status in ('open','choosing') and exists (select 1 from jj.bids b where b.listing_id = l.id))
       or exists (select 1 from jj.bids b join jj.listings l on l.id = b.listing_id where b.hauler_id = p_id and l.status = 'choosing')
 $$;

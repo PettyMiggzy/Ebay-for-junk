@@ -613,3 +613,31 @@ test('audit 24: bids placed before the hired-jobs limit was reached cannot get a
   const cfg = (await import('node:fs')).readFileSync(new URL('../src/main.tsx', import.meta.url), 'utf8')
   assert.match(cfg, /typeof c\?\.launchFree !== 'boolean'/, 'an error page or empty answer is not accepted as the launch setting')
 })
+
+test('audit 29: banned words are refused on public text (whole words only, owner can add more), stale hired jobs do not block deleting an account, the hired-jobs count takes a per-hauler lock, and the chat asks before sending anything', async () => {
+  const { readFileSync } = await import('node:fs')
+  const NOPE = 'That text includes words that are not allowed on Junk Junkies. Please reword it.'
+  await acct('wordy', 'customer')
+  for (const bad of ['Selling cocaine and heroin', 'XXX photos here', 'guns for sale cheap']) {
+    assert.equal(await err(svc.createListing(db, ids.wordy, { ...base, title: 'Old couch to haul', description: bad })), NOPE, bad)
+  }
+  assert.equal(await err(svc.createListing(db, ids.wordy, { ...base, title: 'Cocaine-free couch', description: 'Three seat couch, no stairs. Assessment done.' })), NOPE, 'the word is there even with a hyphen')
+  assert.notEqual(await err(svc.createListing(db, ids.wordy, { ...base, title: 'Scunthorpe cabinet', description: 'A methodical, assessed move of a gun safe and a mattress.' })), NOPE, 'ordinary words and "gun safe" are fine')
+  process.env.BLOCKED_TERMS = 'banana split, quackery'
+  try {
+    assert.equal(await err(svc.createListing(db, ids.wordy, { ...base, title: 'Quackery at the curb', description: 'Three seat couch, no stairs.' })), NOPE)
+  } finally { delete process.env.BLOCKED_TERMS }
+  // stale hired jobs never lock an account in
+  await acct('stale', 'hauler'); await acct('stalecust', 'customer')
+  const id = await mk('stalecust', { pickup_on: new Date(Date.now() + 8 * 86400000).toISOString().slice(0, 10), hours: 48, title: 'Stale job' })
+  await svc.buyNow(db, ids.stale, id)
+  assert.equal((await pg.query<any>('select jj.delete_blocked_by_jobs($1) b', [ids.stale])).rows[0].b, true, 'a job still ahead blocks')
+  await pg.query("update jj.listings set pickup_on = current_date - 60 where id = $1", [id])
+  assert.equal((await pg.query<any>('select jj.delete_blocked_by_jobs($1) b', [ids.stale])).rows[0].b, false, 'a job 60 days past does not')
+  assert.equal((await pg.query<any>('select jj.delete_blocked_by_jobs($1) b', [ids.stalecust])).rows[0].b, false)
+  const schema = readFileSync(new URL('../db/schema.sql', import.meta.url), 'utf8')
+  assert.match(schema.slice(schema.indexOf('function jj._hauler_full')), /^[\s\S]{0,200}language plpgsql[\s\S]{0,120}pg_advisory_xact_lock\(hashtext\('hauler-jobs:'/, 'many parallel requests are counted one after another')
+  const chat = readFileSync(new URL('../src/components/ChatWidget.tsx', import.meta.url), 'utf8')
+  assert.match(chat, /I agree, start chat/)
+  assert.match(chat, /\{!agreed \? \(/, 'the message box only appears after the person agreed')
+})

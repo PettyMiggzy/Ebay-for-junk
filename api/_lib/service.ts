@@ -1,3 +1,4 @@
+import { screenBody } from './content.js'
 import type { Db } from './db.js'
 import { ApiError } from './errors.js'
 import { int, str } from './http.js'
@@ -88,6 +89,7 @@ const MAX_PHOTO_URL = 500
 /** Pictures must be ones uploaded here. A picture hosted on someone else's server would tell that server the address of everyone who views the job (a tracking pixel). Only tests switch this on. */
 const REMOTE_PHOTOS_OK = () => process.env.ALLOW_REMOTE_PHOTOS === '1'
 export async function createListing(db: Db, ownerId: string, b: Record<string, unknown>) {
+  screenBody(b)
   await requireVerified(db, ownerId)
   const token = typeof b.client_token === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(b.client_token) ? b.client_token : null
   if (token) {
@@ -136,6 +138,7 @@ export async function jobContact(db: Db, accountId: string, listingId: string) {
 }
 /** One door for everything that happens after a job is hired. */
 export async function jobOutcome(db: Db, accountId: string, listingId: string, b: Record<string, unknown>) {
+  screenBody(b)
   switch (b.action) {
     case 'complete': return { award: (await db.query('select * from jj.complete_job($1,$2,$3,$4)', [listingId, accountId, int(b.rating, 'Rating', 1, 5), typeof b.review === 'string' ? b.review.slice(0, 500) : null]))[0] }
     case 'no_show': return { listing: (await db.query('select * from jj.report_no_show($1,$2)', [listingId, accountId]))[0] }
@@ -247,6 +250,7 @@ export async function acceptBid(db: Db, ownerId: string, listingId: string, bidI
 }
 
 export async function makeOffer(db: Db, haulerId: string, listingId: string, b: Record<string, unknown>) {
+  screenBody(b)
   await requireVerified(db, haulerId)
   const note = typeof b.note === 'string' ? b.note.trim().slice(0, 280) : ''
   return (await db.query('select * from jj.make_offer($1,$2,$3,$4)', [listingId, haulerId, int(b.amount_cents, 'Offer', 1, 1500000), note]))[0]
@@ -332,6 +336,7 @@ export async function myDumpster(db: Db, id: string) {
   return { company: c, leads }
 }
 export async function saveDumpster(db: Db, id: string, b: Record<string, unknown>) {
+  screenBody(b)
   await requireVerified(db, id)
   await db.query('select * from jj.save_dumpster($1,$2::jsonb)', [id, JSON.stringify(b)])
   return myDumpster(db, id)
@@ -359,6 +364,7 @@ export async function updateMe(db: Db, id: string, b: Record<string, unknown>) {
 
 /** A hauler edits the public profile other people see. Rating, job counts and the Verified badge can never be set from here. */
 export async function updateHaulerProfile(db: Db, id: string, b: Record<string, unknown>) {
+  screenBody(b)
   await requireVerified(db, id)   // a public profile needs a confirmed email, like posting and bidding
   const role = (await db.query<{ role: string }>('select role from jj.accounts where id = $1', [id]))[0]?.role
   if (role !== 'hauler') throw new ApiError(403, 'not_hauler', 'Only hauler accounts have a public hauler profile.')
