@@ -61,9 +61,9 @@ function DumpsterDash() {
   return (
     <div className="dash">
       <div className="row between wrap"><div><h1 className="stencil title">{d.company}</h1><div className="dim">Dumpster partner page</div></div><Link className="btn ghost" to={REMOTE ? `/dumpsters/${profile!.id}` : '/dumpsters/me'}>Preview my page</Link></div>
-      <div className="card"><b className="stencil">Partner listing · free while we launch</b><p className="dim sm">Your own page on Junk Junkies with your service areas, sizes, prices and quote requests. Give Junk Junkies customers 10% off and your phone number shows on your page. Without the discount your page shows no phone number, and {IS_NATIVE_APP ? 'a partner fee may apply later, with notice by email.' : 'once paid plans start (with notice, by email) the partner fee is $99.99/mo.'}</p></div>
+      <div className="card"><b className="stencil">Partner listing{LAUNCH_FREE ? ' · free while we launch' : ''}</b><p className="dim sm">Your own page on Junk Junkies with your service areas, sizes, prices and quote requests. Give Junk Junkies customers 10% off and your phone number shows on your page. Without the discount your page shows no phone number, and {IS_NATIVE_APP ? 'a partner fee may apply later, with notice by email.' : 'once paid plans start (with notice, by email) the partner fee is $99.99/mo.'}</p></div>
       <section className="stats">
-        <div className="card"><div className="dim xs stencil">STATUS</div><div className="huge num">{d.published ? 'LIVE' : 'DRAFT'}</div></div>
+        <div className="card"><div className="dim xs stencil">STATUS</div><div className="huge num">{!d.published ? 'DRAFT' : REMOTE && !LAUNCH_FREE && !d.discountOk && !profile?.subscription ? 'NOT SHOWN' : 'LIVE'}</div>{d.published && REMOTE && !LAUNCH_FREE && !d.discountOk && !profile?.subscription && <div className="dim xs">Customers cannot see your page yet. Offer Junk Junkies customers 10% off to show it{BILLING_OPEN && !IS_NATIVE_APP ? ', or pay the partner fee' : ''}.</div>}</div>
         <div className="card"><div className="dim xs stencil">QUOTE REQUESTS</div><div className="huge num">{leads.length}</div></div>
         <div className="card"><div className="dim xs stencil">CITIES</div><div className="huge num">{d.metros.length}</div></div>
         <div className="card"><div className="dim xs stencil">SIZES</div><div className="huge num">{d.sizes.length}</div></div>
@@ -92,7 +92,7 @@ function DumpsterDash() {
                 if (!f) return
                 try { const url = await uploadPhoto(await shrink(f)); setD((x) => ({ ...x, gallery: [...(x.gallery ?? []), url].slice(0, 3) })) } catch (ex) { toast((ex as Error).message || 'That photo could not be used. Try another.', 'warn') }
               }} /></label>}
-              <p className="dim xs">Extra photos of your trucks and dumpsters. A paid partner plan perk (free while we launch). Save your page to publish changes.</p>
+              <p className="dim xs">Extra photos of your trucks and dumpsters. A paid partner plan perk{LAUNCH_FREE ? ' (free while we launch)' : ''}. Save your page to publish changes.</p>
             </div>
           )}
           <p className="dim xs">Shown on your card in the dumpster list and at the top of your page. A truck or dumpster photo works best. {d.photo && <button type="button" className="link" onClick={() => setD({ ...d, photo: undefined })}>Remove photo</button>}</p>

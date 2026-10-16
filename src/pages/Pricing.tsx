@@ -29,7 +29,7 @@ export default function Pricing() {
     if (t === 'free') { setTier('free'); toast('Switched to Lookie-Loo', 'info'); return }
     if (REMOTE) {
       // connected mode: real payments through Stripe, only once the owner has opened paid plans
-      if (!open) return void toast('Paid plans open soon. Everything is free while we launch.', 'info')
+      if (!open) return void toast(LAUNCH_FREE ? 'Paid plans open soon. Everything is free while we launch.' : 'Paid plans open soon.', 'info')
       if (profile?.guest) return void nav('/join')
       if (BILLING_PROVIDER === 'square' && (t === 'hauler' || t === 'pro' || t === 'crew')) return void setBuy(t)
       if (t === 'hauler' || t === 'pro' || t === 'crew') market.checkout(t).then((r) => { window.location.href = r.url }).catch((e) => toast((e as Error).message, 'warn'))
@@ -49,7 +49,7 @@ export default function Pricing() {
   return (
     <div>
       <h1 className="stencil title center">Pick your plan</h1>
-      <p className="center dim">Flat monthly price. We never take a cut of your jobs. Alerts are opt-in (email is free during the launch).</p>
+      <p className="center dim">Flat monthly price. We never take a cut of your jobs. Alerts are opt-in{launchFree ? ' (email is free during the launch)' : ''}.</p>
       <Stripe />
       <LaunchNote />
       <div className="tiers">
@@ -78,7 +78,7 @@ export default function Pricing() {
       <FeeCompare />
       <section className="card tier pop-lite">
         <h2 className="stencil">Dumpster rental companies</h2>
-        <div className="price num">Free now<span className="dim sm"> · then $99.99/mo, or 10% off for our customers</span></div>
+        <div className="price num">{launchFree ? <>Free now<span className="dim sm"> · then $99.99/mo, or 10% off for our customers</span></> : <>$99.99<span className="dim sm">/mo, or 10% off for our customers</span></>}</div>
         <p className="dim">Your own page on Junk Junkies: service cities, dumpster sizes and prices, your website, and customer quote requests sent straight to you. Your phone number shows on your page if you give Junk Junkies customers 10% off. Once paid plans start, you can keep a page by offering that discount or by paying the $99.99/mo partner fee.</p>
         <ul className="feat"><li><Icon n="check" s={16} c="var(--g)" /> Your own company page</li><li><Icon n="check" s={16} c="var(--g)" /> Pick your service cities</li><li><Icon n="check" s={16} c="var(--g)" /> List sizes, prices and rental days</li><li><Icon n="check" s={16} c="var(--g)" /> Quote requests in your dashboard</li></ul>
         <div className="row gap wrap"><Link className="btn" to={profile?.guest ? '/join?mode=up&role=dumpster' : '/account'}>{profile?.guest ? 'Create a partner account' : 'Switch to a partner account'}</Link><Link className="btn ghost" to="/dumpsters">See dumpster rentals</Link></div>

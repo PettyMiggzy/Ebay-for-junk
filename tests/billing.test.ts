@@ -41,7 +41,7 @@ const ev = (type: string, object: unknown, created = 1000 + n) => ({ id: `evt_${
 
 test('checkout is closed by default and starts nothing', async () => {
   const before = calls.length
-  assert.equal(await err(startCheckout(db, ids.h, 'pro')), 'Paid plans are not open yet. Everything is free while we launch.')
+  assert.equal(await err(startCheckout(db, ids.h, 'pro')), 'Paid plans are not open yet.')
   assert.equal(calls.length, before, 'no call to Stripe while closed')
 })
 
@@ -150,4 +150,11 @@ test('events out of order and a second subscription cannot undo or hijack a paid
   assert.equal(await tier('o1'), 'crew')
   await handleEvent(db, ev('customer.subscription.deleted', sub(ids.o1, 'pro', 'canceled', 'cus_o1', 'sub_c'), 4200))
   assert.equal(await tier('o1'), 'crew', 'cancelling the duplicate leaves the real plan alone')
+})
+
+test('messages that only appear when the free launch is OFF never say things are free', async () => {
+  const { readFileSync } = await import('node:fs')
+  const errors = readFileSync(new URL('../api/_lib/errors.ts', import.meta.url), 'utf8')
+  for (const line of errors.split('\n').filter((l) => /_not_in_plan|billing_not_open/.test(l))) assert.doesNotMatch(line, /free while we launch|free during/i, line.trim())
+  for (const f of ['billing.ts', 'square.ts']) assert.doesNotMatch(readFileSync(new URL(`../api/_lib/${f}`, import.meta.url), 'utf8'), /Everything is free while we launch/, f)
 })
