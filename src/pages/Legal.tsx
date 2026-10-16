@@ -65,7 +65,7 @@ export function Terms() {
       <h2 className="stencil">13. Governing law</h2>
       <p>These terms are governed by the laws of {CONTACT.state}, without regard to conflict-of-law rules, and subject to any mandatory consumer rights where you live, including in Canada.</p>
       <h2 className="stencil">14. Changes and contact</h2>
-      <p>We may update these terms. If a change is material we will tell you in the app or by email, and continued use after the change means you accept it. Questions: <Contact />, {CONTACT.address}.</p>
+      <p>We may update these terms. If a change is material we will tell you in the app or by email, and continued use after the change means you accept it. Questions: <Contact />.</p>
     </Doc>
   )
 }
@@ -115,7 +115,7 @@ export function Privacy() {
       <h2 className="stencil">9. Children</h2>
       <p>Junk Junkies is for adults 18 and over. We do not knowingly collect information from children.</p>
       <h2 className="stencil">10. Changes and contact</h2>
-      <p>We may update this policy and will post the new version here with its date. Contact us: <Contact />, {CONTACT.address}.</p>
+      <p>We may update this policy and will post the new version here with its date. Contact us: <Contact />.</p>
     </Doc>
   )
 }

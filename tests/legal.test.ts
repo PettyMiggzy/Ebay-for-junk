@@ -46,3 +46,8 @@ test('no personal email address is written anywhere in the code the public can l
   assert.match(read('../src/lib/legal.ts'), /CONTACT = \{ email: ''/)
   assert.match(read('../api/config.ts'), /contactEmail: process\.env\.SUPPORT_EMAIL/)
 })
+
+test('the mailing address is not printed on the public Terms and Privacy pages (the law asks for it in the emails and the sign-up consent, which keep it)', () => {
+  assert.doesNotMatch(read('../src/pages/Legal.tsx'), /CONTACT\.address|Tampa Lane/)
+  assert.match(read('../src/lib/legal.ts'), /EMAIL_CONSENT =\s*'[^']*6516 Tampa Lane/)
+})
