@@ -185,7 +185,8 @@ function rng(seed: number) {
 }
 
 const SIDES = ['North', 'South', 'East', 'West', 'Downtown', 'Midtown']
-export const floorFor = (price: number) => Math.max(25, Math.round((price * 0.35) / 5) * 5)
+/** 35% of the price rounded to the nearest $5, minimum $25. Whole-number arithmetic so it always matches the database (35% in floating point rounds some prices, like $650, the wrong way). */
+export const floorFor = (price: number) => Math.max(25, Math.floor((Math.round(price) * 7 + 50) / 100) * 5)
 
 export function makeListing(r: () => number, now: number, metro: Metro, opts: { earlyMinutes?: number; tpl?: number } = {}): Listing {
   const t = TEMPLATES[opts.tpl ?? Math.floor(r() * TEMPLATES.length)]

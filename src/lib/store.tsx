@@ -470,7 +470,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (effectiveTier(profile.tier) === 'free') return IS_NATIVE_APP ? { ok: false, reason: 'This account cannot bid yet.', cta: 'none' } : { ok: false, reason: 'Subscribe to start bidding', cta: 'pricing' }
       if (isEarly(l, n) && tierRank(profile.tier) < tierRank('pro')) return { ok: false, reason: 'Early access: Pro and Crew bid first', cta: 'pricing' }
       if (!inState(l)) return { ok: false, reason: `Outside ${metro.region}. Crew works every state and province`, cta: 'pricing' }
-      if (distance(l) > Math.min(profile.radius, maxRadius)) return { ok: false, reason: 'Outside your service radius', cta: 'pricing' }
+      if (distance(l) > Math.min(profile.radius, maxRadius) && !(profile.areas ?? []).some((a) => a.active !== false && (() => { const m = metroById(a.metroId); return miles(m.lat, m.lng, l.lat, l.lng) <= Math.min(a.radius, maxRadius) })())) return { ok: false, reason: 'Outside your service radius', cta: 'pricing' }   // the home city or any extra city the hauler added
       return { ok: true }
     },
     [profile, distance, maxRadius, inState, metro],

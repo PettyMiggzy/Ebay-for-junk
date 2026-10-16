@@ -773,8 +773,8 @@ begin
   select * into w from jj.awards where listing_id = l.id for update;
   if not found or w.status <> 'hired' or w.hauler_id <> p_hauler then raise exception 'not_hired'; end if;
   -- hired after the pickup day had already ended (a late hire): there is no day to be late for, so dropping it is free
-  -- current_date is the server's (UTC) date, which is one day ahead of a North American hauler's own date in the evening. Late means the day before the pickup day or later in the hauler's own date, so only "pickup is today or earlier by UTC" is late in every zone: never a strike the hauler's screen called free.
-  late := case when l.pickup_on is not null then l.pickup_on <= current_date and w.at < (l.pickup_on + 1)::timestamp else now() > w.at + interval '2 hours' end;
+  -- Late = the day before the pickup day or later, by the hauler's own calendar. The server does not know the hauler's time zone, so it uses the westernmost zone this site serves (Hawaii, UTC-10, no daylight saving): its date is never ahead of any hauler's date, so a strike here is always a strike by the hauler's own date too (never one their screen called free).
+  late := case when l.pickup_on is not null then l.pickup_on <= (now() at time zone 'Pacific/Honolulu')::date + 1 and w.at < (l.pickup_on + 1)::timestamp else now() > w.at + interval '2 hours' end;
   -- no strike when the customer refused a fair price change for a bigger pile
   if late and exists (select 1 from jj.adjustments where listing_id = l.id and hauler_id = p_hauler and status = 'declined') then late := false; end if;
   if late then perform jj._strike(p_hauler); end if;

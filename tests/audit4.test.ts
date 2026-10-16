@@ -432,11 +432,11 @@ test('audit 21: a hauler is never struck for a cancel their own screen called fr
     await pg.query("update jj.awards set at = now() - interval '3 hours' where listing_id=$1", [id])   // hired a while ago, before the pickup day
     return id
   }
-  // pickup is tomorrow by the server's date: in the evening that is still two days away for a hauler in Texas or California
-  await svc.jobOutcome(db, ids.tzhaul, await hireFor(1), { action: 'hauler_cancel' })
+  // offsets are counted from Hawaii's date, the westernmost one served: two days ahead there is two days ahead everywhere
+  const hOff = async (n: number) => (await pg.query<any>("select ((now() at time zone 'Pacific/Honolulu')::date - current_date + $1::int) o", [n])).rows[0].o as number
+  await svc.jobOutcome(db, ids.tzhaul, await hireFor(await hOff(2)), { action: 'hauler_cancel' })
   assert.equal(await strikes(), 0)
-  // pickup is today by the server's date: the day before it, or later, in every time zone
-  await svc.jobOutcome(db, ids.tzhaul, await hireFor(0), { action: 'hauler_cancel' })
+  await svc.jobOutcome(db, ids.tzhaul, await hireFor(await hOff(1)), { action: 'hauler_cancel' })
   assert.equal(await strikes(), 1)
 })
 
@@ -449,4 +449,12 @@ test('audit 21: a photo address that is huge is refused, so nobody can make the 
   assert.deepEqual(rows.map((r: any) => r.url), [ok])
   // and the database itself refuses one that gets past the service
   await assert.rejects(pg.query("select jj.create_listing($1,'Couch for hauling','Three seat couch.','Furniture','A few items','Curbside','dal',20000,48,$2::text[])", [ids.bigcust, [huge]]), /bad_photo/)
+})
+
+test('audit 22: the screen computes the same lowest-bid floor as the database for every whole-dollar price', async () => {
+  const { readFileSync } = await import('node:fs')
+  const src = readFileSync(new URL('../src/lib/data.ts', import.meta.url), 'utf8')
+  const floorFor = new Function(`${src.match(/export const floorFor = [^\n]+/)![0].replace('export ', '').replace(': number', '')}; return floorFor`)() as (p: number) => number
+  const rows = (await pg.query<any>("select p, greatest(2500, round(p * 100 * 0.35 / 500.0)::int * 500) / 100 as f from generate_series(50, 3000) p")).rows
+  for (const r of rows) assert.equal(floorFor(Number(r.p)), Number(r.f), `$${r.p}`)
 })

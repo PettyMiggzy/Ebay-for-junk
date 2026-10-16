@@ -61,7 +61,7 @@ What is in the repo for this: `Dockerfile`, `docker-compose.yml`, `Caddyfile`, `
    cp .env.example .env     # fill in DOMAIN and a long random DB_PASSWORD, plus keys when you have them
    docker compose up -d --build
    ```
-3. The first start creates the database and applies `db/schema.sql`. Then load the full city list (about 3,900 US and Canadian cities) and any later database changes: `docker compose exec app node scripts/apply-schema.mjs`. (`deploy/setup.sh` and `deploy/update.sh` do this for you.) Open `https://your-domain`.
+3. The first start creates the database and applies `db/schema.sql`. Then load the full city list (about 3,900 US and Canadian cities) and any later database changes: `docker compose exec app node scripts/apply-schema.mjs`. (`deploy/setup.sh` and `deploy/update.sh` do this for you.) Turn the free launch on, otherwise haulers cannot bid: `docker compose exec app node scripts/launch.mjs on 2026-12-01` (use your own date for when paid plans may start; `deploy/setup.sh` does this on a fresh install). Open `https://your-domain`.
    Use only letters and digits in `DB_PASSWORD` (symbols like `@` or `/` break the connection address).
 4. Firewall: allow only ports 22, 80 and 443 (for example `ufw allow 22 && ufw allow 80 && ufw allow 443 && ufw enable`).
    The database has no published port, so it is not reachable from the internet.

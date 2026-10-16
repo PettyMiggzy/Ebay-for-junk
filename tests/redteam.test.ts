@@ -343,12 +343,17 @@ test('hauler cancel: free when early, a strike when late, only the hired hauler,
   assert.equal(await strikes('h1'), s0)                                                                      // days ahead: no strike
   assert.equal(await status(early), 'open')
   assert.equal(await err(svc.placeBid(db, ids.h1, early, 10000)), 'blocked_from_job')
-  const tomorrow = await hire({ pickup_on: day(1), hours: 24 }, 'h1', 14000)
-  await svc.jobOutcome(db, ids.h1, tomorrow, { action: 'hauler_cancel' })
-  assert.equal(await strikes('h1'), s0)                                                                      // tomorrow by the server's date may still be two days away for a hauler in the evening: never struck for it
-  const late = await hire({ pickup_on: day(0), hours: 24 }, 'h1', 14000)
+  // the server judges by Hawaii's calendar (the westernmost zone served), so no hauler is struck for a cancel their own screen calls free
+  const hi = async () => (await pg.query<any>("select to_char((now() at time zone 'Pacific/Honolulu')::date, 'YYYY-MM-DD') d")).rows[0].d as string
+  const hiDay = async (n: number) => { const d = new Date(`${await hi()}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10) }
+  const farther = await hire({ pickup_on: day(5), hours: 24 }, 'h1', 14000)
+  await pg.query('update jj.listings set pickup_on = $2 where id = $1', [farther, await hiDay(2)])
+  await svc.jobOutcome(db, ids.h1, farther, { action: 'hauler_cancel' })
+  assert.equal(await strikes('h1'), s0)                                                                      // two days ahead by the westernmost calendar: free everywhere
+  const late = await hire({ pickup_on: day(5), hours: 24 }, 'h1', 14000)
+  await pg.query('update jj.listings set pickup_on = $2 where id = $1', [late, await hiDay(1)])
   await svc.jobOutcome(db, ids.h1, late, { action: 'hauler_cancel' })
-  assert.equal(await strikes('h1'), s0 + 1)                                                                  // the pickup day (server date) or earlier: strike
+  assert.equal(await strikes('h1'), s0 + 1)                                                                  // the day before (westernmost calendar): strike
 })
 
 test("customer no-show: only the hired hauler can report it, only after the day, and it strikes the customer", async () => {

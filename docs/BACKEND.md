@@ -10,7 +10,7 @@ Wired: with `VITE_REMOTE=1` the React app uses these API routes (sign-in, jobs, 
 Two ways to host: Vercel + Neon (below), or your own server with plain Postgres: see `docs/SELF-HOSTING.md`.
 
 1. **Create a new Neon project for this app.** Do not reuse an existing project. (The Neon project connected to the build session belongs to a different live app and has its own `users` and `listings` tables.)
-2. Apply the schema: `psql "$DATABASE_URL" -f db/schema.sql` (safe to re-run).
+2. Apply the schema and the full city list: `DATABASE_URL=... node scripts/apply-schema.mjs` (safe to re-run; plain `psql -f db/schema.sql` would leave out the ~3,900 cities, and posting in those cities would fail). Then, for the free launch, `node scripts/launch.mjs on 2026-12-01` (or your own start date).
 3. In Vercel set `DATABASE_URL` (Neon pooled connection string) and `CRON_SECRET` (any long random string).
 4. Pick any auth provider that issues signed JWTs (Neon Auth, Clerk, Auth0, Supabase, Cognito). In Vercel set `AUTH_JWKS_URL` (required), and `AUTH_ISSUER` / `AUTH_AUDIENCE` (recommended). Tokens need `sub` and `email`; an account is created on first sign-in. An existing account is linked by email only if the provider marks the email verified.
 5. Call `GET /api/cron/close` every minute with `Authorization: Bearer $CRON_SECRET` (Vercel Pro cron, or any pinger). Listings also close lazily on every read, so this only matters for notifications and awards on idle auctions.
@@ -24,7 +24,7 @@ Low-priced jobs: offers (`jj.make_offer`, `accept_offer`, `decline_offer`), owne
 - Reverse auction: a bid must be lower than the current low bid (or the Get It Now price if none) and not below the floor (35% of Get It Now, min $25).
 - **Get It Now** is available only until the first bid, then it disappears (eBay style). Decide whether you want this or "anytime".
 - When the auction ends with bids it moves to `choosing`: the customer picks any bid until `pick_until` (a quarter of the auction length, 30 minutes to 24 hours). If they do not, the lowest bid wins (earliest first on a tie). No bids = expired. The customer can accept any bid early. After hiring, one price-change request per job (`jj.request_adjustment`, `answer_adjustment`): only the customer can approve it, and a declined request lets the hauler leave with no strike.
-- Bidding needs a paid plan. The first 15 minutes after posting are Pro/Crew only. Distance is checked against the hauler's radius, capped by plan (25 / 100 / 150 mi).
+- Bidding needs a plan, except while the free launch is on (`node scripts/launch.mjs on <date>`), when every hauler bids like a Hauler. The early-access window for Pro/Crew is off during the free launch. Distance is checked against the hauler's radius (and any extra cities), capped by plan (10 / 25 / 100 / 3000 mi for Lookie-Loo / Hauler / Pro / Crew).
 - Email alerts need Pro+, text alerts need Crew. Turning a channel on writes the exact consent wording, version and time to `jj.consents` (append-only). Messages are only queued for channels that are on AND allowed by the current plan.
 
 ## API
