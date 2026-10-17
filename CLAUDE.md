@@ -8,8 +8,8 @@
 - Never state a guess to the owner as fact. Say "I could not confirm this".
 
 ## Owner's standing rules
-- All art and video come from the Venice API only. Never make art yourself or use stock.
-- Do not spend Venice credits without asking first. If credits or a tool fail, tell the owner instead of working around it.
+- No stock images, ever, and never draw art yourself. All art and video are generated: the Venice API for pictures and video, and the Meshy API (3D models) since the owner approved it in October 2026. Cropping, resizing or placing generated art is fine.
+- Do not spend Venice or Meshy credits without asking first. If credits or a tool fail, tell the owner instead of working around it. API keys are never written into the repo or docs.
 - Double-check your work before saying it is done, on a phone-size screen too. Autoplay and animations have failed on the owner's phone before.
 - The support chatbot must never reveal what vendor or model powers it, and must say it is an AI. Keep it declining yes/no questions about what powers it.
 - Never commit secrets. Keys live in Vercel environment variables.

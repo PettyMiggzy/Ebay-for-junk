@@ -17,7 +17,7 @@ You are helping the owner of **Junk Junkies** build and publish the Android and 
 ## Rules you must follow (from the owner)
 1. **Never commit secrets.** Not `google-services.json`, `GoogleService-Info.plist`, keystores, `.jks`, `.p8`, passwords, API keys. They are git-ignored on purpose. Never paste them into chat.
 2. **No payments of any kind inside the apps.** No prices, no Subscribe or Upgrade buttons, no card forms, no links that push people to buy on the website. `IS_NATIVE_APP` in `src/lib/launch.ts` hides all of that. Check this on a real device. Plans are sold on the website only so the app stores take no cut.
-3. **All art and video come from the Venice API only.** Never draw, edit or invent art yourself and never use stock images. **Ask the owner before spending any Venice credits.** If a tool or credits fail, tell the owner instead of working around it.
+3. **No stock images, ever, and never draw art yourself.** Pictures and video come from the Venice API; 3D models from the Meshy API (owner-approved). Cropping or resizing generated art is fine. **Ask the owner before spending any Venice or Meshy credits.** If a tool or credits fail, tell the owner instead of working around it.
 4. Do not create a pull request unless the owner asks. Do not buy anything, pay any fee, or sign up for any paid account for the owner. The owner pays for store accounts themselves.
 5. The support chat must never say what vendor or model powers it, and must say it is an AI. Do not change that.
 6. Double-check your work on a phone-size screen. Autoplay and animations have failed on the owner's phone before.
