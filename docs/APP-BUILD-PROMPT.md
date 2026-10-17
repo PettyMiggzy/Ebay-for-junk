@@ -30,7 +30,7 @@ You are helping the owner of **Junk Junkies** build and publish the Android and 
 ## Step 1: the app icon (already done; only redo if the owner asks)
 The installed icon is generated art the owner approved: the exact "JUNK JUNKIES" graffiti logo lettering over a neon green gavel smashing a junk pile (a real 3D gavel and junk pile made with Meshy, then upgraded and lit with Venice), in `assets/icon-only.png`, `assets/icon-foreground.png`, `assets/icon-background.png`. Copies of all brand pictures (icon, X profile mascot, X banner) are in `brand/social/`. Just preview it on the emulator and a real phone. If the owner wants different art, ask for their yes to spend credits first (Venice for pictures and video, Meshy for 3D).
 
-> App icon, square 1:1, 1024x1024. Bold neon green (#39FF14) and white graffiti-sticker style on a pure black background. Center: a big glossy neon green auction gavel slamming down onto a pile of junk (an old couch, a mini fridge, a mattress), with a bright price tag showing a dollar sign. Thick black outlines, spray-paint splatter, very high contrast, readable when tiny, subject centered with a wide margin, no text, no letters, no logos, no brand names, no trademarks, no people.
+If a redo is approved: start from the owner's exact site logo (`public/img/logo.png`) so the lettering is never re-drawn, add a neon green auction gavel smashing a junk pile (couch, fridge, mattress) with a price tag, make 3 or 4 options, and keep everything inside a wide safe margin.
 
 Make 3 or 4 options, show them to the owner, let the owner pick. Then replace the files in `assets/` and run `npx @capacitor/assets generate --android --ios --iconBackgroundColor '#000000' --splashBackgroundColor '#000000'`. Afterwards open `android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml` and `ic_launcher_round.xml`: the background must be full-bleed (`<background android:drawable="@mipmap/ic_launcher_background"/>`, no inset); the foreground may keep its 16.7% inset. The iPhone icon must be 1024x1024 with no transparency. Preview the result before building.
 
@@ -76,4 +76,4 @@ Say plainly what failed, what you tried, and what you need from the owner. Never
 - The Android keystore file and passwords (the owner keeps them; never commit or paste them).
 - Apple Developer and Google Play account logins (the owner signs in themselves; do not ask the owner to paste passwords into chat).
 - Demo customer and demo hauler login details (made on the live site).
-- Venice access, only if the owner wants new icon art made (the owner enters the key themselves; never paste a key into chat or commit it).
+- Venice or Meshy access, only if the owner wants new art made (the owner enters the key themselves; never paste a key into chat or commit it).
