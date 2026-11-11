@@ -26,7 +26,7 @@ export function HaulerCard({ h }: { h: HaulerPublic }) {
         <div className="big-av">{initials(h.name)}</div>
         <div className="grow">
           <Link to={`/hauler/${h.id}`}><h3 className="ltitle">{h.name}</h3></Link>
-          <div className="dim sm"><Stars v={h.rating} n={h.reviews} /> · {h.jobs} job{h.jobs === 1 ? '' : 's'}</div>
+          <div className="dim sm"><Stars v={h.rating} n={h.reviews} />{h.jobs > 0 && ` · ${h.jobs} job${h.jobs === 1 ? '' : 's'}`}</div>
         </div>
         <div className="col end gap"><TierBadge tier={h.tier} />{h.topRated && <TopRatedBadge />}{h.verified && <VerifiedBadge />}</div>
       </div>
@@ -98,7 +98,7 @@ export function HaulerProfile() {
           <div className="big-av lg-av">{initials(h.name)}</div>
           <div className="grow">
             <h1 className="stencil title">{h.name} <TierBadge tier={h.tier} /></h1>
-            <div className="dim"><Stars v={h.rating} n={h.reviews} /> · {h.jobs} job{h.jobs === 1 ? '' : 's'}{h.years > 0 ? ` · ${h.years} yr${h.years === 1 ? "" : "s"} on the platform` : ""}</div>
+            <div className="dim"><Stars v={h.rating} n={h.reviews} />{h.jobs > 0 && ` · ${h.jobs} job${h.jobs === 1 ? '' : 's'}`}{h.years > 0 ? ` · ${h.years} yr${h.years === 1 ? "" : "s"} on the platform` : ""}</div>
           </div>
           <SaveBtn id={h.id} />
         </div>

@@ -85,6 +85,8 @@ export default function Browse() {
   const metro = metroById(p.metroId)
   const total = publicOpen.reduce((s, l) => s + currentPrice(l), 0)
   const filtersOn = cat !== 'All' || watchOnly || newOnly || !!q
+  // a brand-new area has nothing to list: say so plainly and point at the next step, instead of a wall of zeros
+  const quiet = browsing && open.length === 0
 
   const search = () => {
     const parts = [q.trim(), cat !== 'All' ? cat : '', `${metro.city} ${radius}mi`].filter(Boolean)
@@ -141,12 +143,25 @@ export default function Browse() {
         </div>
       )}
 
-      {browsing && (
+      {quiet && (
+        <section className="card empty quiet">
+          <h2 className="stencil">No open jobs near {metro.city} yet</h2>
+          <p className="dim">Junk Junkies is new in this area. Post the first job and local haulers can start bidding, or look further out.</p>
+          <div className="row gap wrap center-row">
+            <Link className="btn lg" to="/post">Post your junk · free</Link>
+            {radius < maxRadius && <button className="btn ghost lg" onClick={() => setRadius(maxRadius)}>Search {maxRadius === ANYWHERE ? 'any distance' : `${maxRadius} miles out`}</button>}
+          </div>
+          {(!REMOTE || p.guest) && <CityPicker className="fl" value={p.metroId} onChange={setMetro} label="Somewhere else" />}
+          {p.role === 'hauler' && <p className="dim sm">Hauling in this area? <button className="link" onClick={search}><Icon n="bell" s={14} /> Save this search</button> and it is one tap to check back.</p>}
+        </section>
+      )}
+
+      {browsing && !quiet && (
         <>
-          <section className="hero-stat tight">
+          {publicOpen.length > 0 && <section className="hero-stat tight">
             <div className="dim stencil xs"><span className="live" /> LIVE · NEAR {metro.city.toUpperCase()}, {metro.region}</div>
             <div className="huge">{publicOpen.length} <span className="stencil">{publicOpen.length === 1 ? 'job open' : 'jobs open'}</span> · {money(total)} <span className="stencil">up for grabs</span></div>
-          </section>
+          </section>}
           <section aria-label="Shop by category">
             <div className="tiles">{TILES.map((t) => (
               <button key={t.cat} className="tile" onClick={() => setCat(t.cat)}>
@@ -158,14 +173,14 @@ export default function Browse() {
             <div className="rail-h"><h2 className="stencil">Just posted</h2><button className="link" onClick={() => { setSort('new'); window.scrollTo({ top: 520, behavior: 'smooth' }) }}>See all new</button></div>
             <div className="rail">{justPosted.map((l) => <CompactCard key={l.id} l={l} />)}</div>
           </section>
-          <section>
+          {endingSoon.length > 0 && <section>
             <div className="rail-h"><h2 className="stencil">Ending soon</h2><button className="link" onClick={() => { setSort('ending'); window.scrollTo({ top: 520, behavior: 'smooth' }) }}>See all</button></div>
             <div className="rail">{endingSoon.map((l) => <CompactCard key={l.id} l={l} />)}</div>
-          </section>
+          </section>}
         </>
       )}
 
-      <div className="results-h">
+      {!quiet && <><div className="results-h">
         <div><b className="num big2">{list.length}</b> <span className="dim">result{list.length === 1 ? '' : 's'}{filtersOn ? ' for your filters' : ` near ${metro.city}`}</span></div>
         <div className="row gap">
           <label className="sortl"><span className="sr-only">Sort</span>
@@ -192,6 +207,7 @@ export default function Browse() {
         <div className="grid">{list.slice(0, shown).map((l) => <ListingCard key={l.id} l={l} />)}</div>
       )}
       {list.length > shown && <button className="btn ghost lg more" onClick={() => setShown((n) => n + PAGE)}>Show {Math.min(PAGE, list.length - shown)} more ({list.length - shown} left)</button>}
+      </>}
       {p.tier !== 'crew' && <p className="dim sm"><Icon n="pin" s={14} /> Showing jobs in {metro.region}.{!IS_NATIVE_APP && <> <Link to="/pricing">Crew</Link> works every state and province.</>}</p>}
       {p.tier === 'hauler' && !IS_NATIVE_APP && <p className="dim sm"><Icon n="bolt" s={14} /> Pro sees every new job 15 minutes early and reaches 100 miles. {!IS_NATIVE_APP && <Link to="/pricing">See Pro</Link>}</p>}
     </div>
